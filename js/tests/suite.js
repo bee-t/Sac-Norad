@@ -63,7 +63,7 @@ async function makePdfFile(win, name, pageCount = 2) {
   const { PDFDocument, rgb } = win.PDFLib;
   const doc = await PDFDocument.create();
   for (let i = 0; i < pageCount; i++) {
-    const page = doc.addPage([400, 520]);
+    const page = doc.addPage(win.Array.of(400, 520));
     page.drawRectangle({
       x: 40,
       y: 40,
