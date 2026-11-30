@@ -1,4 +1,4 @@
-import { showToast } from './utils.js';
+import { showToast, trackEvent } from './utils.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';
@@ -37,6 +37,9 @@ function navigate(route, pushHash = true) {
     const nextHash = `#${target}`;
     if (window.location.hash !== nextHash) {
       history.pushState(null, '', nextHash);
+    }
+    if (target !== 'overview') {
+      trackEvent('tool_open', { tool: target });
     }
   }
 
@@ -174,6 +177,7 @@ function initPwa() {
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
     if (installBtn) installBtn.classList.add('hidden');
+    trackEvent('pwa_install');
     showToast('Sac-Norad installed on your device');
   });
 

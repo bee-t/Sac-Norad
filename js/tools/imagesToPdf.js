@@ -6,6 +6,7 @@ import {
   showToast,
   bindDropzone,
   loadImageElement,
+  trackEvent,
 } from '../utils.js';
 
 const PAGE_SIZES = {
@@ -259,6 +260,7 @@ export function initImagesToPdf() {
       const pdfBytes = await pdfDoc.save();
       const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-images').replace(/\.pdf$/i, '');
       downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `${baseName}.pdf`);
+      trackEvent('export_images_to_pdf', { pages: items.length, pageSize: sizeKey });
       showToast(`Downloaded ${baseName}.pdf (${formatBytes(pdfBytes.byteLength)})`);
     } catch (err) {
       console.error(err);

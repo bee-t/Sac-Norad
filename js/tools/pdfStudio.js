@@ -6,6 +6,7 @@ import {
   showToast,
   bindDropzone,
   loadPdfJs,
+  trackEvent,
 } from '../utils.js';
 
 export function initPdfStudio() {
@@ -268,6 +269,7 @@ export function initPdfStudio() {
       const bytes = await outDoc.save();
       const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-merged').replace(/\.pdf$/i, '');
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
+      trackEvent('export_pdf_merge', { pages: selected.length });
       showToast(`Exported ${baseName}.pdf (${formatBytes(bytes.byteLength)})`);
     } catch (err) {
       console.error(err);
@@ -308,6 +310,7 @@ export function initPdfStudio() {
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       downloadBlob(zipBlob, `${baseName}-pages.zip`);
+      trackEvent('export_pdf_split', { pages: selected.length });
       showToast(`Exported ${selected.length} PDFs in ZIP (${formatBytes(zipBlob.size)})`);
     } catch (err) {
       console.error(err);

@@ -120,3 +120,15 @@ export function loadImageElement(src) {
     img.src = src;
   });
 }
+
+// Cookieless, zero-PII aggregate event helper (never sends filenames or file contents)
+export function trackEvent(name, data) {
+  try {
+    if (typeof window.umami?.track === 'function') {
+      if (data) window.umami.track(name, data);
+      else window.umami.track(name);
+    }
+  } catch {
+    // ignore if offline or blocked
+  }
+}

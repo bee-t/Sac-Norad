@@ -6,6 +6,7 @@ import {
   showToast,
   bindDropzone,
   loadImageElement,
+  trackEvent,
 } from '../utils.js';
 
 const FORMAT_META = {
@@ -189,6 +190,7 @@ export function initImageOptimizer() {
         if (!btn) return;
         if (btn.dataset.action === 'download' && item.outBlob) {
           downloadBlob(item.outBlob, outName);
+          trackEvent('export_optimized_images', { count: 1, format: formatSelect.value });
         } else if (btn.dataset.action === 'remove') {
           URL.revokeObjectURL(item.origUrl);
           if (item.outUrl) URL.revokeObjectURL(item.outUrl);
@@ -206,6 +208,7 @@ export function initImageOptimizer() {
     if (items.length === 1 && items[0].outBlob) {
       const it = items[0];
       downloadBlob(it.outBlob, `${stripExtension(it.name)}.${it.outExt}`);
+      trackEvent('export_optimized_images', { count: 1, format: formatSelect.value });
       return;
     }
 
@@ -233,6 +236,7 @@ export function initImageOptimizer() {
 
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       downloadBlob(zipBlob, 'sac-norad-optimized-images.zip');
+      trackEvent('export_optimized_images', { count: items.length, format: formatSelect.value });
       showToast(`Downloaded ${items.length} images (${formatBytes(zipBlob.size)})`);
     } catch (err) {
       console.error(err);

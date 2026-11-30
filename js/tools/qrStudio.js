@@ -1,4 +1,4 @@
-import { sanitizeFilename, downloadBlob, showToast } from '../utils.js';
+import { sanitizeFilename, downloadBlob, showToast, trackEvent } from '../utils.js';
 
 function escapeWifiField(val) {
   return String(val || '').replace(/([\\;,:"])/g, '\\$1');
@@ -292,6 +292,7 @@ export function initQrStudio() {
   dlSvgBtn.addEventListener('click', () => {
     if (!currentSvg) return;
     downloadBlob(new Blob([currentSvg], { type: 'image/svg+xml;charset=utf-8' }), 'sac-norad-qr.svg');
+    trackEvent('export_qr', { mode: 'qr', format: 'svg' });
     showToast('Downloaded sac-norad-qr.svg');
   });
 
@@ -308,6 +309,7 @@ export function initQrStudio() {
     c.toBlob((blob) => {
       if (!blob) return;
       downloadBlob(blob, 'sac-norad-qr.png');
+      trackEvent('export_qr', { mode: 'qr', format: 'png' });
       showToast('Downloaded sac-norad-qr.png');
     }, 'image/png');
   });
@@ -319,6 +321,7 @@ export function initQrStudio() {
     canvas.toBlob((blob) => {
       if (!blob) return;
       downloadBlob(blob, `${base}-wifi-card.png`);
+      trackEvent('export_qr', { mode: 'wifi', format: 'png' });
       showToast(`Downloaded ${base}-wifi-card.png`);
     }, 'image/png');
   });
@@ -345,6 +348,7 @@ export function initQrStudio() {
       const pdfBytes = await doc.save();
       const base = sanitizeFilename(wifiSsid.value.trim() || 'guest-wifi', 'guest-wifi');
       downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `${base}-wifi-card.pdf`);
+      trackEvent('export_qr', { mode: 'wifi', format: 'pdf' });
       showToast(`Downloaded printable ${base}-wifi-card.pdf`);
     } catch (err) {
       console.error(err);

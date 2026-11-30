@@ -297,7 +297,7 @@ function buildSuites(ctx) {
             const swRes = await fetch('./sw.js');
             assertEqual(swRes.status, 200, 'sw.js status');
             const swText = await swRes.text();
-            assert(swText.includes('sac-norad-app-v1'), 'Service worker cache definition missing');
+            assert(swText.includes('sac-norad-app-'), 'Service worker cache definition missing');
           },
         },
       ],

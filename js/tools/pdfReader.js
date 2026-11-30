@@ -1,4 +1,4 @@
-import { formatBytes, showToast, bindDropzone, loadPdfJs } from '../utils.js';
+import { formatBytes, showToast, bindDropzone, loadPdfJs, trackEvent } from '../utils.js';
 
 export function initPdfReader() {
   const dropzone = document.getElementById('reader-dropzone');
@@ -120,6 +120,7 @@ export function initPdfReader() {
 
       await renderCurrentPage();
       buildThumbnails();
+      trackEvent('open_pdf_reader', { pages: pdfDoc.numPages });
     } catch (err) {
       console.error(err);
       showToast('Unable to open this PDF file.');

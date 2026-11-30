@@ -6,6 +6,7 @@ import {
   downloadBlob,
   showToast,
   bindDropzone,
+  trackEvent,
 } from '../utils.js';
 
 export function initAudioStudio() {
@@ -475,6 +476,7 @@ export function initAudioStudio() {
       }
 
       downloadBlob(blob, `${baseName}.${ext}`);
+      trackEvent('export_audio', { format: ext });
       showToast(`Downloaded ${baseName}.${ext} (${formatBytes(blob.size)})`);
     } catch (err) {
       console.error(err);

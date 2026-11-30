@@ -7,6 +7,7 @@ import {
   showToast,
   bindDropzone,
   loadPdfJs,
+  trackEvent,
 } from '../utils.js';
 
 export function initPdfSign() {
@@ -533,6 +534,11 @@ export function initPdfSign() {
       const bytes = await outDoc.save();
       const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-signed').replace(/\.pdf$/i, '');
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
+      trackEvent('export_pdf_signed', {
+        signatures: placements.length,
+        watermark: wmToggle.checked,
+        pageNumbers: pgToggle.checked,
+      });
       showToast(`Exported ${baseName}.pdf (${formatBytes(bytes.byteLength)})`);
     } catch (err) {
       console.error(err);
