@@ -20,17 +20,21 @@
   <meta name="twitter:description" content="Private browser-native studio for PDFs, images, audio, and QR/Wi-Fi cards. Zero uploads." />
   <meta name="twitter:image" content="https://sac-norad.net/og-image.png" />
   <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Sac-Norad" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=5" />
+  <link rel="stylesheet" href="./css/styles.css?v=6" />
   <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=6"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -63,9 +67,12 @@
       </div>
 
       <div class="nav-actions">
-        <span class="privacy-pill" title="All files stay on your device and are never uploaded">
+        <button type="button" id="install-app-btn" class="btn btn-secondary btn-sm hidden" title="Install Sac-Norad for offline use">
+          Install App
+        </button>
+        <span class="privacy-pill" id="privacy-pill" title="All files stay on your device and work offline">
           <span class="privacy-dot"></span>
-          <span class="privacy-label">100% Local</span>
+          <span class="privacy-label" id="privacy-label">100% Local</span>
         </span>
         <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle appearance">
           <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

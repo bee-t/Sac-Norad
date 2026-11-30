@@ -1,0 +1,136 @@
+// Sac-Norad Service Worker — Full Offline PWA Support (sac-norad.net)
+
+const APP_CACHE = 'sac-norad-app-v1';
+const CDN_CACHE = 'sac-norad-cdn-v1';
+
+const APP_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './favicon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
+  './css/styles.css',
+  './css/styles.css?v=6',
+  './js/app.js',
+  './js/app.js?v=6',
+  './js/utils.js',
+  './js/tools/imagesToPdf.js',
+  './js/tools/pdfStudio.js',
+  './js/tools/pdfSign.js',
+  './js/tools/pdfReader.js',
+  './js/tools/imageOptimizer.js',
+  './js/tools/audioStudio.js',
+  './js/tools/qrStudio.js',
+];
+
+const CDN_ASSETS = [
+  'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+  'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+  'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js',
+  'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs',
+];
+
+const CACHEABLE_EXTERNAL_HOSTS = new Set([
+  'cdn.jsdelivr.net',
+  'fonts.googleapis.com',
+  'fonts.gstatic.com',
+]);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const appCache = await caches.open(APP_CACHE);
+      await appCache.addAll(APP_ASSETS);
+
+      // Pre-warm pinned third-party libraries so every tool works offline immediately
+      const cdnCache = await caches.open(CDN_CACHE);
+      await Promise.allSettled(
+        CDN_ASSETS.map(async (url) => {
+          const existing = await cdnCache.match(url);
+          if (existing) return;
+          const res = await fetch(url, { mode: 'cors' });
+          if (res.ok) await cdnCache.put(url, res);
+        })
+      );
+
+      await self.skipWaiting();
+    })()
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((k) => k !== APP_CACHE && k !== CDN_CACHE)
+          .map((k) => caches.delete(k))
+      );
+      await self.clients.claim();
+    })()
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
+  // Never intercept test runner traffic
+  if (url.pathname.endsWith('/tests.html') || url.searchParams.has('testRun')) {
+    return;
+  }
+
+  // Immutable CDN libraries & Google Fonts: Cache-First with network fallback
+  if (CACHEABLE_EXTERNAL_HOSTS.has(url.hostname)) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CDN_CACHE);
+        const cached = await cache.match(request);
+        if (cached) return cached;
+
+        try {
+          const response = await fetch(request);
+          if (response && (response.ok || response.type === 'opaque')) {
+            cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          return new Response('', { status: 504, statusText: 'Offline' });
+        }
+      })()
+    );
+    return;
+  }
+
+  // Same-origin app assets: Network-First so updates land immediately, with instant offline cache fallback
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(APP_CACHE);
+        try {
+          const response = await fetch(request);
+          if (response && response.ok) {
+            cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          const exact = await cache.match(request);
+          if (exact) return exact;
+          const loose = await cache.match(request, { ignoreSearch: true });
+          if (loose) return loose;
+          if (request.mode === 'navigate') {
+            return (await cache.match('./index.html')) || Response.error();
+          }
+          return Response.error();
+        }
+      })()
+    );
+  }
+});

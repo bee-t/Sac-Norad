@@ -114,6 +114,71 @@ async function run() {
       await vpPage.close();
     }
 
+    // Real Offline PWA Test: install Service Worker, unplug network, reload & execute tools offline
+    console.log('\n=== Running Offline PWA Test (Service Worker + Airplane Mode) ===');
+    const pwaContext = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const pwaPage = await pwaContext.newPage();
+    pwaPage.on('pageerror', (err) => pageErrors.push(`[Offline PWA] ${err.message}`));
+
+    await pwaPage.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'networkidle' });
+    await pwaPage.waitForFunction(
+      async () => {
+        if (!('serviceWorker' in navigator)) return false;
+        await navigator.serviceWorker.ready;
+        return Boolean(navigator.serviceWorker.controller);
+      },
+      { timeout: 20000 }
+    );
+    console.log('  [PASS] Service Worker registered, cached assets & claimed client');
+
+    // Flip Chromium completely offline and reload the app
+    await pwaContext.setOffline(true);
+    await pwaPage.reload({ waitUntil: 'domcontentloaded' });
+    await pwaPage.waitForFunction(
+      () => window.PDFLib && window.JSZip && window.lamejs && typeof window.qrcode === 'function',
+      { timeout: 10000 }
+    );
+
+    const offlineCheck = await pwaPage.evaluate(async () => {
+      const title = document.title;
+      const badge = document.getElementById('privacy-label')?.textContent?.trim();
+
+      // Test QR Studio completely offline
+      document.querySelector('.nav-link[data-route="qr-studio"]').click();
+      const qrInput = document.getElementById('qr-text');
+      qrInput.value = 'https://sac-norad.net/offline-verified';
+      qrInput.dispatchEvent(new Event('input', { bubbles: true }));
+      const hasQrSvg = Boolean(document.querySelector('#qr-svg-host svg'));
+
+      // Test PDFLib PDF creation completely offline
+      const doc = await window.PDFLib.PDFDocument.create();
+      doc.addPage([300, 300]);
+      const pdfBytes = await doc.save();
+
+      return {
+        title,
+        badge,
+        hasQrSvg,
+        pdfByteLength: pdfBytes.byteLength,
+      };
+    });
+
+    if (
+      offlineCheck.title !== 'Sac-Norad — Local File Studio' ||
+      offlineCheck.badge !== 'Offline Ready' ||
+      !offlineCheck.hasQrSvg ||
+      offlineCheck.pdfByteLength < 200
+    ) {
+      console.error('  [FAIL] Offline PWA verification failed:', offlineCheck);
+      exitCode = 1;
+    } else {
+      console.log(
+        `  [PASS] Full offline reload succeeded (badge="${offlineCheck.badge}", QR SVG rendered, PDF generated: ${offlineCheck.pdfByteLength} bytes)`
+      );
+    }
+
+    await pwaContext.close();
+
     if (pageErrors.length) {
       console.error('\nPage errors detected:', pageErrors);
       exitCode = 1;

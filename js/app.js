@@ -1,3 +1,4 @@
+import { showToast } from './utils.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';
@@ -129,8 +130,67 @@ function initNavScroll() {
   syncButtons();
 }
 
+function initPwa() {
+  const installBtn = document.getElementById('install-app-btn');
+  const privacyLabel = document.getElementById('privacy-label');
+  const privacyPill = document.getElementById('privacy-pill');
+  let deferredPrompt = null;
+
+  function syncOnlineState() {
+    const offline = !navigator.onLine;
+    if (privacyLabel) {
+      privacyLabel.textContent = offline ? 'Offline Ready' : '100% Local';
+    }
+    if (privacyPill) {
+      privacyPill.title = offline
+        ? 'Running offline — all Sac-Norad tools work without Wi-Fi'
+        : 'All files stay on your device and work offline';
+    }
+  }
+
+  window.addEventListener('online', syncOnlineState);
+  window.addEventListener('offline', syncOnlineState);
+  syncOnlineState();
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (installBtn) installBtn.classList.remove('hidden');
+  });
+
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+      if (outcome === 'accepted') {
+        showToast('Sac-Norad installed — ready for offline use');
+      }
+    });
+  }
+
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    if (installBtn) installBtn.classList.add('hidden');
+    showToast('Sac-Norad installed on your device');
+  });
+
+  // Register Service Worker for full offline support (skip inside automated test sandbox iframes)
+  const isTestSandbox = window.location.search.includes('testRun=');
+  if ('serviceWorker' in navigator && !isTestSandbox) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+        console.warn('Service worker registration skipped:', err);
+      });
+    });
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
+  initPwa();
   initNavScroll();
   initRouting();
   initImagesToPdf();

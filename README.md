@@ -3,7 +3,7 @@
 Live domain: **[sac-norad.net](https://sac-norad.net)**  
 Repository: **[github.com/bee-t/Sac-Norad](https://github.com/bee-t/Sac-Norad)**
 
-A clean, Apple-inspired, privacy-first web studio for everyday file tasks. Everything runs **100% locally in your browser** — zero uploads, zero accounts, zero watermarks, and zero backend hosting costs.
+A clean, Apple-inspired, privacy-first **offline-capable PWA** for everyday file tasks. Everything runs **100% locally in your browser** — installable to desktop or phone, works even with Wi-Fi off, zero uploads, zero accounts, and zero watermarks.
 
 ## Included Tools
 1. **Images to PDF** — Attach multiple images, drag to reorder, rotate, pick page size (`A4`, `US Letter`, or `Fit to Image`), margins, and quality, then download a crisp PDF.

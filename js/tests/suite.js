@@ -284,6 +284,22 @@ function buildSuites(ctx) {
             }
           },
         },
+        {
+          name: 'PWA manifest (192px & 512px icons) and Service Worker file are valid',
+          fn: async () => {
+            const manifestRes = await fetch('./manifest.json');
+            assertEqual(manifestRes.status, 200, 'manifest.json status');
+            const manifest = await manifestRes.json();
+            const sizes = (manifest.icons || []).map((i) => i.sizes);
+            assert(sizes.includes('192x192'), 'Missing 192x192 PNG icon in manifest');
+            assert(sizes.includes('512x512'), 'Missing 512x512 PNG icon in manifest');
+
+            const swRes = await fetch('./sw.js');
+            assertEqual(swRes.status, 200, 'sw.js status');
+            const swText = await swRes.text();
+            assert(swText.includes('sac-norad-app-v1'), 'Service worker cache definition missing');
+          },
+        },
       ],
     },
     {

@@ -1,17 +1,59 @@
 {
+  "id": "/",
   "name": "Sac-Norad — Local File Studio",
   "short_name": "Sac-Norad",
-  "description": "Private, browser-native studio for PDFs, images, and audio at sac-norad.net. Zero uploads. Always local.",
-  "start_url": "./index.html",
+  "description": "Private, offline-ready studio for PDFs, images, audio, and QR cards at sac-norad.net. Zero uploads.",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
+  "categories": ["utilities", "productivity"],
   "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
     {
       "src": "./favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Images to PDF",
+      "short_name": "Images → PDF",
+      "url": "./#images-to-pdf",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "PDF Studio",
+      "short_name": "PDF Studio",
+      "url": "./#pdf-studio",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "PDF Sign & Watermark",
+      "short_name": "PDF Sign",
+      "url": "./#pdf-sign",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "QR & Wi-Fi Card Studio",
+      "short_name": "QR Studio",
+      "url": "./#qr-studio",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }
