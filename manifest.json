@@ -1,0 +1,17 @@
+{
+  "name": "Sac-Norad — Local File Studio",
+  "short_name": "Sac-Norad",
+  "description": "Private, browser-native studio for PDFs, images, and audio at sac-norad.net. Zero uploads. Always local.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

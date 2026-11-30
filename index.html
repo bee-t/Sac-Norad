@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sac-Norad — Local File Studio</title>
+  <meta name="description" content="Sac-Norad is a private, browser-native studio for everyday file tasks. Convert images to PDF, merge & split PDFs, read documents, optimize images, and extract audio — 100% locally with zero uploads." />
+  <link rel="canonical" href="https://sac-norad.net/" />
+  <meta property="og:title" content="Sac-Norad — Local File Studio" />
+  <meta property="og:site_name" content="Sac-Norad" />
+  <meta property="og:url" content="https://sac-norad.net/" />
+  <meta property="og:description" content="Convert images to PDF, merge & split PDFs, read documents, optimize images, and extract audio directly in your browser. Zero uploads." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css?v=4" />
+  <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+  <script type="module" src="./js/app.js?v=4"></script>
+</head>
+<body>
+  <!-- Global Frosted Top Navigation -->
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a href="#overview" class="brand" data-route="overview" aria-label="Sac-Norad Home">
+        <img src="./favicon.svg" alt="" class="brand-mark" />
+        <span>Sac-Norad</span>
+      </a>
+
+      <div class="nav-scroll-wrap" id="nav-scroll-wrap">
+        <button type="button" class="nav-scroll-btn left" id="nav-scroll-left" aria-label="Scroll tools left" tabindex="-1">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+
+        <nav class="nav-links" id="nav-links" aria-label="Studio tools">
+          <button type="button" class="nav-link active" data-route="overview">Overview</button>
+          <button type="button" class="nav-link" data-route="images-to-pdf">Images to PDF</button>
+          <button type="button" class="nav-link" data-route="pdf-studio">PDF Studio</button>
+          <button type="button" class="nav-link" data-route="pdf-reader">PDF Reader</button>
+          <button type="button" class="nav-link" data-route="image-optimizer">Image Optimizer</button>
+          <button type="button" class="nav-link" data-route="audio-studio">Audio Studio</button>
+        </nav>
+
+        <button type="button" class="nav-scroll-btn right" id="nav-scroll-right" aria-label="Scroll tools right" tabindex="-1">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="nav-actions">
+        <span class="privacy-pill" title="All files stay on your device and are never uploaded">
+          <span class="privacy-dot"></span>
+          <span class="privacy-label">100% Local</span>
+        </span>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle appearance">
+          <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <svg id="theme-icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/>
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="site-main">
+    <!-- ====================================================================
+         VIEW: Overview
+         ==================================================================== -->
+    <section id="view-overview" class="view active">
+      <div class="container">
+        <div class="hero">
+          <div class="hero-eyebrow">Private by Design · Zero Uploads</div>
+          <h1 class="hero-title">Your files.<br />Processed right here.</h1>
+          <p class="hero-subtitle">
+            Everyday PDF, image, and audio utilities built directly into your browser.
+            Fast, crisp, free forever — your files never leave your device.
+          </p>
+          <div class="hero-cta">
+            <button type="button" class="btn btn-primary" data-route="images-to-pdf">Start with Images to PDF</button>
+            <a href="#studio-tools" class="btn btn-secondary">Explore all tools</a>
+          </div>
+        </div>
+
+        <div id="studio-tools" class="bento-section">
+          <div class="section-heading">
+            <h2>Five tools. One calm workspace.</h2>
+            <p>Click any tool to get started instantly.</p>
+          </div>
+
+          <div class="bento-grid">
+            <button type="button" class="bento-card featured span-3" data-route="images-to-pdf">
+              <div>
+                <div class="bento-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="3"/>
+                    <circle cx="8.5" cy="8.5" r="1.5"/>
+                    <path d="M21 15l-5-5L5 21"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Documents</div>
+                <h3 class="bento-title">Images to PDF</h3>
+                <p class="bento-desc">
+                  Attach photos or scans, drag to arrange the exact page order, rotate, pick A4, Letter, or original fit, and download a crisp PDF.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Images to PDF</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card featured span-3" data-route="pdf-studio">
+              <div>
+                <div class="bento-icon purple">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="9" y1="15" x2="15" y2="15"/>
+                    <line x1="12" y1="12" x2="12" y2="18"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Documents</div>
+                <h3 class="bento-title">PDF Studio</h3>
+                <p class="bento-desc">
+                  Merge multiple PDFs, visually reorder or rotate pages, pick page ranges to extract, or split every page into separate PDFs.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open PDF Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="pdf-reader">
+              <div>
+                <div class="bento-icon emerald">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Viewer</div>
+                <h3 class="bento-title">PDF Reader</h3>
+                <p class="bento-desc">
+                  Distraction-free high-DPI reading with thumbnail navigation, fit-to-width zoom, keyboard shortcuts, and night invert mode.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Reader</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="image-optimizer">
+              <div>
+                <div class="bento-icon amber">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Images</div>
+                <h3 class="bento-title">Image Optimizer</h3>
+                <p class="bento-desc">
+                  Bulk convert between WebP, JPEG, and PNG, resize, shrink file size, and automatically strip EXIF location metadata.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Optimizer</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="audio-studio">
+              <div>
+                <div class="bento-icon rose">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 18V5l12-2v13"/>
+                    <circle cx="6" cy="18" r="3"/>
+                    <circle cx="18" cy="16" r="3"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Media</div>
+                <h3 class="bento-title">Audio Studio</h3>
+                <p class="bento-desc">
+                  Extract audio tracks from video files or convert audio to MP3 or lossless WAV with an interactive waveform trimmer.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Audio Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <section class="principles-section">
+        <div class="container">
+          <div class="principles-grid">
+            <div class="principle">
+              <div class="principle-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </div>
+              <h3>Zero server uploads.</h3>
+              <p>Bank statements, IDs, and personal videos stay strictly inside your browser memory. Nothing is sent to the cloud.</p>
+            </div>
+
+            <div class="principle">
+              <div class="principle-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 16 14"/>
+                </svg>
+              </div>
+              <h3>Instant local speed.</h3>
+              <p>No upload queues, no waiting for remote servers, and no artificial file count caps or paywalls.</p>
+            </div>
+
+            <div class="principle">
+              <div class="principle-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                  <path d="M2 17l10 5 10-5"/>
+                  <path d="M2 12l10 5 10-5"/>
+                </svg>
+              </div>
+              <h3>Clean output, always.</h3>
+              <p>No watermarks, no branding stamps, and no sign-up screens between you and your finished files.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: Images to PDF
+         ==================================================================== -->
+    <section id="view-images-to-pdf" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow">Documents</div>
+          <h1 class="tool-title">Images to PDF</h1>
+          <p class="tool-subtitle">Attach your photos or scans, drag cards into the exact order you want, and export a ready-to-share PDF.</p>
+        </div>
+
+        <div id="imgpdf-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop images">
+          <div class="dropzone-main">
+            <div class="dropzone-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <path d="M21 15l-5-5L5 21"/>
+              </svg>
+            </div>
+            <div>
+              <p class="dropzone-title">Drop your images here</p>
+              <p class="dropzone-hint">Select as many images as you need — everything stays on your device.</p>
+            </div>
+          </div>
+          <span class="btn btn-primary dropzone-cta">Choose Images</span>
+          <div class="dropzone-formats">
+            <span class="format-chip">PNG</span>
+            <span class="format-chip">JPEG</span>
+            <span class="format-chip">WebP</span>
+            <span class="format-chip">GIF</span>
+            <span class="format-chip">BMP</span>
+          </div>
+          <input id="imgpdf-input" type="file" accept="image/*" multiple />
+        </div>
+
+        <div class="tool-highlights">
+          <div class="highlight-card">
+            <h3>Drag to reorder</h3>
+            <p>Arrange pages visually by dragging thumbnails, or rotate individual scans 90° with one click.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Tailored page layout</h3>
+            <p>Choose A4, US Letter, or exact image dimensions with automatic portrait/landscape matching.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Private by design</h3>
+            <p>PDF assembly runs locally inside your browser — no file caps, no uploads, no watermarks.</p>
+          </div>
+        </div>
+
+        <div id="imgpdf-workspace" class="studio-split hidden">
+          <div>
+            <div class="grid-toolbar">
+              <div id="imgpdf-count" class="grid-meta tabular">0 pages</div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="imgpdf-add-more" class="btn btn-secondary btn-sm">+ Add Images</button>
+                <button type="button" id="imgpdf-clear" class="btn btn-ghost btn-sm">Clear All</button>
+              </div>
+            </div>
+            <div id="imgpdf-grid" class="card-grid"></div>
+          </div>
+
+          <aside class="panel">
+            <h2 class="panel-title">PDF Settings</h2>
+
+            <div class="field">
+              <label class="field-label" for="imgpdf-filename">Filename</label>
+              <input id="imgpdf-filename" class="input" type="text" value="sac-norad-images" placeholder="sac-norad-images" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="imgpdf-size">Page Size</label>
+              <select id="imgpdf-size" class="select">
+                <option value="a4" selected>A4 (210 × 297 mm)</option>
+                <option value="letter">US Letter (8.5 × 11 in)</option>
+                <option value="fit">Fit to Each Image</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="imgpdf-orientation">Orientation</label>
+              <select id="imgpdf-orientation" class="select">
+                <option value="auto" selected>Auto (Match Image)</option>
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="imgpdf-margin">Page Margin</label>
+              <select id="imgpdf-margin" class="select">
+                <option value="0">None (Edge to Edge)</option>
+                <option value="24" selected>Small</option>
+                <option value="44">Medium</option>
+                <option value="68">Large</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="imgpdf-quality">
+                <span>Image Quality</span>
+                <span id="imgpdf-quality-val" class="field-value">90%</span>
+              </label>
+              <input id="imgpdf-quality" class="range" type="range" min="50" max="100" value="90" />
+            </div>
+
+            <div class="divider"></div>
+
+            <button type="button" id="imgpdf-export" class="btn btn-primary" style="width:100%;" disabled>
+              Download PDF
+            </button>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: PDF Studio (Merge, Split & Reorder)
+         ==================================================================== -->
+    <section id="view-pdf-studio" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow purple">Documents</div>
+          <h1 class="tool-title">PDF Studio</h1>
+          <p class="tool-subtitle">Combine multiple PDFs, drag pages to reorder, rotate, extract a range, or split into individual files.</p>
+        </div>
+
+        <div id="pdfstudio-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop PDF files">
+          <div class="dropzone-main">
+            <div class="dropzone-icon purple">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="9" y1="15" x2="15" y2="15"/>
+                <line x1="12" y1="12" x2="12" y2="18"/>
+              </svg>
+            </div>
+            <div>
+              <p class="dropzone-title">Drop one or more PDF files here</p>
+              <p class="dropzone-hint">Merge documents together or pick exact pages to extract — vector quality preserved.</p>
+            </div>
+          </div>
+          <span class="btn btn-primary dropzone-cta">Choose PDF Files</span>
+          <div class="dropzone-formats">
+            <span class="format-chip">Merge PDFs</span>
+            <span class="format-chip">Split to ZIP</span>
+            <span class="format-chip">Reorder &amp; Rotate</span>
+            <span class="format-chip">Page Ranges</span>
+          </div>
+          <input id="pdfstudio-input" type="file" accept="application/pdf,.pdf" multiple />
+        </div>
+
+        <div class="tool-highlights">
+          <div class="highlight-card">
+            <h3>Visual page organizer</h3>
+            <p>See every page as a crisp thumbnail and drag pages across merged documents into any sequence.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Instant range selection</h3>
+            <p>Type ranges like <code>1-3, 5</code> or click pages directly to keep only what you need.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Lossless vector export</h3>
+            <p>Text remains crisp and selectable whether you export one merged PDF or split pages into a ZIP.</p>
+          </div>
+        </div>
+
+        <div id="pdfstudio-workspace" class="studio-split hidden">
+          <div>
+            <div class="grid-toolbar">
+              <div id="pdfstudio-count" class="grid-meta tabular">0 pages</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="pdfstudio-add-more" class="btn btn-secondary btn-sm">+ Add PDF</button>
+                <button type="button" id="pdfstudio-select-all" class="btn btn-ghost btn-sm">Select All</button>
+                <button type="button" id="pdfstudio-select-none" class="btn btn-ghost btn-sm">Select None</button>
+                <button type="button" id="pdfstudio-clear" class="btn btn-ghost btn-sm">Clear</button>
+              </div>
+            </div>
+            <div id="pdfstudio-grid" class="card-grid"></div>
+          </div>
+
+          <aside class="panel">
+            <h2 class="panel-title">Export Options</h2>
+
+            <div class="field">
+              <label class="field-label" for="pdfstudio-range">Quick Select Range</label>
+              <div style="display:flex;gap:8px;">
+                <input id="pdfstudio-range" class="input" type="text" placeholder="e.g. 1-3, 5" />
+                <button type="button" id="pdfstudio-apply-range" class="btn btn-secondary btn-sm">Apply</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="pdfstudio-filename">Output Name</label>
+              <input id="pdfstudio-filename" class="input" type="text" value="sac-norad-document" placeholder="sac-norad-document" />
+            </div>
+
+            <div class="divider"></div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <button type="button" id="pdfstudio-export-merge" class="btn btn-primary" style="width:100%;" disabled>
+                Export Selected as Single PDF
+              </button>
+              <button type="button" id="pdfstudio-export-split" class="btn btn-secondary" style="width:100%;" disabled>
+                Split Selected to ZIP
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: PDF Reader
+         ==================================================================== -->
+    <section id="view-pdf-reader" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow emerald">Viewer</div>
+          <h1 class="tool-title">PDF Reader</h1>
+          <p class="tool-subtitle">A calm, high-DPI reader with thumbnail navigation, fit-to-width zoom, and night reading mode.</p>
+          <div class="tool-header-actions">
+            <span id="reader-doc-title" class="doc-pill tabular"></span>
+          </div>
+        </div>
+
+        <div id="reader-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Open a PDF to read">
+          <div class="dropzone-main">
+            <div class="dropzone-icon emerald">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+              </svg>
+            </div>
+            <div>
+              <p class="dropzone-title">Drop a PDF here to start reading</p>
+              <p class="dropzone-hint">Use ← / → keys to flip pages and + / − to zoom effortlessly.</p>
+            </div>
+          </div>
+          <span class="btn btn-primary dropzone-cta">Open PDF</span>
+          <div class="dropzone-formats">
+            <span class="format-chip">Retina Sharp</span>
+            <span class="format-chip">Thumbnail Sidebar</span>
+            <span class="format-chip">Night Mode</span>
+            <span class="format-chip">Keyboard Shortcuts</span>
+          </div>
+          <input id="reader-input" type="file" accept="application/pdf,.pdf" />
+        </div>
+
+        <div class="tool-highlights">
+          <div class="highlight-card">
+            <h3>Retina rendering</h3>
+            <p>Automatically scales to your display pixel density so small text and diagrams stay razor sharp.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Quick page sidebar</h3>
+            <p>Jump straight to any section using visual thumbnails, or collapse the sidebar for pure focus.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Night reading</h3>
+            <p>Toggle Night Mode anytime to invert bright white pages into an eye-friendly dark canvas.</p>
+          </div>
+        </div>
+
+        <div id="reader-shell" class="reader-shell hidden">
+          <div class="reader-toolbar">
+            <div class="reader-group">
+              <button type="button" id="reader-toggle-sidebar" class="btn btn-secondary btn-sm" title="Toggle page thumbnails">Pages</button>
+              <button type="button" id="reader-open-new" class="btn btn-ghost btn-sm">Open PDF</button>
+            </div>
+
+            <div class="reader-group">
+              <button type="button" id="reader-prev" class="mini-btn" title="Previous page">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
+              <input id="reader-page-input" class="reader-page-input tabular" type="text" value="1" aria-label="Current page" />
+              <span id="reader-page-total" class="grid-meta tabular">/ 1</span>
+              <button type="button" id="reader-next" class="mini-btn" title="Next page">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+              </button>
+            </div>
+
+            <div class="reader-group">
+              <button type="button" id="reader-zoom-out" class="mini-btn" title="Zoom out">−</button>
+              <span id="reader-zoom-label" class="grid-meta tabular" style="min-width:44px;text-align:center;">100%</span>
+              <button type="button" id="reader-zoom-in" class="mini-btn" title="Zoom in">+</button>
+              <button type="button" id="reader-fit" class="btn btn-secondary btn-sm">Fit Width</button>
+              <button type="button" id="reader-rotate" class="btn btn-secondary btn-sm">Rotate</button>
+              <button type="button" id="reader-invert" class="btn btn-secondary btn-sm">Night</button>
+            </div>
+          </div>
+
+          <div id="reader-body" class="reader-body">
+            <aside id="reader-sidebar" class="reader-sidebar"></aside>
+            <div id="reader-stage" class="reader-stage">
+              <div class="reader-page-wrap">
+                <canvas id="reader-canvas"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: Image Optimizer
+         ==================================================================== -->
+    <section id="view-image-optimizer" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow amber">Images</div>
+          <h1 class="tool-title">Image Optimizer</h1>
+          <p class="tool-subtitle">Convert formats, shrink file sizes, resize cleanly, and strip hidden EXIF location metadata in bulk.</p>
+        </div>
+
+        <div id="opt-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop images to optimize">
+          <div class="dropzone-main">
+            <div class="dropzone-icon amber">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+            </div>
+            <div>
+              <p class="dropzone-title">Drop images here to convert &amp; compress</p>
+              <p class="dropzone-hint">Live size comparison with automatic EXIF &amp; GPS metadata removal.</p>
+            </div>
+          </div>
+          <span class="btn btn-primary dropzone-cta">Choose Images</span>
+          <div class="dropzone-formats">
+            <span class="format-chip">WebP</span>
+            <span class="format-chip">JPEG</span>
+            <span class="format-chip">PNG</span>
+            <span class="format-chip">EXIF Stripped</span>
+            <span class="format-chip">Batch ZIP</span>
+          </div>
+          <input id="opt-input" type="file" accept="image/*" multiple />
+        </div>
+
+        <div class="tool-highlights">
+          <div class="highlight-card">
+            <h3>Real-time compression</h3>
+            <p>Slide the quality control or switch formats and watch the exact kilobytes saved update live.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Privacy scrub built in</h3>
+            <p>Hidden GPS coordinates and camera EXIF tags are automatically stripped before download.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>One-click batch ZIP</h3>
+            <p>Process dozens of photos at once and grab them individually or neatly bundled in a ZIP.</p>
+          </div>
+        </div>
+
+        <div id="opt-workspace" class="studio-split hidden">
+          <div>
+            <div class="grid-toolbar">
+              <div id="opt-summary" class="grid-meta tabular"></div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="opt-add-more" class="btn btn-secondary btn-sm">+ Add Images</button>
+                <button type="button" id="opt-clear" class="btn btn-ghost btn-sm">Clear All</button>
+              </div>
+            </div>
+            <div id="opt-list" class="opt-list"></div>
+          </div>
+
+          <aside class="panel">
+            <h2 class="panel-title">Optimization Settings</h2>
+
+            <div class="field">
+              <label class="field-label" for="opt-format">Output Format</label>
+              <select id="opt-format" class="select">
+                <option value="image/webp" selected>WebP (Smallest &amp; Modern)</option>
+                <option value="image/jpeg">JPEG (Universal Photos)</option>
+                <option value="image/png">PNG (Lossless &amp; Transparent)</option>
+              </select>
+            </div>
+
+            <div id="opt-quality-field" class="field">
+              <label class="field-label" for="opt-quality">
+                <span>Compression Quality</span>
+                <span id="opt-quality-val" class="field-value">82%</span>
+              </label>
+              <input id="opt-quality" class="range" type="range" min="10" max="100" value="82" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="opt-max-width">Max Width (px, optional)</label>
+              <input id="opt-max-width" class="input" type="number" min="64" max="10000" placeholder="Keep original width" />
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="badge badge-success" style="margin-bottom:16px;">
+              ✓ EXIF &amp; GPS metadata automatically removed
+            </div>
+
+            <button type="button" id="opt-download-all" class="btn btn-primary" style="width:100%;" disabled>
+              Download All
+            </button>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: Audio Studio (Extractor & Converter)
+         ==================================================================== -->
+    <section id="view-audio-studio" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow rose">Media</div>
+          <h1 class="tool-title">Audio Studio</h1>
+          <p class="tool-subtitle">Extract audio from videos or convert music &amp; voice memos to MP3 or lossless WAV with waveform trimming.</p>
+        </div>
+
+        <div id="audio-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop audio or video file">
+          <div class="dropzone-main">
+            <div class="dropzone-icon rose">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18V5l12-2v13"/>
+                <circle cx="6" cy="18" r="3"/>
+                <circle cx="18" cy="16" r="3"/>
+              </svg>
+            </div>
+            <div>
+              <p class="dropzone-title">Drop a video or audio file here</p>
+              <p class="dropzone-hint">Pull the audio track straight out of a video, trim visually, and export cleanly.</p>
+            </div>
+          </div>
+          <span class="btn btn-primary dropzone-cta">Choose Media File</span>
+          <div class="dropzone-formats">
+            <span class="format-chip">MP4 → MP3</span>
+            <span class="format-chip">WebM / MOV</span>
+            <span class="format-chip">MP3 / M4A / OGG</span>
+            <span class="format-chip">Lossless WAV</span>
+          </div>
+          <input id="audio-input" type="file" accept="audio/*,video/*" />
+        </div>
+
+        <div class="tool-highlights">
+          <div class="highlight-card">
+            <h3>Video audio extractor</h3>
+            <p>Drop an MP4, MOV, or WebM clip to isolate its audio track directly in your browser.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Interactive waveform</h3>
+            <p>Click anywhere on the waveform to scrub, trim start and end points, and add smooth fades.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>MP3 or lossless WAV</h3>
+            <p>Export compact MP3s up to 320 kbps or uncompressed 16-bit PCM WAV with stereo or mono output.</p>
+          </div>
+        </div>
+
+        <div id="audio-workspace" class="studio-split hidden">
+          <div class="waveform-card">
+            <div class="audio-meta-bar">
+              <div>
+                <div id="audio-title" class="audio-file-title">Audio Track</div>
+                <div id="audio-specs" class="audio-file-specs tabular"></div>
+              </div>
+              <button type="button" id="audio-change-file" class="btn btn-secondary btn-sm">Change File</button>
+            </div>
+
+            <div id="audio-waveform-wrap" class="waveform-wrap" title="Click anywhere to seek">
+              <canvas id="audio-waveform" class="waveform-canvas"></canvas>
+            </div>
+
+            <div class="audio-transport">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <button type="button" id="audio-play" class="btn btn-primary btn-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                  Play Selection
+                </button>
+                <button type="button" id="audio-reset-trim" class="btn btn-ghost btn-sm">Reset Trim</button>
+              </div>
+              <div id="audio-time" class="time-readout tabular">0:00.0 / 0:00.0 selected</div>
+            </div>
+          </div>
+
+          <aside class="panel">
+            <h2 class="panel-title">Export Audio</h2>
+
+            <div class="field">
+              <label class="field-label" for="audio-filename">Filename</label>
+              <input id="audio-filename" class="input" type="text" value="sac-norad-audio" />
+            </div>
+
+            <div class="field">
+              <span class="field-label">Trim Range (seconds)</span>
+              <div class="trim-inputs">
+                <input id="audio-trim-start" class="input tabular" type="number" step="0.1" min="0" value="0.0" aria-label="Trim start seconds" />
+                <input id="audio-trim-end" class="input tabular" type="number" step="0.1" min="0" value="0.0" aria-label="Trim end seconds" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="audio-format">Format</label>
+              <select id="audio-format" class="select">
+                <option value="mp3" selected>MP3 (Universal &amp; Compact)</option>
+                <option value="wav">WAV (Lossless 16-bit PCM)</option>
+              </select>
+            </div>
+
+            <div id="audio-bitrate-field" class="field">
+              <label class="field-label" for="audio-bitrate">MP3 Bitrate</label>
+              <select id="audio-bitrate" class="select">
+                <option value="128">128 kbps (Compact)</option>
+                <option value="192" selected>192 kbps (High Quality)</option>
+                <option value="256">256 kbps (Studio)</option>
+                <option value="320">320 kbps (Maximum)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="audio-channels">Channels</label>
+              <select id="audio-channels" class="select">
+                <option value="stereo" selected>Keep Stereo</option>
+                <option value="mono">Downmix to Mono</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <div class="toggle-row">
+                <span>Smooth Fade In (1.5s)</span>
+                <label class="switch">
+                  <input id="audio-fade-in" type="checkbox" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="toggle-row">
+                <span>Smooth Fade Out (1.5s)</span>
+                <label class="switch">
+                  <input id="audio-fade-out" type="checkbox" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <button type="button" id="audio-export" class="btn btn-primary" style="width:100%;">
+              Export &amp; Download
+            </button>
+
+            <div id="audio-progress-wrap" class="progress-bar hidden">
+              <div id="audio-progress-fill" class="progress-fill"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div><strong>Sac-Norad</strong> — Local File Studio · sac-norad.net</div>
+      <div>100% browser-native · No servers · No tracking</div>
+    </div>
+  </footer>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
