@@ -4,24 +4,33 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sac-Norad — Local File Studio</title>
-  <meta name="description" content="Sac-Norad is a private, browser-native studio for everyday file tasks. Convert images to PDF, merge & split PDFs, read documents, optimize images, and extract audio — 100% locally with zero uploads." />
+  <meta name="description" content="Sac-Norad is a private, browser-native studio for everyday file tasks. Convert images to PDF, merge, split & sign PDFs, read documents, optimize images, extract audio, and generate QR/Wi-Fi cards — 100% locally with zero uploads." />
   <link rel="canonical" href="https://sac-norad.net/" />
   <meta property="og:title" content="Sac-Norad — Local File Studio" />
   <meta property="og:site_name" content="Sac-Norad" />
   <meta property="og:url" content="https://sac-norad.net/" />
-  <meta property="og:description" content="Convert images to PDF, merge & split PDFs, read documents, optimize images, and extract audio directly in your browser. Zero uploads." />
+  <meta property="og:description" content="Private browser-native studio for PDFs, images, audio, and QR/Wi-Fi cards. Zero uploads. Zero accounts." />
   <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://sac-norad.net/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Sac-Norad — Local File Studio. Private browser-native PDF, image, audio, and QR tools." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sac-Norad — Local File Studio" />
+  <meta name="twitter:description" content="Private browser-native studio for PDFs, images, audio, and QR/Wi-Fi cards. Zero uploads." />
+  <meta name="twitter:image" content="https://sac-norad.net/og-image.png" />
   <meta name="theme-color" content="#ffffff" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=4" />
+  <link rel="stylesheet" href="./css/styles.css?v=5" />
   <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
-  <script type="module" src="./js/app.js?v=4"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script type="module" src="./js/app.js?v=5"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -41,9 +50,11 @@
           <button type="button" class="nav-link active" data-route="overview">Overview</button>
           <button type="button" class="nav-link" data-route="images-to-pdf">Images to PDF</button>
           <button type="button" class="nav-link" data-route="pdf-studio">PDF Studio</button>
+          <button type="button" class="nav-link" data-route="pdf-sign">PDF Sign</button>
           <button type="button" class="nav-link" data-route="pdf-reader">PDF Reader</button>
           <button type="button" class="nav-link" data-route="image-optimizer">Image Optimizer</button>
           <button type="button" class="nav-link" data-route="audio-studio">Audio Studio</button>
+          <button type="button" class="nav-link" data-route="qr-studio">QR &amp; Wi-Fi</button>
         </nav>
 
         <button type="button" class="nav-scroll-btn right" id="nav-scroll-right" aria-label="Scroll tools right" tabindex="-1">
@@ -90,7 +101,7 @@
 
         <div id="studio-tools" class="bento-section">
           <div class="section-heading">
-            <h2>Five tools. One calm workspace.</h2>
+            <h2>Seven tools. One calm workspace.</h2>
             <p>Click any tool to get started instantly.</p>
           </div>
 
@@ -138,6 +149,26 @@
               </div>
             </button>
 
+            <button type="button" class="bento-card span-2" data-route="pdf-sign">
+              <div>
+                <div class="bento-icon indigo">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9"/>
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Documents</div>
+                <h3 class="bento-title">PDF Sign &amp; Stamp</h3>
+                <p class="bento-desc">
+                  Draw or type a signature, drag it onto any page, add diagonal watermarks, and stamp clean page numbers.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open PDF Sign</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
             <button type="button" class="bento-card span-2" data-route="pdf-reader">
               <div>
                 <div class="bento-icon emerald">
@@ -177,7 +208,7 @@
               </div>
             </button>
 
-            <button type="button" class="bento-card span-2" data-route="audio-studio">
+            <button type="button" class="bento-card featured span-3" data-route="audio-studio">
               <div>
                 <div class="bento-icon rose">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -194,6 +225,28 @@
               </div>
               <div class="bento-footer">
                 <span>Open Audio Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card featured span-3" data-route="qr-studio">
+              <div>
+                <div class="bento-icon sky">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                    <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                    <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14h1"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Utilities</div>
+                <h3 class="bento-title">QR &amp; Wi-Fi Card Studio</h3>
+                <p class="bento-desc">
+                  Generate crisp vector SVG or PNG QR codes and design printable minimalist home Wi-Fi cards guests can scan instantly.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open QR &amp; Wi-Fi Studio</span>
                 <span class="bento-arrow">→</span>
               </div>
             </button>
@@ -793,6 +846,350 @@
 
             <div id="audio-progress-wrap" class="progress-bar hidden">
               <div id="audio-progress-fill" class="progress-fill"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: PDF Sign, Watermark & Page Numbers
+         ==================================================================== -->
+    <section id="view-pdf-sign" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow indigo">Documents</div>
+          <h1 class="tool-title">PDF Sign &amp; Watermark</h1>
+          <p class="tool-subtitle">Draw or type a signature, drag it directly onto any page, and optionally add a diagonal watermark or page numbers.</p>
+        </div>
+
+        <div id="sign-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop a PDF to sign">
+          <div class="dropzone-main">
+            <div class="dropzone-icon indigo">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+              </svg>
+            </div>
+            <div>
+              <p class="dropzone-title">Drop a PDF here to sign or stamp</p>
+              <p class="dropzone-hint">Contracts, forms, and agreements stay 100% private in your browser.</p>
+            </div>
+          </div>
+          <span class="btn btn-primary dropzone-cta">Choose PDF</span>
+          <div class="dropzone-formats">
+            <span class="format-chip">Draw Signature</span>
+            <span class="format-chip">Typed Signature</span>
+            <span class="format-chip">Date Stamp</span>
+            <span class="format-chip">Watermark</span>
+            <span class="format-chip">Page Numbers</span>
+          </div>
+          <input id="sign-input" type="file" accept="application/pdf,.pdf" />
+        </div>
+
+        <div class="tool-highlights">
+          <div class="highlight-card">
+            <h3>Draw or type</h3>
+            <p>Sketch your signature smoothly with mouse, trackpad, or touch—or pick a crisp typed style.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Visual drag placement</h3>
+            <p>Drop signatures and date stamps directly onto the rendered PDF page and resize to fit any line.</p>
+          </div>
+          <div class="highlight-card">
+            <h3>Watermarks &amp; numbering</h3>
+            <p>Stamp CONFIDENTIAL or DRAFT watermarks and clean page numbers across every page in one export.</p>
+          </div>
+        </div>
+
+        <div id="sign-workspace" class="studio-split hidden">
+          <div class="sign-stage-card">
+            <div class="sign-page-nav">
+              <div id="sign-doc-meta" class="grid-meta tabular"></div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="sign-prev" class="mini-btn" title="Previous page">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+                <span id="sign-page-label" class="grid-meta tabular">Page 1 of 1</span>
+                <button type="button" id="sign-next" class="mini-btn" title="Next page">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+                </button>
+                <button type="button" id="sign-clear-page" class="btn btn-ghost btn-sm">Clear Page</button>
+                <button type="button" id="sign-change-file" class="btn btn-secondary btn-sm">Change PDF</button>
+              </div>
+            </div>
+
+            <div id="sign-stage-wrap" class="sign-stage-wrap">
+              <canvas id="sign-pdf-canvas"></canvas>
+              <div id="sign-wm-preview" class="sign-wm-preview hidden">CONFIDENTIAL</div>
+              <div id="sign-overlays" class="sign-overlays"></div>
+            </div>
+          </div>
+
+          <aside class="panel">
+            <h2 class="panel-title">Signature</h2>
+
+            <div class="field">
+              <div class="segmented">
+                <button type="button" id="sign-mode-draw" class="active">Draw</button>
+                <button type="button" id="sign-mode-type">Type</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Ink Color</span>
+              <div class="swatch-row">
+                <button type="button" class="swatch-btn ink-swatch active" data-color="#1d1d1f" style="background:#1d1d1f;" title="Black Ink" aria-label="Black Ink"></button>
+                <button type="button" class="swatch-btn ink-swatch" data-color="#0b3d91" style="background:#0b3d91;" title="Navy Ink" aria-label="Navy Ink"></button>
+                <button type="button" class="swatch-btn ink-swatch" data-color="#0071e3" style="background:#0071e3;" title="Blue Ink" aria-label="Blue Ink"></button>
+              </div>
+            </div>
+
+            <div id="sign-draw-pane" class="field">
+              <div class="sign-pad-wrap">
+                <canvas id="sign-draw-canvas" class="sign-draw-canvas" width="540" height="220"></canvas>
+              </div>
+              <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+                <button type="button" id="sign-clear-draw" class="btn btn-ghost btn-sm">Clear Pad</button>
+              </div>
+            </div>
+
+            <div id="sign-type-pane" class="field hidden">
+              <input id="sign-type-input" class="input" type="text" placeholder="Type your name" value="" style="margin-bottom:8px;" />
+              <select id="sign-type-font" class="select" style="margin-bottom:8px;">
+                <option value="Georgia, 'Times New Roman', serif" selected>Classic Italic Serif</option>
+                <option value="'Brush Script MT', 'Segoe Script', cursive">Handwritten Script</option>
+                <option value="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif">Clean Modern Sans</option>
+              </select>
+              <div id="sign-type-preview" class="sign-type-preview">Your Signature</div>
+            </div>
+
+            <div class="field" style="display:flex;gap:8px;">
+              <button type="button" id="sign-place-btn" class="btn btn-primary btn-sm" style="flex:1;">+ Place Signature</button>
+              <button type="button" id="sign-date-btn" class="btn btn-secondary btn-sm">+ Date</button>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="sign-size-slider">
+                <span>Selected Size</span>
+                <span id="sign-size-val" class="field-value">24%</span>
+              </label>
+              <input id="sign-size-slider" class="range" type="range" min="10" max="55" value="24" />
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="field">
+              <div class="toggle-row">
+                <strong>Watermark</strong>
+                <label class="switch">
+                  <input id="sign-wm-enabled" type="checkbox" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div id="sign-wm-controls" class="hidden">
+              <div class="field">
+                <label class="field-label" for="sign-wm-text">Watermark Text</label>
+                <input id="sign-wm-text" class="input" type="text" value="CONFIDENTIAL" placeholder="CONFIDENTIAL" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="sign-wm-opacity">
+                  <span>Opacity</span>
+                  <span id="sign-wm-opacity-val" class="field-value">18%</span>
+                </label>
+                <input id="sign-wm-opacity" class="range" type="range" min="6" max="55" value="18" />
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="field">
+              <div class="toggle-row">
+                <strong>Page Numbers</strong>
+                <label class="switch">
+                  <input id="sign-pg-enabled" type="checkbox" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div id="sign-pg-controls" class="hidden">
+              <div class="field">
+                <label class="field-label" for="sign-pg-format">Format</label>
+                <select id="sign-pg-format" class="select">
+                  <option value="of" selected>1 / 5</option>
+                  <option value="page">Page 1</option>
+                  <option value="num">1</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="sign-pg-pos">Position</label>
+                <select id="sign-pg-pos" class="select">
+                  <option value="bottom-center" selected>Bottom Center</option>
+                  <option value="bottom-right">Bottom Right</option>
+                  <option value="bottom-left">Bottom Left</option>
+                  <option value="top-right">Top Right</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="field">
+              <label class="field-label" for="sign-filename">Output Filename</label>
+              <input id="sign-filename" class="input" type="text" value="sac-norad-signed" />
+            </div>
+
+            <button type="button" id="sign-export-btn" class="btn btn-primary" style="width:100%;" disabled>
+              Download Signed PDF
+            </button>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: QR Code & Wi-Fi Card Studio
+         ==================================================================== -->
+    <section id="view-qr-studio" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow sky">Utilities</div>
+          <h1 class="tool-title">QR &amp; Wi-Fi Card Studio</h1>
+          <p class="tool-subtitle">Generate crisp vector SVG and PNG QR codes, or create a minimalist printable Wi-Fi card for guests.</p>
+        </div>
+
+        <div class="studio-split" style="margin-top:0;">
+          <div class="qr-stage">
+            <div id="qr-preview-standard" class="qr-preview-box">
+              <div id="qr-svg-host" class="qr-svg-host"></div>
+            </div>
+
+            <div id="qr-preview-wifi" class="wifi-card-preview hidden">
+              <h2 id="wifi-card-title" class="wifi-card-title">Guest Wi-Fi</h2>
+              <p id="wifi-card-note" class="wifi-card-note">Scan with your phone camera to connect</p>
+              <div class="wifi-card-qr">
+                <div id="wifi-svg-host" class="qr-svg-host"></div>
+              </div>
+              <div class="wifi-info-pill">
+                <div class="wifi-info-label">Network</div>
+                <div id="wifi-card-ssid" class="wifi-info-val">Home-WiFi</div>
+              </div>
+              <div id="wifi-card-pass-row" class="wifi-info-pill" style="margin-bottom:0;">
+                <div class="wifi-info-label">Password</div>
+                <div id="wifi-card-pass" class="wifi-info-val">••••••••</div>
+              </div>
+            </div>
+
+            <div id="qr-payload-preview" class="qr-payload-tag" title="Encoded QR payload">https://sac-norad.net</div>
+          </div>
+
+          <aside class="panel">
+            <h2 class="panel-title">Studio Settings</h2>
+
+            <div class="field">
+              <div class="segmented">
+                <button type="button" id="qr-mode-standard" class="active">QR Code</button>
+                <button type="button" id="qr-mode-wifi">Wi-Fi Card</button>
+              </div>
+            </div>
+
+            <div id="qr-standard-fields">
+              <div class="field">
+                <label class="field-label" for="qr-text">URL or Text</label>
+                <input id="qr-text" class="input" type="text" value="https://sac-norad.net" placeholder="https://example.com" />
+              </div>
+            </div>
+
+            <div id="qr-wifi-fields" class="hidden">
+              <div class="field">
+                <label class="field-label" for="wifi-title">Card Title</label>
+                <input id="wifi-title" class="input" type="text" value="Guest Wi-Fi" placeholder="Guest Wi-Fi" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="wifi-ssid">Network Name (SSID)</label>
+                <input id="wifi-ssid" class="input" type="text" value="Home-WiFi" placeholder="MyNetwork" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="wifi-password">Password</label>
+                <input id="wifi-password" class="input" type="text" value="" placeholder="Enter Wi-Fi password" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="wifi-security">Security</label>
+                <select id="wifi-security" class="select">
+                  <option value="WPA" selected>WPA / WPA2 / WPA3</option>
+                  <option value="WEP">WEP</option>
+                  <option value="nopass">Open (No Password)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="wifi-note">Card Subtitle</label>
+                <input id="wifi-note" class="input" type="text" value="Scan with your phone camera to connect" />
+              </div>
+              <div class="field">
+                <div class="toggle-row">
+                  <span>Hidden Network</span>
+                  <label class="switch">
+                    <input id="wifi-hidden" type="checkbox" />
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="field">
+              <label class="field-label" for="qr-style">Dot Style</label>
+              <select id="qr-style" class="select">
+                <option value="rounded" selected>Soft Rounded (Apple)</option>
+                <option value="square">Classic Square</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="qr-ec">Error Correction</label>
+              <select id="qr-ec" class="select">
+                <option value="L">Low (7%)</option>
+                <option value="M" selected>Medium (15%)</option>
+                <option value="Q">Quartile (25%)</option>
+                <option value="H">High (30%)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Quick Colors</span>
+              <div class="swatch-row" style="margin-bottom:10px;">
+                <button type="button" class="swatch-btn qr-swatch active" data-color="#1d1d1f" style="background:#1d1d1f;" title="Carbon Black" aria-label="Carbon Black"></button>
+                <button type="button" class="swatch-btn qr-swatch" data-color="#0071e3" style="background:#0071e3;" title="Apple Blue" aria-label="Apple Blue"></button>
+                <button type="button" class="swatch-btn qr-swatch" data-color="#4f46e5" style="background:#4f46e5;" title="Indigo" aria-label="Indigo"></button>
+                <button type="button" class="swatch-btn qr-swatch" data-color="#1d8348" style="background:#1d8348;" title="Forest" aria-label="Forest"></button>
+                <button type="button" class="swatch-btn qr-swatch" data-color="#c92a2a" style="background:#c92a2a;" title="Crimson" aria-label="Crimson"></button>
+              </div>
+              <div class="color-input-row">
+                <div>
+                  <label class="field-label" for="qr-fg">Foreground</label>
+                  <input id="qr-fg" class="color-input" type="color" value="#1d1d1f" />
+                </div>
+                <div>
+                  <label class="field-label" for="qr-bg">Background</label>
+                  <input id="qr-bg" class="color-input" type="color" value="#ffffff" />
+                </div>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div id="qr-standard-actions" style="display:flex;flex-direction:column;gap:10px;">
+              <button type="button" id="qr-dl-svg" class="btn btn-primary" style="width:100%;">Download Vector SVG</button>
+              <button type="button" id="qr-dl-png" class="btn btn-secondary" style="width:100%;">Download High-Res PNG</button>
+            </div>
+
+            <div id="qr-wifi-actions" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+              <button type="button" id="wifi-dl-pdf" class="btn btn-primary" style="width:100%;">Download Printable PDF Card</button>
+              <button type="button" id="wifi-dl-png" class="btn btn-secondary" style="width:100%;">Download Card PNG</button>
             </div>
           </aside>
         </div>

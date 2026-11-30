@@ -8,9 +8,11 @@ A clean, Apple-inspired, privacy-first web studio for everyday file tasks. Every
 ## Included Tools
 1. **Images to PDF** — Attach multiple images, drag to reorder, rotate, pick page size (`A4`, `US Letter`, or `Fit to Image`), margins, and quality, then download a crisp PDF.
 2. **PDF Studio** — Merge multiple PDFs, drag-and-drop reorder pages, rotate, select page ranges (`1-3, 5`), export as a single PDF, or split every selected page into a ZIP archive.
-3. **PDF Reader** — Distraction-free high-DPI viewer with thumbnail sidebar, zoom/fit-to-width, rotation, keyboard shortcuts (`←`/`→`, `+`/`−`), and night reading mode.
-4. **Image Optimizer** — Batch convert between WebP, JPEG, and PNG, adjust compression quality, resize max width, strip EXIF/GPS metadata automatically, and download individually or as a ZIP.
-5. **Audio Studio** — Extract audio tracks from video files (`MP4`, `WebM`, `MOV`) or convert audio (`MP3`, `WAV`, `M4A`, `OGG`, `FLAC`) with interactive waveform playback, trimming, fade-in/out, mono downmix, and MP3 or lossless WAV export.
+3. **PDF Sign & Watermark** — Draw or type a signature, drag signatures and date stamps directly onto any page, add diagonal watermarks, and stamp page numbers.
+4. **PDF Reader** — Distraction-free high-DPI viewer with thumbnail sidebar, zoom/fit-to-width, rotation, keyboard shortcuts (`←`/`→`, `+`/`−`), and night reading mode.
+5. **Image Optimizer** — Batch convert between WebP, JPEG, and PNG, adjust compression quality, resize max width, strip EXIF/GPS metadata automatically, and download individually or as a ZIP.
+6. **Audio Studio** — Extract audio tracks from video files (`MP4`, `WebM`, `MOV`) or convert audio (`MP3`, `WAV`, `M4A`, `OGG`, `FLAC`) with interactive waveform playback, trimming, fade-in/out, mono downmix, and MP3 or lossless WAV export.
+7. **QR & Wi-Fi Card Studio** — Generate crisp vector SVG/PNG QR codes and design minimalist printable Wi-Fi cards (PNG or A4 PDF) guests can scan instantly.
 
 ## Automated Testing
 - **In-Browser Test Runner**: Open `tests.html` (e.g., `http://localhost:8765/tests.html` locally or `https://sac-norad.net/tests.html`) to execute unit and end-to-end tests across all 5 tools in ~3 seconds.

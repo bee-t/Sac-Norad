@@ -597,9 +597,11 @@ img, canvas, svg {
 }
 
 .bento-icon.purple { color: #7c3aed; }
+.bento-icon.indigo { color: #4f46e5; }
 .bento-icon.emerald { color: #16a34a; }
 .bento-icon.amber { color: #ea580c; }
 .bento-icon.rose { color: #e11d48; }
+.bento-icon.sky { color: #0284c7; }
 
 .bento-kicker {
   font-size: 12px;
@@ -708,14 +710,18 @@ img, canvas, svg {
 }
 
 .tool-eyebrow.purple { color: #7c3aed; background: rgba(124, 58, 237, 0.1); }
+.tool-eyebrow.indigo { color: #4f46e5; background: rgba(79, 70, 229, 0.11); }
 .tool-eyebrow.emerald { color: #16a34a; background: rgba(22, 163, 74, 0.11); }
 .tool-eyebrow.amber { color: #ea580c; background: rgba(234, 88, 12, 0.11); }
 .tool-eyebrow.rose { color: #e11d48; background: rgba(225, 29, 72, 0.11); }
+.tool-eyebrow.sky { color: #0284c7; background: rgba(2, 132, 199, 0.11); }
 
 [data-theme="dark"] .tool-eyebrow.purple { color: #a78bfa; background: rgba(167, 139, 250, 0.16); }
+[data-theme="dark"] .tool-eyebrow.indigo { color: #818cf8; background: rgba(129, 140, 248, 0.16); }
 [data-theme="dark"] .tool-eyebrow.emerald { color: #4ade80; background: rgba(74, 222, 128, 0.15); }
 [data-theme="dark"] .tool-eyebrow.amber { color: #fb923c; background: rgba(251, 146, 60, 0.16); }
 [data-theme="dark"] .tool-eyebrow.rose { color: #fb7185; background: rgba(251, 113, 133, 0.16); }
+[data-theme="dark"] .tool-eyebrow.sky { color: #38bdf8; background: rgba(56, 189, 248, 0.16); }
 
 .tool-title {
   margin: 0;
@@ -832,9 +838,11 @@ img, canvas, svg {
 }
 
 .dropzone-icon.purple { color: #7c3aed; }
+.dropzone-icon.indigo { color: #4f46e5; }
 .dropzone-icon.emerald { color: #16a34a; }
 .dropzone-icon.amber { color: #ea580c; }
 .dropzone-icon.rose { color: #e11d48; }
+.dropzone-icon.sky { color: #0284c7; }
 
 .dropzone.compact .dropzone-icon {
   width: 44px;
@@ -1533,6 +1541,281 @@ img, canvas, svg {
   background: var(--accent);
   border-radius: 6px;
   transition: width 0.16s linear;
+}
+
+/* ==========================================================================
+   PDF Sign, Watermark & Page Numbers
+   ========================================================================== */
+.sign-stage-card {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.sign-page-nav {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sign-stage-wrap {
+  position: relative;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+.sign-overlays {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.sign-wm-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 4.2vw, 52px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #6e6e73;
+  transform: rotate(-45deg);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sign-overlay {
+  position: absolute;
+  cursor: move;
+  border: 1.5px dashed transparent;
+  border-radius: 6px;
+  padding: 3px;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.sign-overlay:hover,
+.sign-overlay.selected {
+  border-color: var(--accent);
+  background: rgba(0, 113, 227, 0.08);
+}
+
+.sign-overlay img {
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.sign-overlay-del {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.sign-pad-wrap {
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  position: relative;
+}
+
+.sign-draw-canvas {
+  width: 100%;
+  height: 120px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.sign-type-preview {
+  min-height: 76px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  font-size: 32px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.swatch-btn:hover {
+  transform: scale(1.1);
+}
+
+.swatch-btn.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 4px var(--accent);
+}
+
+/* ==========================================================================
+   QR Code & Wi-Fi Card Studio
+   ========================================================================== */
+.qr-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-xl);
+  padding: 36px 24px;
+  min-height: 460px;
+}
+
+.qr-preview-box {
+  background: #ffffff;
+  border: 1px solid var(--border-hairline);
+  border-radius: 24px;
+  padding: 20px;
+  box-shadow: var(--shadow-md);
+  width: 100%;
+  max-width: 310px;
+}
+
+.qr-svg-host svg {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+.qr-payload-tag {
+  margin-top: 16px;
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wifi-card-preview {
+  width: 100%;
+  max-width: 380px;
+  background: #ffffff;
+  color: #1d1d1f;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 28px;
+  padding: 30px 26px 24px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+}
+
+.wifi-card-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #1d1d1f;
+}
+
+.wifi-card-note {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  color: #6e6e73;
+}
+
+.wifi-card-qr {
+  max-width: 220px;
+  margin: 0 auto 20px;
+  padding: 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  background: #ffffff;
+}
+
+.wifi-info-pill {
+  background: #f5f5f7;
+  border-radius: 14px;
+  padding: 10px 14px;
+  text-align: left;
+  margin-bottom: 10px;
+}
+
+.wifi-info-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6e6e73;
+  margin-bottom: 2px;
+}
+
+.wifi-info-val {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  color: #1d1d1f;
+  word-break: break-all;
+}
+
+.color-input-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.color-input {
+  width: 100%;
+  height: 36px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  cursor: pointer;
 }
 
 /* ==========================================================================

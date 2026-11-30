@@ -1,16 +1,20 @@
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
+import { initPdfSign } from './tools/pdfSign.js';
 import { initPdfReader } from './tools/pdfReader.js';
 import { initImageOptimizer } from './tools/imageOptimizer.js';
 import { initAudioStudio } from './tools/audioStudio.js';
+import { initQrStudio } from './tools/qrStudio.js';
 
 const ROUTES = new Set([
   'overview',
   'images-to-pdf',
   'pdf-studio',
+  'pdf-sign',
   'pdf-reader',
   'image-optimizer',
   'audio-studio',
+  'qr-studio',
 ]);
 
 function navigate(route, pushHash = true) {
@@ -131,7 +135,9 @@ document.addEventListener('DOMContentLoaded', () => {
   initRouting();
   initImagesToPdf();
   initPdfStudio();
+  initPdfSign();
   initPdfReader();
   initImageOptimizer();
   initAudioStudio();
+  initQrStudio();
 });

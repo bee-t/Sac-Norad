@@ -204,13 +204,13 @@ function buildSuites(ctx) {
       ],
     },
     {
-      name: '2. App Shell, Engines & Navigation',
+      name: '2. App Shell, Engines, Navigation & Social Preview',
       tests: [
         {
-          name: 'External browser engines loaded (PDFLib, JSZip, lamejs)',
+          name: 'External browser engines loaded (PDFLib, JSZip, lamejs, qrcode)',
           fn: async () => {
             await waitFor(
-              () => ctx.win.PDFLib && ctx.win.JSZip && ctx.win.lamejs,
+              () => ctx.win.PDFLib && ctx.win.JSZip && ctx.win.lamejs && typeof ctx.win.qrcode === 'function',
               12000,
               50,
               'CDN libraries'
@@ -218,12 +218,22 @@ function buildSuites(ctx) {
             assert(typeof ctx.win.PDFLib.PDFDocument.create === 'function', 'PDFLib missing');
             assert(typeof ctx.win.JSZip === 'function', 'JSZip missing');
             assert(typeof ctx.win.lamejs.Mp3Encoder === 'function', 'lamejs missing');
+            assert(typeof ctx.win.qrcode === 'function', 'qrcode-generator missing');
           },
         },
         {
-          name: 'All 6 routes switch views and update active navigation state',
+          name: 'All 8 routes switch views and update active navigation state',
           fn: () => {
-            const routes = ['images-to-pdf', 'pdf-studio', 'pdf-reader', 'image-optimizer', 'audio-studio', 'overview'];
+            const routes = [
+              'images-to-pdf',
+              'pdf-studio',
+              'pdf-sign',
+              'pdf-reader',
+              'image-optimizer',
+              'audio-studio',
+              'qr-studio',
+              'overview',
+            ];
             for (const r of routes) {
               const navBtn = ctx.doc.querySelector(`.nav-link[data-route="${r}"]`);
               assert(navBtn, `Nav button missing for ${r}`);
@@ -246,6 +256,32 @@ function buildSuites(ctx) {
             assertEqual(ctx.win.localStorage.getItem('sac-norad-theme'), toggled);
             btn.click(); // restore
             assertEqual(html.getAttribute('data-theme'), initial);
+          },
+        },
+        {
+          name: 'Social share preview meta tags and 1200x630 og-image.png are valid',
+          fn: async () => {
+            const ogImg = ctx.doc.querySelector('meta[property="og:image"]')?.getAttribute('content');
+            const twCard = ctx.doc.querySelector('meta[name="twitter:card"]')?.getAttribute('content');
+            assertEqual(ogImg, 'https://sac-norad.net/og-image.png', 'og:image URL');
+            assertEqual(twCard, 'summary_large_image', 'twitter:card');
+
+            const res = await fetch('./og-image.png');
+            assertEqual(res.status, 200, 'og-image.png HTTP status');
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            try {
+              const img = await new Promise((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = reject;
+                el.src = url;
+              });
+              assertEqual(img.naturalWidth, 1200, 'og-image width');
+              assertEqual(img.naturalHeight, 630, 'og-image height');
+            } finally {
+              URL.revokeObjectURL(url);
+            }
           },
         },
       ],
@@ -492,6 +528,128 @@ function buildSuites(ctx) {
         },
         {
           name: 'Zero uncaught runtime errors inside the application sandbox',
+          fn: () => {
+            assertEqual(
+              ctx.errors.length,
+              0,
+              `Uncaught sandbox errors: ${ctx.errors.join(' | ')}`
+            );
+          },
+        },
+      ],
+    },
+    {
+      name: '8. PDF Sign, Watermark & Page Numbers (End-to-End)',
+      tests: [
+        {
+          name: 'Places typed signature + date stamp, adds watermark & page numbers, exports signed PDF',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="pdf-sign"]').click();
+            const pdfFile = await makePdfFile(ctx.win, 'contract.pdf', 2);
+            dispatchFiles(ctx.win, ctx.doc.getElementById('sign-input'), [pdfFile]);
+
+            await waitFor(
+              () => !ctx.doc.getElementById('sign-workspace').classList.contains('hidden') &&
+                ctx.doc.getElementById('sign-pdf-canvas').width > 100,
+              12000,
+              60,
+              'PDF Sign page render'
+            );
+
+            // Switch to Type signature mode & place signature + date stamp
+            ctx.doc.getElementById('sign-mode-type').click();
+            const typeInput = ctx.doc.getElementById('sign-type-input');
+            typeInput.value = 'Alex Rivera';
+            typeInput.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            ctx.doc.getElementById('sign-place-btn').click();
+            ctx.doc.getElementById('sign-date-btn').click();
+
+            assertEqual(
+              ctx.doc.querySelectorAll('#sign-overlays .sign-overlay').length,
+              2,
+              'Placed signature + date overlays'
+            );
+
+            // Enable watermark and page numbers
+            const wmToggle = ctx.doc.getElementById('sign-wm-enabled');
+            wmToggle.checked = true;
+            wmToggle.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assert(!ctx.doc.getElementById('sign-wm-preview').classList.contains('hidden'), 'Watermark preview should show');
+
+            const pgToggle = ctx.doc.getElementById('sign-pg-enabled');
+            pgToggle.checked = true;
+            pgToggle.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('sign-export-btn').click();
+            const out = await ctx.dl.waitForDownload(10000);
+            assertEqual(out.filename, 'contract-signed.pdf');
+            assert(out.blob.size > pdfFile.size, 'Signed PDF should contain embedded signature + watermark');
+
+            const parsed = await ctx.win.PDFLib.PDFDocument.load(await out.blob.arrayBuffer());
+            assertEqual(parsed.getPageCount(), 2, 'Signed PDF page count');
+          },
+        },
+      ],
+    },
+    {
+      name: '9. QR Code & Wi-Fi Card Studio (End-to-End)',
+      tests: [
+        {
+          name: 'Generates SVG/PNG QR code and printable Wi-Fi Card PNG & PDF with escaped payload',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="qr-studio"]').click();
+
+            // Standard QR SVG + PNG
+            const qrText = ctx.doc.getElementById('qr-text');
+            qrText.value = 'https://sac-norad.net';
+            qrText.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(ctx.doc.querySelector('#qr-svg-host svg'), 'QR SVG did not render');
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('qr-dl-svg').click();
+            const svgOut = await ctx.dl.waitForDownload(6000);
+            assertEqual(svgOut.filename, 'sac-norad-qr.svg');
+            const svgText = await svgOut.blob.text();
+            assert(svgText.includes('<svg') && svgText.includes('<rect'), 'Invalid SVG output');
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('qr-dl-png').click();
+            const pngOut = await ctx.dl.waitForDownload(6000);
+            assertEqual(pngOut.filename, 'sac-norad-qr.png');
+            assertEqual(pngOut.blob.type, 'image/png');
+
+            // Switch to Wi-Fi Card mode
+            ctx.doc.getElementById('qr-mode-wifi').click();
+            const ssid = ctx.doc.getElementById('wifi-ssid');
+            const pass = ctx.doc.getElementById('wifi-password');
+            ssid.value = 'Studio-5G';
+            ssid.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            pass.value = 'secret;pass';
+            pass.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+
+            assertEqual(
+              ctx.doc.getElementById('qr-payload-preview').textContent,
+              'WIFI:T:WPA;S:Studio-5G;P:secret\\;pass;H:false;;',
+              'Wi-Fi QR escaped payload'
+            );
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('wifi-dl-png').click();
+            const cardPng = await ctx.dl.waitForDownload(8000);
+            assertEqual(cardPng.filename, 'Studio-5G-wifi-card.png');
+            assert(cardPng.blob.size > 5000, 'Wi-Fi card PNG too small');
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('wifi-dl-pdf').click();
+            const cardPdf = await ctx.dl.waitForDownload(10000);
+            assertEqual(cardPdf.filename, 'Studio-5G-wifi-card.pdf');
+            const parsedPdf = await ctx.win.PDFLib.PDFDocument.load(await cardPdf.blob.arrayBuffer());
+            assertEqual(parsedPdf.getPageCount(), 1, 'Printable Wi-Fi PDF page count');
+          },
+        },
+        {
+          name: 'Zero uncaught runtime errors after running all 7 tools',
           fn: () => {
             assertEqual(
               ctx.errors.length,
