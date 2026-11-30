@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /tests.html
+Disallow: /tests/
 
 Sitemap: https://sac-norad.net/sitemap.xml

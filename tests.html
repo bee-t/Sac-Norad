@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Sac-Norad — Automated Test Suite</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css?v=4" />
+  <style>
+    .test-container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+    .test-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+    .test-summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+    }
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-tertiary);
+      margin-bottom: 6px;
+    }
+    .stat-val {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-val.pass { color: var(--success); }
+    .stat-val.fail { color: var(--danger); }
+    .suite-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      margin-bottom: 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .suite-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-hairline);
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .test-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 14px;
+    }
+    .test-row:last-child {
+      border-bottom: none;
+    }
+    .test-status {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .test-status.pass { background: var(--success-soft); color: var(--success); }
+    .test-status.fail { background: var(--danger-soft); color: var(--danger); }
+    .test-status.running { background: var(--accent-soft); color: var(--accent); }
+    .test-info {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      flex: 1;
+    }
+    .test-error {
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--danger);
+      background: var(--danger-soft);
+      padding: 8px 10px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .test-ms {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+    /* Off-screen live iframe with real desktop dimensions for genuine E2E testing */
+    #app-sandbox {
+      position: fixed;
+      left: -2000px;
+      top: 0;
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      visibility: hidden;
+    }
+    @media (max-width: 680px) {
+      .test-summary {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a href="./index.html" class="brand">
+        <img src="./favicon.svg" alt="" class="brand-mark" />
+        <span>Sac-Norad · Test Runner</span>
+      </a>
+      <div class="nav-actions">
+        <a href="./index.html" class="btn btn-secondary btn-sm">← Back to Studio</a>
+        <button type="button" id="run-tests-btn" class="btn btn-primary btn-sm">Run All Tests</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="site-main">
+    <div class="test-container">
+      <div class="test-top">
+        <div>
+          <div class="tool-eyebrow">Automated Quality Checks</div>
+          <h1 class="tool-title" style="margin-top:8px;">Unit &amp; E2E Test Suite</h1>
+          <p class="tool-subtitle" style="margin-top:6px;">
+            Exercises real PDF generation, merging, splitting, rendering, image compression, and audio WAV/MP3 encoding directly inside the live app.
+          </p>
+        </div>
+      </div>
+
+      <div class="test-summary">
+        <div class="stat-card">
+          <div class="stat-label">Status</div>
+          <div id="stat-status" class="stat-val">Running…</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Passed</div>
+          <div id="stat-passed" class="stat-val pass">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Failed</div>
+          <div id="stat-failed" class="stat-val">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Duration</div>
+          <div id="stat-duration" class="stat-val">0 ms</div>
+        </div>
+      </div>
+
+      <div id="suites-root"></div>
+    </div>
+  </main>
+
+  <iframe id="app-sandbox" src="about:blank" title="Sac-Norad E2E Sandbox"></iframe>
+  <script type="module" src="./js/tests/suite.js"></script>
+</body>
+</html>

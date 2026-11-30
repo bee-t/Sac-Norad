@@ -1,0 +1,601 @@
+import {
+  uid,
+  formatBytes,
+  formatTime,
+  sanitizeFilename,
+  stripExtension,
+} from '../utils.js';
+
+const suitesRoot = document.getElementById('suites-root');
+const runBtn = document.getElementById('run-tests-btn');
+const statStatus = document.getElementById('stat-status');
+const statPassed = document.getElementById('stat-passed');
+const statFailed = document.getElementById('stat-failed');
+const statDuration = document.getElementById('stat-duration');
+const sandboxFrame = document.getElementById('app-sandbox');
+
+function assert(cond, message = 'Assertion failed') {
+  if (!cond) throw new Error(message);
+}
+
+function assertEqual(actual, expected, label = '') {
+  if (actual !== expected) {
+    throw new Error(`${label ? label + ': ' : ''}Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
+async function waitFor(predicate, timeoutMs = 15000, intervalMs = 50, label = 'condition') {
+  const start = performance.now();
+  while (performance.now() - start < timeoutMs) {
+    const val = await predicate();
+    if (val) return val;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  throw new Error(`Timed out after ${timeoutMs}ms waiting for ${label}`);
+}
+
+function dispatchFiles(win, inputEl, files) {
+  const dt = new win.DataTransfer();
+  for (const f of files) dt.items.add(f);
+  inputEl.files = dt.files;
+  inputEl.dispatchEvent(new win.Event('change', { bubbles: true }));
+}
+
+async function makePngFile(win, name, width, height, colorA, colorB) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, width, height);
+  grad.addColorStop(0, colorA);
+  grad.addColorStop(1, colorB);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.arc(width * 0.5, height * 0.5, Math.min(width, height) * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  return new win.File([blob], name, { type: 'image/png' });
+}
+
+async function makePdfFile(win, name, pageCount = 2) {
+  const { PDFDocument, rgb } = win.PDFLib;
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pageCount; i++) {
+    const page = doc.addPage([400, 520]);
+    page.drawRectangle({
+      x: 40,
+      y: 40,
+      width: 320,
+      height: 440,
+      color: rgb(0.1 + i * 0.25, 0.45, 0.85),
+    });
+  }
+  const bytes = await doc.save();
+  return new win.File([bytes], name, { type: 'application/pdf' });
+}
+
+function makeWavFile(win, name, durationSec = 1.0, sampleRate = 22050) {
+  const channels = 2;
+  const frameCount = Math.floor(durationSec * sampleRate);
+  const bytesPerSample = 2;
+  const dataLen = frameCount * channels * bytesPerSample;
+  const buf = new ArrayBuffer(44 + dataLen);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataLen, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, channels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * channels * bytesPerSample, true);
+  view.setUint16(32, channels * bytesPerSample, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataLen, true);
+
+  let off = 44;
+  for (let i = 0; i < frameCount; i++) {
+    const sample = Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 0.45;
+    const pcm = Math.round(sample * 0x7fff);
+    view.setInt16(off, pcm, true);
+    off += 2;
+    view.setInt16(off, pcm, true);
+    off += 2;
+  }
+
+  return new win.File([buf], name, { type: 'audio/wav' });
+}
+
+function installDownloadInterceptor(win) {
+  const blobMap = new Map();
+  const captured = [];
+  const origCreate = win.URL.createObjectURL.bind(win.URL);
+
+  win.URL.createObjectURL = (obj) => {
+    const url = origCreate(obj);
+    if (obj instanceof win.Blob || obj instanceof Blob) {
+      blobMap.set(url, obj);
+    }
+    return url;
+  };
+
+  const origClick = win.HTMLAnchorElement.prototype.click;
+  win.HTMLAnchorElement.prototype.click = function () {
+    if (this.hasAttribute('download')) {
+      const blob = blobMap.get(this.href) || null;
+      captured.push({ filename: this.download, href: this.href, blob });
+      return; // suppress real browser download during automated tests
+    }
+    return origClick.apply(this, arguments);
+  };
+
+  return {
+    captured,
+    clear() {
+      captured.length = 0;
+    },
+    async waitForDownload(timeoutMs = 15000) {
+      return waitFor(() => (captured.length ? captured[captured.length - 1] : null), timeoutMs, 40, 'file download');
+    },
+  };
+}
+
+async function reloadSandbox() {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Sandbox iframe failed to load')), 15000);
+    const onLoad = () => {
+      clearTimeout(timer);
+      sandboxFrame.removeEventListener('load', onLoad);
+      resolve(sandboxFrame.contentWindow);
+    };
+    sandboxFrame.addEventListener('load', onLoad);
+    sandboxFrame.src = `./index.html?testRun=${Date.now()}#overview`;
+  });
+}
+
+function buildSuites(ctx) {
+  return [
+    {
+      name: '1. Utilities (Unit Tests)',
+      tests: [
+        {
+          name: 'formatBytes formats B, KB, MB accurately',
+          fn: () => {
+            assertEqual(formatBytes(0), '0 B');
+            assertEqual(formatBytes(512), '512 B');
+            assertEqual(formatBytes(1024), '1.0 KB');
+            assertEqual(formatBytes(1536), '1.5 KB');
+            assertEqual(formatBytes(1048576), '1.0 MB');
+          },
+        },
+        {
+          name: 'formatTime formats seconds and handles negative input',
+          fn: () => {
+            assertEqual(formatTime(0), '0:00.0');
+            assertEqual(formatTime(9.5), '0:09.5');
+            assertEqual(formatTime(65.4), '1:05.4');
+            assertEqual(formatTime(-3), '0:00.0');
+          },
+        },
+        {
+          name: 'sanitizeFilename cleans invalid characters and preserves fallback',
+          fn: () => {
+            assertEqual(sanitizeFilename('my:file/name?.pdf'), 'my-file-name-.pdf');
+            assertEqual(sanitizeFilename('   ', 'fallback'), 'fallback');
+          },
+        },
+        {
+          name: 'stripExtension & uid work reliably',
+          fn: () => {
+            assertEqual(stripExtension('photo.final.png'), 'photo.final');
+            const a = uid();
+            const b = uid();
+            assert(a && b && a !== b, 'uid() should generate unique non-empty strings');
+          },
+        },
+      ],
+    },
+    {
+      name: '2. App Shell, Engines & Navigation',
+      tests: [
+        {
+          name: 'External browser engines loaded (PDFLib, JSZip, lamejs)',
+          fn: async () => {
+            await waitFor(
+              () => ctx.win.PDFLib && ctx.win.JSZip && ctx.win.lamejs,
+              12000,
+              50,
+              'CDN libraries'
+            );
+            assert(typeof ctx.win.PDFLib.PDFDocument.create === 'function', 'PDFLib missing');
+            assert(typeof ctx.win.JSZip === 'function', 'JSZip missing');
+            assert(typeof ctx.win.lamejs.Mp3Encoder === 'function', 'lamejs missing');
+          },
+        },
+        {
+          name: 'All 6 routes switch views and update active navigation state',
+          fn: () => {
+            const routes = ['images-to-pdf', 'pdf-studio', 'pdf-reader', 'image-optimizer', 'audio-studio', 'overview'];
+            for (const r of routes) {
+              const navBtn = ctx.doc.querySelector(`.nav-link[data-route="${r}"]`);
+              assert(navBtn, `Nav button missing for ${r}`);
+              navBtn.click();
+              const view = ctx.doc.getElementById(`view-${r}`);
+              assert(view && view.classList.contains('active'), `View #view-${r} did not activate`);
+              assert(navBtn.classList.contains('active'), `Nav button for ${r} not active`);
+            }
+          },
+        },
+        {
+          name: 'Dark mode toggle switches theme and persists to localStorage',
+          fn: () => {
+            const html = ctx.doc.documentElement;
+            const initial = html.getAttribute('data-theme');
+            const btn = ctx.doc.getElementById('theme-toggle');
+            btn.click();
+            const toggled = html.getAttribute('data-theme');
+            assert(toggled !== initial, 'Theme attribute did not toggle');
+            assertEqual(ctx.win.localStorage.getItem('sac-norad-theme'), toggled);
+            btn.click(); // restore
+            assertEqual(html.getAttribute('data-theme'), initial);
+          },
+        },
+      ],
+    },
+    {
+      name: '3. Images to PDF (End-to-End)',
+      tests: [
+        {
+          name: 'Attaches 2 images, reorders & rotates, exports valid 2-page PDF',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="images-to-pdf"]').click();
+            const f1 = await makePngFile(ctx.win, 'first.png', 320, 200, '#0071e3', '#5ac8fa');
+            const f2 = await makePngFile(ctx.win, 'second.png', 200, 320, '#af52de', '#ff2d55');
+
+            const input = ctx.doc.getElementById('imgpdf-input');
+            dispatchFiles(ctx.win, input, [f1, f2]);
+
+            await waitFor(
+              () => ctx.doc.querySelectorAll('#imgpdf-grid .page-card').length === 2,
+              8000,
+              50,
+              '2 image cards'
+            );
+
+            // Reorder first image to second position and rotate
+            ctx.doc.querySelector('#imgpdf-grid .page-card [data-action="right"]').click();
+            const firstName = ctx.doc.querySelector('#imgpdf-grid .page-card .page-name').textContent;
+            assertEqual(firstName, 'second.png', 'Reordered first page');
+
+            ctx.doc.querySelector('#imgpdf-grid .page-card [data-action="rotate"]').click();
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('imgpdf-export').click();
+            const downloaded = await ctx.dl.waitForDownload(10000);
+            assertEqual(downloaded.filename, 'sac-norad-images.pdf');
+            assert(downloaded.blob && downloaded.blob.size > 500, 'PDF blob too small');
+
+            const parsed = await ctx.win.PDFLib.PDFDocument.load(await downloaded.blob.arrayBuffer());
+            assertEqual(parsed.getPageCount(), 2, 'Exported PDF page count');
+          },
+        },
+      ],
+    },
+    {
+      name: '4. PDF Studio — Merge, Range & Split (End-to-End)',
+      tests: [
+        {
+          name: 'Merges 2 PDFs, selects range "1, 3", rotates, exports merged PDF & split ZIP',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="pdf-studio"]').click();
+            const pdfA = await makePdfFile(ctx.win, 'alpha.pdf', 2);
+            const pdfB = await makePdfFile(ctx.win, 'beta.pdf', 1);
+
+            dispatchFiles(ctx.win, ctx.doc.getElementById('pdfstudio-input'), [pdfA, pdfB]);
+
+            await waitFor(
+              () => ctx.doc.querySelectorAll('#pdfstudio-grid .page-card').length === 3,
+              12000,
+              60,
+              '3 PDF page thumbnails'
+            );
+
+            // Select pages 1 and 3 using range box
+            ctx.doc.getElementById('pdfstudio-range').value = '1, 3';
+            ctx.doc.getElementById('pdfstudio-apply-range').click();
+
+            const selectedCards = ctx.doc.querySelectorAll('#pdfstudio-grid .page-card.selected');
+            assertEqual(selectedCards.length, 2, 'Selected pages via range');
+
+            // Rotate page 1 by 90 degrees
+            ctx.doc.querySelector('#pdfstudio-grid .page-card [data-action="rotate"]').click();
+
+            // Export merged PDF
+            ctx.dl.clear();
+            ctx.doc.getElementById('pdfstudio-export-merge').click();
+            const merged = await ctx.dl.waitForDownload(10000);
+            assertEqual(merged.filename, 'sac-norad-document.pdf');
+            const parsed = await ctx.win.PDFLib.PDFDocument.load(await merged.blob.arrayBuffer());
+            assertEqual(parsed.getPageCount(), 2, 'Merged PDF page count');
+            assertEqual(parsed.getPage(0).getRotation().angle, 90, 'Page 1 rotation');
+
+            // Export split ZIP
+            ctx.dl.clear();
+            ctx.doc.getElementById('pdfstudio-export-split').click();
+            const zipped = await ctx.dl.waitForDownload(10000);
+            assertEqual(zipped.filename, 'sac-norad-document-pages.zip');
+            const zip = await ctx.win.JSZip.loadAsync(await zipped.blob.arrayBuffer());
+            const zipEntries = Object.keys(zip.files).filter((k) => k.endsWith('.pdf'));
+            assertEqual(zipEntries.length, 2, 'PDF files inside split ZIP');
+          },
+        },
+      ],
+    },
+    {
+      name: '5. PDF Reader (End-to-End)',
+      tests: [
+        {
+          name: 'Opens PDF, renders crisp canvas, navigates pages, zooms & toggles Night mode',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="pdf-reader"]').click();
+            const samplePdf = await makePdfFile(ctx.win, 'reader-test.pdf', 2);
+            dispatchFiles(ctx.win, ctx.doc.getElementById('reader-input'), [samplePdf]);
+
+            const canvas = ctx.doc.getElementById('reader-canvas');
+            await waitFor(
+              () => !ctx.doc.getElementById('reader-shell').classList.contains('hidden') && canvas.width > 100,
+              12000,
+              60,
+              'PDF Reader canvas render'
+            );
+
+            assertEqual(ctx.doc.getElementById('reader-page-total').textContent.trim(), '/ 2');
+
+            // Next page
+            ctx.doc.getElementById('reader-next').click();
+            await waitFor(
+              () => ctx.doc.getElementById('reader-page-input').value === '2',
+              4000,
+              40,
+              'page 2 navigation'
+            );
+
+            // Zoom in
+            const beforeZoom = parseInt(ctx.doc.getElementById('reader-zoom-label').textContent, 10);
+            ctx.doc.getElementById('reader-zoom-in').click();
+            await waitFor(
+              () => parseInt(ctx.doc.getElementById('reader-zoom-label').textContent, 10) > beforeZoom,
+              4000,
+              40,
+              'zoom increase'
+            );
+
+            // Night mode
+            ctx.doc.getElementById('reader-invert').click();
+            assert(ctx.doc.getElementById('reader-stage').classList.contains('night-invert'), 'Night invert failed');
+          },
+        },
+      ],
+    },
+    {
+      name: '6. Image Optimizer (End-to-End)',
+      tests: [
+        {
+          name: 'Converts PNG to WebP, resizes to max-width 200px & downloads verified image',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="image-optimizer"]').click();
+            const bigPng = await makePngFile(ctx.win, 'hero-photo.png', 640, 480, '#ff9500', '#34c759');
+            dispatchFiles(ctx.win, ctx.doc.getElementById('opt-input'), [bigPng]);
+
+            await waitFor(
+              () => ctx.doc.querySelectorAll('#opt-list .opt-row').length === 1,
+              8000,
+              50,
+              'optimizer row'
+            );
+
+            // Resize to 200px wide
+            const maxW = ctx.doc.getElementById('opt-max-width');
+            maxW.value = '200';
+            maxW.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+
+            await waitFor(
+              () => ctx.doc.querySelector('#opt-list .opt-stats')?.textContent.includes('200 × 150'),
+              5000,
+              60,
+              'resized 200 x 150 output'
+            );
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('opt-download-all').click();
+            const out = await ctx.dl.waitForDownload(8000);
+            assertEqual(out.filename, 'hero-photo.webp');
+            assertEqual(out.blob.type, 'image/webp');
+            assert(out.blob.size > 100 && out.blob.size < bigPng.size, 'Optimized WebP should be smaller than source PNG');
+          },
+        },
+      ],
+    },
+    {
+      name: '7. Audio Studio — Decode, Trim, WAV & MP3 (End-to-End)',
+      tests: [
+        {
+          name: 'Decodes audio, draws waveform, trims to 0.5s, exports valid WAV and MP3',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="audio-studio"]').click();
+            const wavFile = makeWavFile(ctx.win, 'tone-440hz.wav', 1.0, 22050);
+            dispatchFiles(ctx.win, ctx.doc.getElementById('audio-input'), [wavFile]);
+
+            await waitFor(
+              () => !ctx.doc.getElementById('audio-workspace').classList.contains('hidden'),
+              8000,
+              50,
+              'audio workspace ready'
+            );
+
+            // Verify waveform canvas actually rendered
+            const wf = ctx.doc.getElementById('audio-waveform');
+            assert(wf.width > 100 && wf.height > 50, 'Waveform canvas did not size/render');
+
+            // Trim from 0.2s to 0.7s (0.5s duration)
+            const startInput = ctx.doc.getElementById('audio-trim-start');
+            const endInput = ctx.doc.getElementById('audio-trim-end');
+            startInput.value = '0.2';
+            startInput.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            endInput.value = '0.7';
+            endInput.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+
+            // Export WAV and inspect RIFF/WAVE header + sample length
+            const fmt = ctx.doc.getElementById('audio-format');
+            fmt.value = 'wav';
+            fmt.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('audio-export').click();
+            const wavOut = await ctx.dl.waitForDownload(10000);
+            assertEqual(wavOut.filename, 'tone-440hz.wav');
+            const wavBuf = await wavOut.blob.arrayBuffer();
+            const wavBytes = new Uint8Array(wavBuf);
+            const wavView = new DataView(wavBuf);
+            const riff = String.fromCharCode(...wavBytes.slice(0, 4));
+            const wave = String.fromCharCode(...wavBytes.slice(8, 12));
+            assertEqual(riff, 'RIFF', 'WAV RIFF header');
+            assertEqual(wave, 'WAVE', 'WAV WAVE header');
+            const wavChannels = wavView.getUint16(22, true);
+            const wavRate = wavView.getUint32(24, true);
+            const wavDataLen = wavView.getUint32(40, true);
+            const wavDuration = wavDataLen / (wavRate * wavChannels * 2);
+            assert(
+              wavDuration >= 0.45 && wavDuration <= 0.55,
+              `Expected trimmed WAV duration ~0.5s, got ${wavDuration.toFixed(3)}s`
+            );
+
+            // Export MP3 via lamejs
+            fmt.value = 'mp3';
+            fmt.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('audio-export').click();
+            const mp3Out = await ctx.dl.waitForDownload(12000);
+            assertEqual(mp3Out.filename, 'tone-440hz.mp3');
+            assertEqual(mp3Out.blob.type, 'audio/mpeg');
+            assert(mp3Out.blob.size > 1500, `MP3 output too small: ${mp3Out.blob.size}`);
+          },
+        },
+        {
+          name: 'Zero uncaught runtime errors inside the application sandbox',
+          fn: () => {
+            assertEqual(
+              ctx.errors.length,
+              0,
+              `Uncaught sandbox errors: ${ctx.errors.join(' | ')}`
+            );
+          },
+        },
+      ],
+    },
+  ];
+}
+
+async function runAll() {
+  runBtn.disabled = true;
+  suitesRoot.innerHTML = '';
+  statStatus.textContent = 'Running…';
+  statStatus.className = 'stat-val';
+  statPassed.textContent = '0';
+  statFailed.textContent = '0';
+  statDuration.textContent = '0 ms';
+
+  const startAll = performance.now();
+  const results = [];
+  let passed = 0;
+  let failed = 0;
+
+  window.__SAC_NORAD_TEST_RESULTS__ = { done: false, passed: 0, failed: 0, total: 0, results };
+
+  const win = await reloadSandbox();
+  const doc = win.document;
+  const errors = [];
+  win.addEventListener('error', (e) => errors.push(e.message || 'Unknown error'));
+  win.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason || 'Unhandled rejection')));
+  const dl = installDownloadInterceptor(win);
+
+  const ctx = { win, doc, dl, errors };
+  const suites = buildSuites(ctx);
+
+  for (const suite of suites) {
+    const card = document.createElement('div');
+    card.className = 'suite-card';
+    card.innerHTML = `<div class="suite-header"><span>${suite.name}</span><span class="badge badge-neutral">${suite.tests.length} test${suite.tests.length === 1 ? '' : 's'}</span></div>`;
+    suitesRoot.appendChild(card);
+
+    for (const test of suite.tests) {
+      const row = document.createElement('div');
+      row.className = 'test-row';
+      row.innerHTML = `
+        <div class="test-info">
+          <span class="test-status running">…</span>
+          <div>
+            <div>${test.name}</div>
+          </div>
+        </div>
+        <span class="test-ms">running</span>
+      `;
+      card.appendChild(row);
+
+      const t0 = performance.now();
+      try {
+        await test.fn();
+        const ms = Math.round(performance.now() - t0);
+        passed++;
+        results.push({ suite: suite.name, name: test.name, status: 'pass', ms });
+        row.querySelector('.test-status').className = 'test-status pass';
+        row.querySelector('.test-status').textContent = '✓';
+        row.querySelector('.test-ms').textContent = `${ms} ms`;
+      } catch (err) {
+        const ms = Math.round(performance.now() - t0);
+        failed++;
+        const errMsg = err?.message || String(err);
+        results.push({ suite: suite.name, name: test.name, status: 'fail', ms, error: errMsg });
+        row.querySelector('.test-status').className = 'test-status fail';
+        row.querySelector('.test-status').textContent = '✕';
+        row.querySelector('.test-ms').textContent = `${ms} ms`;
+        const errEl = document.createElement('div');
+        errEl.className = 'test-error';
+        errEl.textContent = errMsg;
+        row.querySelector('.test-info > div').appendChild(errEl);
+      }
+
+      statPassed.textContent = String(passed);
+      statFailed.textContent = String(failed);
+      statFailed.className = failed > 0 ? 'stat-val fail' : 'stat-val';
+      statDuration.textContent = `${Math.round(performance.now() - startAll)} ms`;
+    }
+  }
+
+  const totalMs = Math.round(performance.now() - startAll);
+  statDuration.textContent = `${totalMs} ms`;
+  statStatus.textContent = failed === 0 ? 'All Passed' : `${failed} Failed`;
+  statStatus.className = `stat-val ${failed === 0 ? 'pass' : 'fail'}`;
+  runBtn.disabled = false;
+
+  window.__SAC_NORAD_TEST_RESULTS__ = {
+    done: true,
+    passed,
+    failed,
+    total: passed + failed,
+    durationMs: totalMs,
+    results,
+  };
+}
+
+runBtn.addEventListener('click', runAll);
+window.addEventListener('DOMContentLoaded', runAll);

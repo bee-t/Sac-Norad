@@ -12,6 +12,10 @@ A clean, Apple-inspired, privacy-first web studio for everyday file tasks. Every
 4. **Image Optimizer** — Batch convert between WebP, JPEG, and PNG, adjust compression quality, resize max width, strip EXIF/GPS metadata automatically, and download individually or as a ZIP.
 5. **Audio Studio** — Extract audio tracks from video files (`MP4`, `WebM`, `MOV`) or convert audio (`MP3`, `WAV`, `M4A`, `OGG`, `FLAC`) with interactive waveform playback, trimming, fade-in/out, mono downmix, and MP3 or lossless WAV export.
 
+## Automated Testing
+- **In-Browser Test Runner**: Open `tests.html` (e.g., `http://localhost:8765/tests.html` locally or `https://sac-norad.net/tests.html`) to execute unit and end-to-end tests across all 5 tools in ~3 seconds.
+- **GitHub Actions CI**: Every push to `main` automatically runs headless Chromium via Playwright (`.github/workflows/test.yml` + `tests/ci-runner.mjs`) to verify all tools, zero console errors, and responsive desktop/tablet/mobile layouts.
+
 ## Deploying to `sac-norad.net`
 
 ### GitHub Pages
