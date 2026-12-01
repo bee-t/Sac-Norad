@@ -222,11 +222,12 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'All 8 routes switch views and update active navigation state',
+          name: 'All 9 routes switch views and update active navigation state',
           fn: () => {
             const routes = [
               'images-to-pdf',
               'pdf-studio',
+              'compress-studio',
               'pdf-sign',
               'pdf-reader',
               'image-optimizer',
@@ -454,6 +455,10 @@ function buildSuites(ctx) {
               'optimizer row'
             );
 
+            // Verify Visually Lossless preset button updates quality to 88%
+            ctx.doc.querySelector('.opt-preset-btn[data-preset="lossless"]').click();
+            assertEqual(ctx.doc.getElementById('opt-quality').value, '88', 'Visually Lossless preset quality');
+
             // Resize to 200px wide
             const maxW = ctx.doc.getElementById('opt-max-width');
             maxW.value = '200';
@@ -664,8 +669,109 @@ function buildSuites(ctx) {
             assertEqual(parsedPdf.getPageCount(), 1, 'Printable Wi-Fi PDF page count');
           },
         },
+      ],
+    },
+    {
+      name: '10. Compress Studio — PDF Compress, Lossless ZIP & Unzip (End-to-End)',
+      tests: [
         {
-          name: 'Zero uncaught runtime errors after running all 7 tools',
+          name: 'Compresses PDF in Lossless & Balanced modes and verifies valid output PDF',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="compress-studio"]').click();
+            ctx.doc.getElementById('comp-tab-pdf').click();
+
+            const pdfFile = await makePdfFile(ctx.win, 'report.pdf', 2);
+            dispatchFiles(ctx.win, ctx.doc.getElementById('comp-pdf-input'), [pdfFile]);
+
+            await waitFor(
+              () => !ctx.doc.getElementById('comp-pdf-workspace').classList.contains('hidden'),
+              8000,
+              50,
+              'PDF Compressor workspace ready'
+            );
+
+            // Lossless cleanup
+            const modeSelect = ctx.doc.getElementById('comp-pdf-mode');
+            modeSelect.value = 'lossless';
+            ctx.doc.getElementById('comp-pdf-run').click();
+
+            await waitFor(
+              () => !ctx.doc.getElementById('comp-pdf-download').disabled,
+              10000,
+              50,
+              'Lossless PDF ready'
+            );
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('comp-pdf-download').click();
+            const losslessOut = await ctx.dl.waitForDownload(8000);
+            assertEqual(losslessOut.filename, 'report-compressed.pdf');
+            const parsedL = await ctx.win.PDFLib.PDFDocument.load(await losslessOut.blob.arrayBuffer());
+            assertEqual(parsedL.getPageCount(), 2, 'Lossless PDF page count');
+
+            // Balanced compression
+            modeSelect.value = 'balanced';
+            ctx.doc.getElementById('comp-pdf-run').click();
+            await waitFor(
+              () => !ctx.doc.getElementById('comp-pdf-download').disabled,
+              12000,
+              60,
+              'Balanced PDF ready'
+            );
+            ctx.dl.clear();
+            ctx.doc.getElementById('comp-pdf-download').click();
+            const balOut = await ctx.dl.waitForDownload(8000);
+            const parsedB = await ctx.win.PDFLib.PDFDocument.load(await balOut.blob.arrayBuffer());
+            assertEqual(parsedB.getPageCount(), 2, 'Balanced PDF page count');
+          },
+        },
+        {
+          name: 'Packs files at DEFLATE Level 9 (>50% lossless savings) and extracts bit-for-bit identically',
+          fn: async () => {
+            ctx.doc.getElementById('comp-tab-zip').click();
+
+            const sampleText = 'Sac-Norad lossless compression verification payload.\n'.repeat(250);
+            const sampleJson = JSON.stringify({ project: 'Sac-Norad', items: Array(200).fill('local-first') }, null, 2);
+            const f1 = new ctx.win.File([sampleText], 'notes.txt', { type: 'text/plain' });
+            const f2 = new ctx.win.File([sampleJson], 'data.json', { type: 'application/json' });
+
+            dispatchFiles(ctx.win, ctx.doc.getElementById('comp-zip-input'), [f1, f2]);
+            await waitFor(
+              () => ctx.doc.querySelectorAll('#comp-zip-list .zip-entry-row').length === 2,
+              5000,
+              40,
+              '2 files in ZIP list'
+            );
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('comp-zip-export').click();
+            const zipOut = await ctx.dl.waitForDownload(8000);
+            assertEqual(zipOut.filename, 'sac-norad-archive.zip');
+            const origTotal = f1.size + f2.size;
+            assert(zipOut.blob.size < origTotal * 0.5, `Expected >50% lossless savings (${zipOut.blob.size} vs ${origTotal})`);
+
+            // Round-trip into Inspect & Unzip tab
+            ctx.doc.getElementById('comp-tab-unzip').click();
+            const zipFile = new ctx.win.File([zipOut.blob], 'sac-norad-archive.zip', { type: 'application/zip' });
+            dispatchFiles(ctx.win, ctx.doc.getElementById('comp-unzip-input'), [zipFile]);
+
+            await waitFor(
+              () => ctx.doc.querySelectorAll('#comp-unzip-list .zip-entry-row').length === 2,
+              6000,
+              40,
+              '2 entries in Unzip inspector'
+            );
+
+            ctx.dl.clear();
+            ctx.doc.querySelector('#comp-unzip-list .zip-entry-row [data-action="extract"]').click();
+            const extracted = await ctx.dl.waitForDownload(6000);
+            assertEqual(extracted.filename, 'notes.txt');
+            const extractedText = await extracted.blob.text();
+            assertEqual(extractedText, sampleText, 'Bit-for-bit lossless round-trip content');
+          },
+        },
+        {
+          name: 'Zero uncaught runtime errors after running all 8 tools',
           fn: () => {
             assertEqual(
               ctx.errors.length,

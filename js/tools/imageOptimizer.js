@@ -29,9 +29,27 @@ export function initImageOptimizer() {
   const addMoreBtn = document.getElementById('opt-add-more');
   const clearBtn = document.getElementById('opt-clear');
   const downloadAllBtn = document.getElementById('opt-download-all');
+  const presetBtns = Array.from(document.querySelectorAll('.opt-preset-btn'));
 
   let items = [];
   let reprocessTimer = null;
+
+  const OPT_PRESETS = {
+    lossless: { format: 'image/webp', quality: 88 },
+    balanced: { format: 'image/webp', quality: 80 },
+    compact: { format: 'image/webp', quality: 65 },
+  };
+
+  presetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = OPT_PRESETS[btn.dataset.preset];
+      if (!p) return;
+      presetBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      formatSelect.value = p.format;
+      qualityInput.value = String(p.quality);
+      scheduleReprocess();
+    });
+  });
 
   bindDropzone(dropzone, fileInput, addFiles);
   addMoreBtn.addEventListener('click', () => fileInput.click());

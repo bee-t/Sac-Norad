@@ -24,11 +24,12 @@ Quick reference for picking up development in any future session.
 All processing runs strictly in the user's browser with zero backend or uploads:
 1. **Images to PDF** (`js/tools/imagesToPdf.js`) — drag-to-reorder, rotate, A4/Letter/Fit, margins, quality (`pdf-lib`).
 2. **PDF Studio** (`js/tools/pdfStudio.js`) — merge PDFs, `pdf.js` page thumbnails, drag reorder, range selection (`1-3, 5`), rotate, single PDF or split `.zip` (`JSZip`).
-3. **PDF Sign & Watermark** (`js/tools/pdfSign.js`) — draw/type signature, date stamp, drag placement on rendered page, diagonal watermark + page numbers (`pdf.js` + `pdf-lib`).
-4. **PDF Reader** (`js/tools/pdfReader.js`) — high-DPI viewer, thumbnail sidebar, zoom/fit width, keyboard shortcuts, Night Mode (`pdf.js`).
-5. **Image Optimizer** (`js/tools/imageOptimizer.js`) — bulk WebP/JPEG/PNG conversion, max-width resize, automatic EXIF/GPS stripping, individual or `.zip` export (`Canvas` + `JSZip`).
-6. **Audio Studio** (`js/tools/audioStudio.js`) — video/audio track decoding, interactive waveform scrubber, start/end trim, fade-in/out, mono downmix, 16-bit WAV & `lamejs` MP3 export (`Web Audio API`).
-7. **QR & Wi-Fi Card Studio** (`js/tools/qrStudio.js`) — vector SVG & 1024px PNG QR codes + minimalist printable Wi-Fi card PNG & A4 PDF (`qrcode-generator` + `pdf-lib`).
+3. **Compress Studio** (`js/tools/compressStudio.js`) — Lossless/Balanced/Compact PDF compressor with smart size guard, Level 9 lossless ZIP packer, and local ZIP inspector/extractor (`pdf-lib` + `pdf.js` + `JSZip`).
+4. **PDF Sign & Watermark** (`js/tools/pdfSign.js`) — draw/type signature, date stamp, drag placement on rendered page, diagonal watermark + page numbers (`pdf.js` + `pdf-lib`).
+5. **PDF Reader** (`js/tools/pdfReader.js`) — high-DPI viewer, thumbnail sidebar, zoom/fit width, keyboard shortcuts, Night Mode (`pdf.js`).
+6. **Image Optimizer** (`js/tools/imageOptimizer.js`) — bulk WebP/JPEG/PNG conversion with Visually Lossless/Balanced/Compact presets, max-width resize, automatic EXIF/GPS stripping, individual or `.zip` export (`Canvas` + `JSZip`).
+7. **Audio Studio** (`js/tools/audioStudio.js`) — video/audio track decoding, interactive waveform scrubber, start/end trim, fade-in/out, mono downmix, 16-bit WAV & `lamejs` MP3 export (`Web Audio API`).
+8. **QR & Wi-Fi Card Studio** (`js/tools/qrStudio.js`) — vector SVG & 1024px PNG QR codes + minimalist printable Wi-Fi card PNG & A4 PDF (`qrcode-generator` + `pdf-lib`).
 
 ## Offline PWA & Cache-Busting Checklist
 - **Service Worker:** `sw.js` (Network-First for local assets, Cache-First for pinned CDN libraries).

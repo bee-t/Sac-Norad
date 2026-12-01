@@ -2,6 +2,7 @@ import { showToast, trackEvent } from './utils.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';
+import { initCompressStudio } from './tools/compressStudio.js';
 import { initPdfReader } from './tools/pdfReader.js';
 import { initImageOptimizer } from './tools/imageOptimizer.js';
 import { initAudioStudio } from './tools/audioStudio.js';
@@ -11,6 +12,7 @@ const ROUTES = new Set([
   'overview',
   'images-to-pdf',
   'pdf-studio',
+  'compress-studio',
   'pdf-sign',
   'pdf-reader',
   'image-optimizer',
@@ -199,6 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initRouting();
   initImagesToPdf();
   initPdfStudio();
+  initCompressStudio();
   initPdfSign();
   initPdfReader();
   initImageOptimizer();

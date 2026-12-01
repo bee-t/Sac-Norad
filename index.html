@@ -29,13 +29,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=7" />
+  <link rel="stylesheet" href="./css/styles.css?v=8" />
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-  <script type="module" src="./js/app.js?v=7"></script>
+  <script type="module" src="./js/app.js?v=8"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -55,6 +55,7 @@
           <button type="button" class="nav-link active" data-route="overview">Overview</button>
           <button type="button" class="nav-link" data-route="images-to-pdf">Images to PDF</button>
           <button type="button" class="nav-link" data-route="pdf-studio">PDF Studio</button>
+          <button type="button" class="nav-link" data-route="compress-studio">Compress</button>
           <button type="button" class="nav-link" data-route="pdf-sign">PDF Sign</button>
           <button type="button" class="nav-link" data-route="pdf-reader">PDF Reader</button>
           <button type="button" class="nav-link" data-route="image-optimizer">Image Optimizer</button>
@@ -109,7 +110,7 @@
 
         <div id="studio-tools" class="bento-section">
           <div class="section-heading">
-            <h2>Seven tools. One calm workspace.</h2>
+            <h2>Eight tools. One calm workspace.</h2>
             <p>Click any tool to get started instantly.</p>
           </div>
 
@@ -153,6 +154,28 @@
               </div>
               <div class="bento-footer">
                 <span>Open PDF Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="compress-studio">
+              <div>
+                <div class="bento-icon teal">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="4 14 10 14 10 20"/>
+                    <polyline points="20 10 14 10 14 4"/>
+                    <line x1="14" y1="10" x2="21" y2="3"/>
+                    <line x1="3" y1="21" x2="10" y2="14"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Compression</div>
+                <h3 class="bento-title">Compress Studio</h3>
+                <p class="bento-desc">
+                  Shrink PDFs with lossless or near-lossless presets, pack Level 9 lossless ZIP archives, or inspect &amp; unzip files locally.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Compress Studio</span>
                 <span class="bento-arrow">→</span>
               </div>
             </button>
@@ -207,7 +230,7 @@
                 <div class="bento-kicker">Images</div>
                 <h3 class="bento-title">Image Optimizer</h3>
                 <p class="bento-desc">
-                  Bulk convert between WebP, JPEG, and PNG, resize, shrink file size, and automatically strip EXIF location metadata.
+                  Bulk convert between WebP, JPEG, and PNG with a Visually Lossless preset, resize, and auto-strip EXIF location metadata.
                 </p>
               </div>
               <div class="bento-footer">
@@ -216,7 +239,7 @@
               </div>
             </button>
 
-            <button type="button" class="bento-card featured span-3" data-route="audio-studio">
+            <button type="button" class="bento-card span-2" data-route="audio-studio">
               <div>
                 <div class="bento-icon rose">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -237,7 +260,7 @@
               </div>
             </button>
 
-            <button type="button" class="bento-card featured span-3" data-route="qr-studio">
+            <button type="button" class="bento-card span-2" data-route="qr-studio">
               <div>
                 <div class="bento-icon sky">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -248,13 +271,13 @@
                   </svg>
                 </div>
                 <div class="bento-kicker">Utilities</div>
-                <h3 class="bento-title">QR &amp; Wi-Fi Card Studio</h3>
+                <h3 class="bento-title">QR &amp; Wi-Fi Cards</h3>
                 <p class="bento-desc">
                   Generate crisp vector SVG or PNG QR codes and design printable minimalist home Wi-Fi cards guests can scan instantly.
                 </p>
               </div>
               <div class="bento-footer">
-                <span>Open QR &amp; Wi-Fi Studio</span>
+                <span>Open QR Studio</span>
                 <span class="bento-arrow">→</span>
               </div>
             </button>
@@ -671,6 +694,15 @@
 
           <aside class="panel">
             <h2 class="panel-title">Optimization Settings</h2>
+
+            <div class="field">
+              <span class="field-label">Smart Preset</span>
+              <div class="segmented">
+                <button type="button" class="opt-preset-btn" data-preset="lossless">Visually Lossless</button>
+                <button type="button" class="opt-preset-btn active" data-preset="balanced">Balanced</button>
+                <button type="button" class="opt-preset-btn" data-preset="compact">Compact</button>
+              </div>
+            </div>
 
             <div class="field">
               <label class="field-label" for="opt-format">Output Format</label>
@@ -1200,6 +1232,238 @@
               <button type="button" id="wifi-dl-png" class="btn btn-secondary" style="width:100%;">Download Card PNG</button>
             </div>
           </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: Compress Studio (PDF Compressor + Lossless ZIP / Unzip)
+         ==================================================================== -->
+    <section id="view-compress-studio" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow teal">Compression</div>
+          <h1 class="tool-title">Compress Studio</h1>
+          <p class="tool-subtitle">Shrink PDFs with lossless or near-lossless presets, build Level 9 lossless ZIP archives, or inspect and unzip archives locally.</p>
+        </div>
+
+        <div class="comp-tabs-wrap">
+          <div class="segmented">
+            <button type="button" id="comp-tab-pdf" class="active">PDF Compressor</button>
+            <button type="button" id="comp-tab-zip">Lossless ZIP</button>
+            <button type="button" id="comp-tab-unzip">Inspect &amp; Unzip</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Smart PDF Compressor -->
+        <div id="comp-pane-pdf">
+          <div id="comp-pdf-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop a PDF to compress">
+            <div class="dropzone-main">
+              <div class="dropzone-icon teal">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="4 14 10 14 10 20"/>
+                  <polyline points="20 10 14 10 14 4"/>
+                  <line x1="14" y1="10" x2="21" y2="3"/>
+                  <line x1="3" y1="21" x2="10" y2="14"/>
+                </svg>
+              </div>
+              <div>
+                <p class="dropzone-title">Drop a PDF here to shrink it cleanly</p>
+                <p class="dropzone-hint">Lossless structure cleanup or near-zero-loss scan optimization — never returns a bigger file.</p>
+              </div>
+            </div>
+            <span class="btn btn-primary dropzone-cta">Choose PDF</span>
+            <div class="dropzone-formats">
+              <span class="format-chip">Lossless Optimize</span>
+              <span class="format-chip">Balanced (Recommended)</span>
+              <span class="format-chip">Compact Portal Mode</span>
+            </div>
+            <input id="comp-pdf-input" type="file" accept="application/pdf,.pdf" />
+          </div>
+
+          <div class="tool-highlights">
+            <div class="highlight-card">
+              <h3>Zero-loss cleanup</h3>
+              <p>Lossless mode strips dead PDF edit history and repacks object streams while keeping text 100% selectable.</p>
+            </div>
+            <div class="highlight-card">
+              <h3>Smart scan shrinking</h3>
+              <p>Balanced mode shrinks bloated phone scans and slide decks by 60–85% while keeping pages sharp.</p>
+            </div>
+            <div class="highlight-card">
+              <h3>Honest size guard</h3>
+              <p>Preview exact KB/MB saved before downloading—if a PDF is already optimal, we tell you honestly.</p>
+            </div>
+          </div>
+
+          <div id="comp-pdf-workspace" class="studio-split hidden">
+            <div>
+              <div class="panel-elevated">
+                <div class="audio-meta-bar" style="margin-bottom:10px;">
+                  <div>
+                    <div id="comp-pdf-name" class="audio-file-title">Document.pdf</div>
+                    <div id="comp-pdf-meta" class="audio-file-specs tabular"></div>
+                  </div>
+                  <button type="button" id="comp-pdf-change" class="btn btn-secondary btn-sm">Change PDF</button>
+                </div>
+
+                <div id="comp-pdf-status" class="grid-meta">Ready</div>
+
+                <div id="comp-pdf-progress-wrap" class="progress-bar hidden">
+                  <div id="comp-pdf-progress-fill" class="progress-fill"></div>
+                </div>
+
+                <div id="comp-pdf-result" class="comp-result-card hidden">
+                  <div class="comp-metrics">
+                    <div class="comp-size-flow tabular">
+                      <span id="comp-pdf-orig-size" class="comp-size-orig">0 KB</span>
+                      <span>→</span>
+                      <span id="comp-pdf-new-size">0 KB</span>
+                    </div>
+                    <span id="comp-pdf-saved-badge" class="badge badge-success">−0%</span>
+                  </div>
+                  <p id="comp-pdf-note" class="comp-note"></p>
+                </div>
+              </div>
+            </div>
+
+            <aside class="panel">
+              <h2 class="panel-title">Compression Mode</h2>
+
+              <div class="field">
+                <label class="field-label" for="comp-pdf-mode">Preset</label>
+                <select id="comp-pdf-mode" class="select">
+                  <option value="lossless">Lossless Structure Clean (0% visual loss)</option>
+                  <option value="balanced" selected>Balanced (Near-Zero Visible Loss)</option>
+                  <option value="compact">Compact (Strict Email / Portal Limits)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="comp-pdf-filename">Output Filename</label>
+                <input id="comp-pdf-filename" class="input" type="text" value="sac-norad-compressed" />
+              </div>
+
+              <div class="divider"></div>
+
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <button type="button" id="comp-pdf-run" class="btn btn-primary" style="width:100%;" disabled>Compress PDF</button>
+                <button type="button" id="comp-pdf-download" class="btn btn-secondary" style="width:100%;" disabled>Download Compressed PDF</button>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- TAB 2: Lossless ZIP Packer -->
+        <div id="comp-pane-zip" class="hidden">
+          <div id="comp-zip-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop any files to pack into a lossless ZIP">
+            <div class="dropzone-main">
+              <div class="dropzone-icon teal">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 8v13H3V8"/>
+                  <path d="M1 3h22v5H1z"/>
+                  <path d="M10 12h4"/>
+                </svg>
+              </div>
+              <div>
+                <p class="dropzone-title">Drop any files to compress losslessly</p>
+                <p class="dropzone-hint">Bit-for-bit lossless DEFLATE Level 9 compression — ideal for docs, CSV, JSON, SVG, code &amp; backups.</p>
+              </div>
+            </div>
+            <span class="btn btn-primary dropzone-cta">Choose Files</span>
+            <div class="dropzone-formats">
+              <span class="format-chip">100% Lossless</span>
+              <span class="format-chip">DEFLATE Level 9</span>
+              <span class="format-chip">Any File Type</span>
+            </div>
+            <input id="comp-zip-input" type="file" multiple />
+          </div>
+
+          <div class="tool-highlights">
+            <div class="highlight-card">
+              <h3>Bit-for-bit identical</h3>
+              <p>Zero information lost—every byte restores identically when unzipped on Windows, macOS, or Linux.</p>
+            </div>
+            <div class="highlight-card">
+              <h3>Maximum Level 9</h3>
+              <p>Uses maximum DEFLATE compression to shrink text, documents, JSON, CSV, and SVG files up to 80–90%.</p>
+            </div>
+            <div class="highlight-card">
+              <h3>Instant local bundling</h3>
+              <p>Bundle dozens of files into one clean shareable archive without installing extra desktop apps.</p>
+            </div>
+          </div>
+
+          <div id="comp-zip-workspace" class="studio-split hidden">
+            <div>
+              <div class="grid-toolbar">
+                <div id="comp-zip-summary" class="grid-meta tabular">0 files</div>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" id="comp-zip-add-more" class="btn btn-secondary btn-sm">+ Add Files</button>
+                  <button type="button" id="comp-zip-clear" class="btn btn-ghost btn-sm">Clear</button>
+                </div>
+              </div>
+              <div id="comp-zip-list" class="zip-entry-list"></div>
+            </div>
+
+            <aside class="panel">
+              <h2 class="panel-title">Archive Settings</h2>
+
+              <div class="field">
+                <label class="field-label" for="comp-zip-filename">Archive Name</label>
+                <input id="comp-zip-filename" class="input" type="text" value="sac-norad-archive" />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="comp-zip-level">Compression Effort</label>
+                <select id="comp-zip-level" class="select">
+                  <option value="9" selected>Maximum (Level 9 · Smallest)</option>
+                  <option value="6">Balanced (Level 6 · Fast)</option>
+                  <option value="1">Fastest (Level 1 · Quick Bundle)</option>
+                </select>
+              </div>
+
+              <div class="divider"></div>
+
+              <button type="button" id="comp-zip-export" class="btn btn-primary" style="width:100%;" disabled>
+                Compress &amp; Download ZIP
+              </button>
+
+              <div id="comp-zip-result" class="zip-result-row hidden"></div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- TAB 3: Inspect & Unzip -->
+        <div id="comp-pane-unzip" class="hidden">
+          <div id="comp-unzip-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop a ZIP file to inspect and extract">
+            <div class="dropzone-main">
+              <div class="dropzone-icon teal">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                </svg>
+              </div>
+              <div>
+                <p class="dropzone-title">Drop a ZIP archive to inspect &amp; extract</p>
+                <p class="dropzone-hint">Browse files inside any ZIP safely and extract only the files you need — zero uploads.</p>
+              </div>
+            </div>
+            <span class="btn btn-primary dropzone-cta">Open ZIP Archive</span>
+            <div class="dropzone-formats">
+              <span class="format-chip">Preview Contents</span>
+              <span class="format-chip">Extract Individual Files</span>
+              <span class="format-chip">100% Local</span>
+            </div>
+            <input id="comp-unzip-input" type="file" accept=".zip,application/zip,application/x-zip-compressed" />
+          </div>
+
+          <div id="comp-unzip-workspace" class="hidden" style="margin-top:24px;">
+            <div class="grid-toolbar">
+              <div id="comp-unzip-summary" class="grid-meta tabular"></div>
+              <button type="button" id="comp-unzip-open-new" class="btn btn-secondary btn-sm">Open Another ZIP</button>
+            </div>
+            <div id="comp-unzip-list" class="zip-entry-list"></div>
+          </div>
         </div>
       </div>
     </section>
