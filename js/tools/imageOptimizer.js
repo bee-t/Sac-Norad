@@ -26,6 +26,7 @@ export function initImageOptimizer() {
   const qualityVal = document.getElementById('opt-quality-val');
   const qualityField = document.getElementById('opt-quality-field');
   const maxWidthInput = document.getElementById('opt-max-width');
+  const targetKbInput = document.getElementById('opt-target-kb');
   const addMoreBtn = document.getElementById('opt-add-more');
   const clearBtn = document.getElementById('opt-clear');
   const downloadAllBtn = document.getElementById('opt-download-all');
@@ -77,6 +78,7 @@ export function initImageOptimizer() {
   formatSelect.addEventListener('change', scheduleReprocess);
   qualityInput.addEventListener('input', scheduleReprocess);
   maxWidthInput.addEventListener('input', scheduleReprocess);
+  if (targetKbInput) targetKbInput.addEventListener('input', scheduleReprocess);
 
   async function addFiles(fileList) {
     const valid = fileList.filter((f) => f.type.startsWith('image/'));
@@ -114,11 +116,27 @@ export function initImageOptimizer() {
     showToast(`Optimized ${valid.length} image${valid.length > 1 ? 's' : ''}`);
   }
 
+  function encodeCanvas(img, w, h, mime, quality, lossy) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (mime === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(img, 0, 0, w, h);
+    // Re-encoding via Canvas automatically strips EXIF GPS & camera metadata
+    return new Promise((resolve) => canvas.toBlob(resolve, mime, lossy ? quality : undefined));
+  }
+
   async function processItem(item) {
     const mime = formatSelect.value;
     const meta = FORMAT_META[mime] || FORMAT_META['image/webp'];
     const quality = Math.max(0.1, Math.min(1, Number(qualityInput.value) / 100));
     const maxW = parseInt(maxWidthInput.value, 10);
+    const targetKb = targetKbInput ? parseFloat(targetKbInput.value) : NaN;
+    const targetBytes = Number.isFinite(targetKb) && targetKb >= 5 ? Math.round(targetKb * 1024) : null;
 
     let targetW = item.origW;
     let targetH = item.origH;
@@ -128,21 +146,52 @@ export function initImageOptimizer() {
       targetH = Math.max(1, Math.round(targetH * ratio));
     }
 
-    const canvas = document.createElement('canvas');
-    canvas.width = targetW;
-    canvas.height = targetH;
-    const ctx = canvas.getContext('2d');
+    let blob = await encodeCanvas(item.img, targetW, targetH, mime, quality, meta.lossy);
 
-    if (mime === 'image/jpeg') {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, targetW, targetH);
+    // Optional Target Max Size (KB) binary-search solver
+    if (targetBytes && blob && blob.size > targetBytes) {
+      let curW = targetW;
+      let curH = targetH;
+
+      for (let scaleStep = 0; scaleStep < 5; scaleStep++) {
+        if (meta.lossy) {
+          const minBlob = await encodeCanvas(item.img, curW, curH, mime, 0.14, true);
+          if (minBlob && minBlob.size <= targetBytes) {
+            let lo = 0.14;
+            let hi = scaleStep === 0 ? quality : 0.9;
+            let best = minBlob;
+            for (let iter = 0; iter < 5; iter++) {
+              const mid = (lo + hi) / 2;
+              const probe = await encodeCanvas(item.img, curW, curH, mime, mid, true);
+              if (probe && probe.size <= targetBytes) {
+                best = probe;
+                lo = mid;
+              } else {
+                hi = mid;
+              }
+            }
+            blob = best;
+            targetW = curW;
+            targetH = curH;
+            break;
+          }
+          blob = minBlob || blob;
+        } else {
+          const pngProbe = await encodeCanvas(item.img, curW, curH, mime, undefined, false);
+          if (pngProbe) {
+            blob = pngProbe;
+            targetW = curW;
+            targetH = curH;
+            if (pngProbe.size <= targetBytes) break;
+          }
+        }
+
+        curW = Math.max(64, Math.round(curW * 0.8));
+        curH = Math.max(64, Math.round(curH * 0.8));
+        targetW = curW;
+        targetH = curH;
+      }
     }
-    ctx.drawImage(item.img, 0, 0, targetW, targetH);
-
-    // Re-encoding via Canvas automatically strips EXIF GPS & camera metadata
-    const blob = await new Promise((resolve) =>
-      canvas.toBlob(resolve, mime, meta.lossy ? quality : undefined)
-    );
 
     if (item.outUrl) URL.revokeObjectURL(item.outUrl);
     item.outBlob = blob;

@@ -29,13 +29,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=8" />
+  <link rel="stylesheet" href="./css/styles.css?v=9" />
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-  <script type="module" src="./js/app.js?v=8"></script>
+  <script type="module" src="./js/app.js?v=9"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -726,6 +726,11 @@
               <input id="opt-max-width" class="input" type="number" min="64" max="10000" placeholder="Keep original width" />
             </div>
 
+            <div class="field">
+              <label class="field-label" for="opt-target-kb">Target Max Size (KB, optional)</label>
+              <input id="opt-target-kb" class="input tabular" type="number" min="10" max="50000" placeholder="e.g. 200 KB for portal upload" />
+            </div>
+
             <div class="divider"></div>
 
             <div class="badge badge-success" style="margin-bottom:16px;">
@@ -1328,15 +1333,62 @@
             </div>
 
             <aside class="panel">
-              <h2 class="panel-title">Compression Mode</h2>
+              <h2 class="panel-title">Compression Control</h2>
 
               <div class="field">
-                <label class="field-label" for="comp-pdf-mode">Preset</label>
+                <label class="field-label" for="comp-pdf-mode">Mode</label>
                 <select id="comp-pdf-mode" class="select">
-                  <option value="lossless">Lossless Structure Clean (0% visual loss)</option>
+                  <option value="target">Fit Under Target Size (MB / KB)</option>
                   <option value="balanced" selected>Balanced (Near-Zero Visible Loss)</option>
-                  <option value="compact">Compact (Strict Email / Portal Limits)</option>
+                  <option value="lossless">Lossless Structure Clean (0% loss)</option>
+                  <option value="compact">Compact (Quick Portal Shrink)</option>
+                  <option value="custom">Custom DPI &amp; Quality</option>
                 </select>
+              </div>
+
+              <div id="comp-pdf-target-controls" class="field hidden">
+                <label class="field-label" for="comp-pdf-target-val">Maximum Output Size</label>
+                <div class="target-input-row">
+                  <input id="comp-pdf-target-val" class="input tabular" type="number" step="0.1" min="1" value="2" />
+                  <select id="comp-pdf-target-unit" class="select" aria-label="Target unit">
+                    <option value="MB" selected>MB</option>
+                    <option value="KB">KB</option>
+                  </select>
+                </div>
+                <div class="target-chips">
+                  <button type="button" class="target-chip" data-val="500" data-unit="KB">500 KB</button>
+                  <button type="button" class="target-chip" data-val="1" data-unit="MB">1 MB</button>
+                  <button type="button" class="target-chip active" data-val="2" data-unit="MB">2 MB</button>
+                  <button type="button" class="target-chip" data-val="5" data-unit="MB">5 MB</button>
+                </div>
+              </div>
+
+              <div id="comp-pdf-custom-controls" class="hidden">
+                <div class="field">
+                  <label class="field-label" for="comp-pdf-dpi">
+                    <span>Resolution</span>
+                    <span id="comp-pdf-dpi-val" class="field-value">120 DPI</span>
+                  </label>
+                  <input id="comp-pdf-dpi" class="range" type="range" min="72" max="200" step="4" value="120" />
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="comp-pdf-quality">
+                    <span>Image Quality</span>
+                    <span id="comp-pdf-quality-val" class="field-value">75%</span>
+                  </label>
+                  <input id="comp-pdf-quality" class="range" type="range" min="20" max="95" value="75" />
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="toggle-row">
+                  <span>Grayscale (smaller scans)</span>
+                  <label class="switch">
+                    <input id="comp-pdf-grayscale" type="checkbox" />
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
               </div>
 
               <div class="field">

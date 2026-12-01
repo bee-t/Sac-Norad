@@ -1921,6 +1921,42 @@ img, canvas, svg {
   margin-top: 14px;
 }
 
+.target-input-row {
+  display: grid;
+  grid-template-columns: 1fr 86px;
+  gap: 8px;
+}
+
+.target-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.target-chip {
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.target-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.target-chip.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 /* ==========================================================================
    Toast Notifications & Footer
    ========================================================================== */

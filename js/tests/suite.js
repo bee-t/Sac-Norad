@@ -477,6 +477,17 @@ function buildSuites(ctx) {
             assertEqual(out.filename, 'hero-photo.webp');
             assertEqual(out.blob.type, 'image/webp');
             assert(out.blob.size > 100 && out.blob.size < bigPng.size, 'Optimized WebP should be smaller than source PNG');
+
+            // Verify optional Target Max Size (KB) solver caps output strictly under limit
+            const targetKb = ctx.doc.getElementById('opt-target-kb');
+            targetKb.value = '12';
+            targetKb.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            await new Promise((r) => setTimeout(r, 400));
+            ctx.dl.clear();
+            ctx.doc.getElementById('opt-download-all').click();
+            const capped = await ctx.dl.waitForDownload(6000);
+            assert(capped.blob.size <= 12 * 1024, `Expected image <= 12 KB, got ${capped.blob.size} bytes`);
+            targetKb.value = '';
           },
         },
       ],
@@ -723,6 +734,62 @@ function buildSuites(ctx) {
             const balOut = await ctx.dl.waitForDownload(8000);
             const parsedB = await ctx.win.PDFLib.PDFDocument.load(await balOut.blob.arrayBuffer());
             assertEqual(parsedB.getPageCount(), 2, 'Balanced PDF page count');
+
+            // Custom DPI & Quality + Grayscale
+            modeSelect.value = 'custom';
+            modeSelect.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            ctx.doc.getElementById('comp-pdf-dpi').value = '96';
+            ctx.doc.getElementById('comp-pdf-quality').value = '60';
+            ctx.doc.getElementById('comp-pdf-grayscale').checked = true;
+            ctx.doc.getElementById('comp-pdf-run').click();
+            await waitFor(
+              () => !ctx.doc.getElementById('comp-pdf-download').disabled &&
+                ctx.doc.getElementById('comp-pdf-note').textContent.includes('96 DPI'),
+              12000,
+              60,
+              'Custom PDF ready'
+            );
+            assert(ctx.doc.getElementById('comp-pdf-new-size').textContent.includes('MB'), 'Output should display exact MB readout');
+
+            // Fit Under Target Size (KB) with a chunky image-embedded PDF
+            const { PDFDocument } = ctx.win.PDFLib;
+            const heavyDoc = await PDFDocument.create();
+            const bigPhoto = await makePngFile(ctx.win, 'scan.png', 900, 1200, '#ff3b30', '#0071e3');
+            const emb = await heavyDoc.embedPng(await bigPhoto.arrayBuffer());
+            for (let p = 0; p < 2; p++) {
+              const pg = heavyDoc.addPage(ctx.win.Array.of(595, 842));
+              pg.drawImage(emb, { x: 0, y: 0, width: 595, height: 842 });
+            }
+            const heavyBytes = await heavyDoc.save();
+            const heavyPdf = new ctx.win.File([heavyBytes], 'big-scan.pdf', { type: 'application/pdf' });
+            dispatchFiles(ctx.win, ctx.doc.getElementById('comp-pdf-input'), [heavyPdf]);
+            await waitFor(
+              () => ctx.doc.getElementById('comp-pdf-name').textContent === 'big-scan.pdf',
+              6000,
+              40,
+              'big-scan.pdf loaded'
+            );
+
+            modeSelect.value = 'target';
+            modeSelect.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            ctx.doc.getElementById('comp-pdf-target-val').value = '45';
+            ctx.doc.getElementById('comp-pdf-target-unit').value = 'KB';
+            ctx.doc.getElementById('comp-pdf-grayscale').checked = false;
+            ctx.doc.getElementById('comp-pdf-run').click();
+            await waitFor(
+              () => !ctx.doc.getElementById('comp-pdf-download').disabled &&
+                ctx.doc.getElementById('comp-pdf-saved-badge').textContent.includes('45 KB'),
+              20000,
+              80,
+              'Target-size PDF solved'
+            );
+            ctx.dl.clear();
+            ctx.doc.getElementById('comp-pdf-download').click();
+            const targetOut = await ctx.dl.waitForDownload(8000);
+            assert(
+              targetOut.blob.size <= 45 * 1024,
+              `Expected target PDF <= 45 KB, got ${targetOut.blob.size} bytes`
+            );
           },
         },
         {
