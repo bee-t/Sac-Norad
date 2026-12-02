@@ -22,6 +22,9 @@ export function initPdfStudio() {
   const selectNoneBtn = document.getElementById('pdfstudio-select-none');
   const exportMergeBtn = document.getElementById('pdfstudio-export-merge');
   const exportSplitBtn = document.getElementById('pdfstudio-export-split');
+  const exportImgBtn = document.getElementById('pdfstudio-export-images');
+  const imgFormatSelect = document.getElementById('pdfstudio-img-format');
+  const imgDpiSelect = document.getElementById('pdfstudio-img-dpi');
   const chainCompressBtn = document.getElementById('pdfstudio-chain-compress');
   const chainSignBtn = document.getElementById('pdfstudio-chain-sign');
   const chainReaderBtn = document.getElementById('pdfstudio-chain-reader');
@@ -147,6 +150,7 @@ export function initPdfStudio() {
     dropzone.classList.toggle('compact', hasPages);
     exportMergeBtn.disabled = selectedCount === 0;
     exportSplitBtn.disabled = selectedCount === 0;
+    if (exportImgBtn) exportImgBtn.disabled = selectedCount === 0;
     [chainCompressBtn, chainSignBtn, chainReaderBtn].forEach((b) => {
       if (b) b.disabled = selectedCount === 0;
     });
@@ -358,4 +362,73 @@ export function initPdfStudio() {
       render();
     }
   });
+
+  if (exportImgBtn) {
+    exportImgBtn.addEventListener('click', async () => {
+      const selected = pages.filter((p) => p.selected);
+      if (!selected.length) return;
+
+      const mime = imgFormatSelect?.value || 'image/png';
+      const ext = mime === 'image/jpeg' ? 'jpg' : mime === 'image/webp' ? 'webp' : 'png';
+      const dpi = parseInt(imgDpiSelect?.value, 10) || 150;
+      const scale = Math.max(1, dpi / 72);
+      const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-page').replace(/\.pdf$/i, '');
+
+      const prevText = exportImgBtn.textContent;
+      exportImgBtn.disabled = true;
+      exportImgBtn.textContent = 'Rendering Images…';
+
+      try {
+        const pdfjsLib = await loadPdfJs();
+        const loadedPdfJs = new Map();
+        for (const id of new Set(selected.map((p) => p.docId))) {
+          const src = sourceDocs.get(id);
+          loadedPdfJs.set(id, await pdfjsLib.getDocument({ data: src.bytes.slice() }).promise);
+        }
+
+        const rendered = [];
+        for (let i = 0; i < selected.length; i++) {
+          const p = selected[i];
+          const pdf = loadedPdfJs.get(p.docId);
+          const page = await pdf.getPage(p.pageIndex + 1);
+          const vp = page.getViewport({ scale, rotation: (page.rotate + p.rotation) % 360 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.floor(vp.width));
+          canvas.height = Math.max(1, Math.floor(vp.height));
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+          const blob = await new Promise((r) =>
+            canvas.toBlob(r, mime, mime === 'image/png' ? undefined : 0.92)
+          );
+          rendered.push({ blob, num: i + 1 });
+        }
+
+        if (rendered.length === 1) {
+          downloadBlob(rendered[0].blob, `${baseName}-page-1.${ext}`);
+          showToast(`Exported ${baseName}-page-1.${ext} (${formatBytes(rendered[0].blob.size)})`);
+        } else {
+          const zip = new window.JSZip();
+          const padLen = String(rendered.length).length;
+          rendered.forEach((item) => {
+            const pad = String(item.num).padStart(padLen, '0');
+            zip.file(`${baseName}-page-${pad}.${ext}`, item.blob);
+          });
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          downloadBlob(zipBlob, `${baseName}-images.zip`);
+          showToast(`Exported ${rendered.length} ${ext.toUpperCase()} images in ZIP (${formatBytes(zipBlob.size)})`);
+        }
+
+        trackEvent('export_pdf_to_images', { pages: selected.length, format: ext, dpi });
+      } catch (err) {
+        console.error(err);
+        showToast('Could not render PDF pages to images.');
+      } finally {
+        exportImgBtn.textContent = prevText;
+        render();
+      }
+    });
+  }
 }

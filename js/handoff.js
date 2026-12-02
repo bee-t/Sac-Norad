@@ -11,10 +11,13 @@ const TOOL_LABELS = {
   'pdf-studio': 'PDF Studio',
   'compress-studio': 'Compress Studio',
   'redact-studio': 'Redact Studio',
+  'file-vault': 'File Vault',
   'pdf-sign': 'PDF Sign & Watermark',
   'pdf-reader': 'PDF Reader',
   'image-optimizer': 'Image Optimizer',
   'audio-studio': 'Audio Studio',
+  'data-studio': 'Data Studio',
+  'dev-studio': 'Dev Studio',
 };
 
 export function registerRouter(fn) {

@@ -29,13 +29,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=11" />
+  <link rel="stylesheet" href="./css/styles.css?v=12" />
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-  <script type="module" src="./js/app.js?v=11"></script>
+  <script type="module" src="./js/app.js?v=12"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -57,10 +57,13 @@
           <button type="button" class="nav-link" data-route="pdf-studio">PDF Studio</button>
           <button type="button" class="nav-link" data-route="compress-studio">Compress</button>
           <button type="button" class="nav-link" data-route="redact-studio">Redact</button>
+          <button type="button" class="nav-link" data-route="file-vault">File Vault</button>
           <button type="button" class="nav-link" data-route="pdf-sign">PDF Sign</button>
           <button type="button" class="nav-link" data-route="pdf-reader">PDF Reader</button>
           <button type="button" class="nav-link" data-route="image-optimizer">Image Optimizer</button>
           <button type="button" class="nav-link" data-route="audio-studio">Audio Studio</button>
+          <button type="button" class="nav-link" data-route="data-studio">Data</button>
+          <button type="button" class="nav-link" data-route="dev-studio">Dev</button>
           <button type="button" class="nav-link" data-route="qr-studio">QR &amp; Wi-Fi</button>
         </nav>
 
@@ -112,7 +115,7 @@
           </p>
           <div class="hero-cta">
             <button type="button" class="btn btn-primary" data-route="images-to-pdf">Start with Images to PDF</button>
-            <a href="#studio-tools" class="btn btn-secondary">Explore all 9 tools</a>
+            <a href="#studio-tools" class="btn btn-secondary">Explore all 12 tools</a>
           </div>
 
           <div id="universal-dropzone" class="universal-drop" tabindex="0" role="button" aria-label="Drop any file to auto-open the right tool">
@@ -126,7 +129,7 @@
               </div>
               <div>
                 <div class="universal-drop-title">Drop any file here — or paste with Ctrl+V</div>
-                <div class="universal-drop-sub">PDF, photos, video, audio, or ZIP · Auto-opens the right tool locally</div>
+                <div class="universal-drop-sub">PDF, photos, video, audio, JSON/CSV, ZIP or .sacvault · Auto-opens locally</div>
               </div>
             </div>
             <span class="btn btn-secondary btn-sm" style="pointer-events:none;flex-shrink:0;">Choose File</span>
@@ -136,8 +139,8 @@
 
         <div id="studio-tools" class="bento-section">
           <div class="section-heading">
-            <h2>Nine tools. One calm workspace.</h2>
-            <p>Click any tool or press Ctrl+K to jump anywhere.</p>
+            <h2>Twelve studios. One calm workspace.</h2>
+            <p>Click any studio or press Ctrl+K to jump anywhere.</p>
           </div>
 
           <div class="bento-grid">
@@ -175,7 +178,7 @@
                 <div class="bento-kicker">Documents</div>
                 <h3 class="bento-title">PDF Studio</h3>
                 <p class="bento-desc">
-                  Merge multiple PDFs, visually reorder or rotate pages, pick page ranges to extract, or split into separate PDFs.
+                  Merge multiple PDFs, reorder or rotate pages, split pages, or export PDF pages as crisp PNG/JPG images.
                 </p>
               </div>
               <div class="bento-footer">
@@ -222,6 +225,26 @@
               </div>
               <div class="bento-footer">
                 <span>Open Redact Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="file-vault">
+              <div>
+                <div class="bento-icon emerald">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Security</div>
+                <h3 class="bento-title">File Vault (AES-256)</h3>
+                <p class="bento-desc">
+                  Encrypt any file with AES-256-GCM password protection before emailing or backing up, plus passphrase generator.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open File Vault</span>
                 <span class="bento-arrow">→</span>
               </div>
             </button>
@@ -302,6 +325,47 @@
               </div>
               <div class="bento-footer">
                 <span>Open Audio Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="data-studio">
+              <div>
+                <div class="bento-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Data</div>
+                <h3 class="bento-title">Data Studio</h3>
+                <p class="bento-desc">
+                  Format, sort &amp; validate JSON, convert CSV ↔ JSON with live table previews, and run line-by-line text diffs.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Data Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="dev-studio">
+              <div>
+                <div class="bento-icon purple">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="16 18 22 12 16 6"/>
+                    <polyline points="8 6 2 12 8 18"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Developer</div>
+                <h3 class="bento-title">Dev Studio</h3>
+                <p class="bento-desc">
+                  Offline Base64/URL codec, JWT inspector, live Regex tester, SHA-256/512 file checksums, UUIDs &amp; timestamps.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Dev Studio</span>
                 <span class="bento-arrow">→</span>
               </div>
             </button>
@@ -587,6 +651,27 @@
               </button>
               <button type="button" id="pdfstudio-export-split" class="btn btn-secondary" style="width:100%;" disabled>
                 Split Selected to ZIP
+              </button>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="field">
+              <span class="field-label">PDF → Images Export</span>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                <select id="pdfstudio-img-format" class="select" aria-label="Image format">
+                  <option value="image/png" selected>PNG</option>
+                  <option value="image/jpeg">JPEG</option>
+                  <option value="image/webp">WebP</option>
+                </select>
+                <select id="pdfstudio-img-dpi" class="select" aria-label="Render DPI">
+                  <option value="150" selected>150 DPI</option>
+                  <option value="220">220 DPI</option>
+                  <option value="300">300 DPI</option>
+                </select>
+              </div>
+              <button type="button" id="pdfstudio-export-images" class="btn btn-secondary" style="width:100%;" disabled>
+                Export Selected as Images
               </button>
             </div>
 
@@ -1723,6 +1808,393 @@
               </div>
             </div>
           </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: File Vault (AES-256-GCM Password Encrypt & Decrypt)
+         ==================================================================== -->
+    <section id="view-file-vault" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow emerald">Security</div>
+          <h1 class="tool-title">File Vault</h1>
+          <p class="tool-subtitle">Lock any file with native Web Crypto AES-256-GCM encryption before emailing or cloud storage—and unlock it offline anytime.</p>
+        </div>
+
+        <div class="comp-tabs-wrap" style="max-width:360px;">
+          <div class="segmented">
+            <button type="button" id="vault-tab-lock" class="active">Encrypt (Lock)</button>
+            <button type="button" id="vault-tab-unlock">Decrypt (Unlock)</button>
+          </div>
+        </div>
+
+        <!-- Lock Pane -->
+        <div id="vault-pane-lock">
+          <div id="vault-lock-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop any file to encrypt with AES-256">
+            <div class="dropzone-main">
+              <div class="dropzone-icon emerald">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </div>
+              <div>
+                <p class="dropzone-title">Drop any file here to lock with AES-256</p>
+                <p class="dropzone-hint">Both the file contents and original filename are encrypted locally (PBKDF2 310k + AES-256-GCM).</p>
+              </div>
+            </div>
+            <span class="btn btn-primary dropzone-cta">Choose File to Lock</span>
+            <div class="dropzone-formats">
+              <span class="format-chip">AES-256-GCM</span>
+              <span class="format-chip">PBKDF2-SHA256</span>
+              <span class="format-chip">Hidden Filename</span>
+              <span class="format-chip">100% Offline</span>
+            </div>
+            <input id="vault-lock-input" type="file" />
+          </div>
+
+          <div class="tool-highlights">
+            <div class="highlight-card">
+              <h3>Browser-native crypto</h3>
+              <p>Uses your browser’s built-in Web Crypto API—no keys or passwords ever leave your device.</p>
+            </div>
+            <div class="highlight-card">
+              <h3>Tamper-proof envelope</h3>
+              <p>AES-GCM authenticated encryption detects any modified byte or wrong password immediately.</p>
+            </div>
+            <div class="highlight-card">
+              <h3>Passphrase generator</h3>
+              <p>Mint a memorable, high-entropy passphrase in one click with a live strength meter.</p>
+            </div>
+          </div>
+
+          <div id="vault-lock-workspace" class="studio-split hidden">
+            <div class="panel-elevated">
+              <div class="audio-meta-bar" style="margin-bottom:0;">
+                <div>
+                  <div id="vault-lock-name" class="audio-file-title">Document</div>
+                  <div id="vault-lock-meta" class="audio-file-specs tabular"></div>
+                </div>
+                <button type="button" id="vault-lock-change" class="btn btn-secondary btn-sm">Change File</button>
+              </div>
+            </div>
+
+            <aside class="panel">
+              <h2 class="panel-title">Encryption Password</h2>
+
+              <div class="field">
+                <label class="field-label" for="vault-lock-pass">Password or Passphrase</label>
+                <div style="display:flex;gap:8px;">
+                  <input id="vault-lock-pass" class="input" type="password" placeholder="Enter strong password…" autocomplete="new-password" />
+                  <button type="button" id="vault-lock-vis" class="btn btn-secondary btn-sm">Show</button>
+                </div>
+              </div>
+
+              <div class="field" style="display:flex;gap:8px;">
+                <button type="button" id="vault-gen-pass" class="btn btn-secondary btn-sm" style="flex:1;">Generate Passphrase</button>
+                <button type="button" id="vault-copy-pass" class="btn btn-ghost btn-sm">Copy</button>
+              </div>
+
+              <div class="field">
+                <span id="vault-strength-badge" class="badge badge-neutral">Enter a password</span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="vault-lock-outname">Encrypted Filename</label>
+                <input id="vault-lock-outname" class="input" type="text" value="protected.sacvault" />
+              </div>
+
+              <div class="divider"></div>
+
+              <button type="button" id="vault-lock-run" class="btn btn-primary" style="width:100%;" disabled>
+                Encrypt &amp; Download (.sacvault)
+              </button>
+            </aside>
+          </div>
+        </div>
+
+        <!-- Unlock Pane -->
+        <div id="vault-pane-unlock" class="hidden">
+          <div id="vault-unlock-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop a .sacvault file to decrypt">
+            <div class="dropzone-main">
+              <div class="dropzone-icon emerald">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+                </svg>
+              </div>
+              <div>
+                <p class="dropzone-title">Drop a .sacvault file to unlock</p>
+                <p class="dropzone-hint">Restores your exact original filename and bytes locally in memory.</p>
+              </div>
+            </div>
+            <span class="btn btn-primary dropzone-cta">Choose .sacvault File</span>
+            <input id="vault-unlock-input" type="file" accept=".sacvault,application/octet-stream" />
+          </div>
+
+          <div id="vault-unlock-workspace" class="studio-split hidden">
+            <div class="panel-elevated">
+              <div class="audio-meta-bar" style="margin-bottom:10px;">
+                <div>
+                  <div id="vault-unlock-name" class="audio-file-title">Archive.sacvault</div>
+                  <div id="vault-unlock-meta" class="audio-file-specs tabular"></div>
+                </div>
+                <button type="button" id="vault-unlock-change" class="btn btn-secondary btn-sm">Change File</button>
+              </div>
+              <div id="vault-unlock-status" class="grid-meta">Enter password to unlock.</div>
+            </div>
+
+            <aside class="panel">
+              <h2 class="panel-title">Unlock Vault</h2>
+
+              <div class="field">
+                <label class="field-label" for="vault-unlock-pass">Password</label>
+                <div style="display:flex;gap:8px;">
+                  <input id="vault-unlock-pass" class="input" type="password" placeholder="Enter password…" autocomplete="off" />
+                  <button type="button" id="vault-unlock-vis" class="btn btn-secondary btn-sm">Show</button>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <button type="button" id="vault-unlock-run" class="btn btn-primary" style="width:100%;" disabled>
+                Decrypt &amp; Restore Original File
+              </button>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: Data Studio (JSON, CSV <-> JSON & Diff Checker)
+         ==================================================================== -->
+    <section id="view-data-studio" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow">Data</div>
+          <h1 class="tool-title">Data Studio</h1>
+          <p class="tool-subtitle">Format &amp; validate JSON, convert CSV ↔ JSON with live table previews, and compare text or config diffs locally.</p>
+        </div>
+
+        <div class="comp-tabs-wrap">
+          <div class="segmented">
+            <button type="button" id="data-tab-json" class="active">JSON Studio</button>
+            <button type="button" id="data-tab-csv">CSV ↔ JSON</button>
+            <button type="button" id="data-tab-diff">Diff Checker</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: JSON -->
+        <div id="data-pane-json" class="panel-elevated">
+          <div class="toolbar-row">
+            <span id="data-json-status" class="badge badge-neutral">Paste or drop JSON to validate</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="data-json-format" class="btn btn-primary btn-sm">Format (Pretty)</button>
+              <button type="button" id="data-json-minify" class="btn btn-secondary btn-sm">Minify</button>
+              <button type="button" id="data-json-sort" class="btn btn-secondary btn-sm">Sort Keys</button>
+              <button type="button" id="data-json-copy" class="btn btn-ghost btn-sm">Copy</button>
+              <button type="button" id="data-json-download" class="btn btn-ghost btn-sm">Download .json</button>
+            </div>
+          </div>
+          <textarea id="data-json-input" class="code-area" style="min-height:320px;" spellcheck="false" placeholder='{"studio": "Sac-Norad", "local": true, "tools": 12}'></textarea>
+        </div>
+
+        <!-- TAB 2: CSV <-> JSON -->
+        <div id="data-pane-csv" class="panel-elevated hidden">
+          <div class="toolbar-row">
+            <span id="data-csv-meta" class="grid-meta tabular">Paste CSV or JSON array on the left</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="data-csv-to-json" class="btn btn-primary btn-sm">CSV → JSON</button>
+              <button type="button" id="data-json-to-csv" class="btn btn-secondary btn-sm">JSON → CSV</button>
+              <button type="button" id="data-csv-copy" class="btn btn-ghost btn-sm">Copy Output</button>
+              <button type="button" id="data-csv-download" class="btn btn-ghost btn-sm">Download</button>
+            </div>
+          </div>
+          <div class="two-col-io">
+            <div>
+              <label class="field-label" for="data-csv-input">Input (CSV or JSON)</label>
+              <textarea id="data-csv-input" class="code-area" spellcheck="false" placeholder="name,role,city&#10;Alex,Designer,Zurich&#10;Sam,Engineer,Berlin"></textarea>
+            </div>
+            <div>
+              <label class="field-label" for="data-csv-output">Converted Output</label>
+              <textarea id="data-csv-output" class="code-area" spellcheck="false" readonly placeholder="Converted result appears here…"></textarea>
+            </div>
+          </div>
+          <div id="data-csv-table-wrap" class="data-table-wrap hidden"></div>
+        </div>
+
+        <!-- TAB 3: Diff Checker -->
+        <div id="data-pane-diff" class="panel-elevated hidden">
+          <div class="toolbar-row">
+            <span id="data-diff-stats" class="grid-meta tabular">Paste original and modified text to compare</span>
+            <button type="button" id="data-diff-run" class="btn btn-primary btn-sm">Compare Diff</button>
+          </div>
+          <div class="two-col-io">
+            <div>
+              <label class="field-label" for="data-diff-left">Original</label>
+              <textarea id="data-diff-left" class="code-area" spellcheck="false" placeholder="Original text or JSON…"></textarea>
+            </div>
+            <div>
+              <label class="field-label" for="data-diff-right">Modified</label>
+              <textarea id="data-diff-right" class="code-area" spellcheck="false" placeholder="Modified text or JSON…"></textarea>
+            </div>
+          </div>
+          <div id="data-diff-output" class="diff-output hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: Dev Studio (Base64/URL, JWT Inspector, Regex, Hash/UUID/Time)
+         ==================================================================== -->
+    <section id="view-dev-studio" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow purple">Developer</div>
+          <h1 class="tool-title">Dev Studio</h1>
+          <p class="tool-subtitle">Inspect private JWTs, test regexes, encode Base64/URLs, hash files (SHA-256/512), and generate UUIDs—100% offline.</p>
+        </div>
+
+        <div class="comp-tabs-wrap" style="max-width:620px;">
+          <div class="segmented">
+            <button type="button" id="dev-tab-codec" class="active">Base64 &amp; URL</button>
+            <button type="button" id="dev-tab-jwt">JWT Inspector</button>
+            <button type="button" id="dev-tab-regex">Regex Tester</button>
+            <button type="button" id="dev-tab-hash">Hash · UUID · Time</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Base64 & URL -->
+        <div id="dev-pane-codec" class="panel-elevated">
+          <div class="toolbar-row">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="dev-b64-enc" class="btn btn-primary btn-sm">Base64 Encode</button>
+              <button type="button" id="dev-b64-dec" class="btn btn-secondary btn-sm">Base64 Decode</button>
+              <button type="button" id="dev-url-enc" class="btn btn-secondary btn-sm">URL Encode</button>
+              <button type="button" id="dev-url-dec" class="btn btn-secondary btn-sm">URL Decode</button>
+            </div>
+            <button type="button" id="dev-codec-copy" class="btn btn-ghost btn-sm">Copy Output</button>
+          </div>
+          <div class="two-col-io">
+            <div>
+              <label class="field-label" for="dev-codec-in">Input</label>
+              <textarea id="dev-codec-in" class="code-area" spellcheck="false" placeholder="Paste text, Base64, or URL string…"></textarea>
+            </div>
+            <div>
+              <label class="field-label" for="dev-codec-out">Output</label>
+              <textarea id="dev-codec-out" class="code-area" spellcheck="false" readonly placeholder="Result appears here…"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Offline JWT Inspector -->
+        <div id="dev-pane-jwt" class="panel-elevated hidden">
+          <div class="toolbar-row">
+            <span id="dev-jwt-status" class="badge badge-neutral">Paste any JWT — decoded 100% locally</span>
+          </div>
+          <div class="field">
+            <label class="field-label" for="dev-jwt-input">Encoded JWT (header.payload.signature)</label>
+            <textarea id="dev-jwt-input" class="code-area" style="min-height:104px;" spellcheck="false" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
+          </div>
+          <div class="two-col-io">
+            <div>
+              <span class="field-label">Header</span>
+              <pre id="dev-jwt-header" class="code-pre">{}</pre>
+            </div>
+            <div>
+              <span class="field-label">Payload</span>
+              <pre id="dev-jwt-payload" class="code-pre">{}</pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Regex Tester -->
+        <div id="dev-pane-regex" class="panel-elevated hidden">
+          <div class="toolbar-row">
+            <span id="dev-rx-status" class="badge badge-neutral">Enter a regex pattern</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 110px;gap:10px;margin-bottom:14px;">
+            <div>
+              <label class="field-label" for="dev-rx-pattern">Pattern</label>
+              <input id="dev-rx-pattern" class="input" style="font-family:var(--font-mono);" type="text" value="\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b" />
+            </div>
+            <div>
+              <label class="field-label" for="dev-rx-flags">Flags</label>
+              <input id="dev-rx-flags" class="input" style="font-family:var(--font-mono);" type="text" value="gi" />
+            </div>
+          </div>
+          <div class="two-col-io">
+            <div>
+              <label class="field-label" for="dev-rx-text">Test String</label>
+              <textarea id="dev-rx-text" class="code-area" spellcheck="false">Reach us at hello@sac-norad.net or support@example.org anytime.</textarea>
+            </div>
+            <div>
+              <span class="field-label">Live Highlighted Matches</span>
+              <div id="dev-rx-preview" class="code-pre" style="min-height:220px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Hash (SHA-256/512), UUID v4 & Unix Timestamp -->
+        <div id="dev-pane-hash" class="hidden">
+          <div class="two-col-io">
+            <div class="panel-elevated">
+              <h2 class="panel-title">SHA-256 / SHA-512 Checksum</h2>
+              <div class="field">
+                <label class="field-label" for="dev-hash-input">Text to Hash</label>
+                <input id="dev-hash-input" class="input" type="text" value="sac-norad.net" placeholder="Type text to hash…" />
+              </div>
+              <div id="dev-hash-dropzone" class="dropzone compact" tabindex="0" role="button" style="margin-bottom:14px;padding:12px 16px;">
+                <div>
+                  <div class="dropzone-title" style="font-size:14px;">Or drop any file to verify checksum</div>
+                  <div id="dev-hash-file-label" class="dropzone-hint">Computed locally via Web Crypto</div>
+                </div>
+                <input id="dev-hash-file" type="file" />
+              </div>
+              <div class="field">
+                <span class="field-label">SHA-256</span>
+                <div id="dev-hash-sha256" class="hash-box">—</div>
+              </div>
+              <div class="field">
+                <span class="field-label">SHA-512</span>
+                <div id="dev-hash-sha512" class="hash-box">—</div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <div class="panel-elevated">
+                <div class="toolbar-row">
+                  <h2 class="panel-title" style="margin:0;">UUID v4 Generator</h2>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" id="dev-uuid-gen" class="btn btn-primary btn-sm">Generate 5</button>
+                    <button type="button" id="dev-uuid-copy" class="btn btn-ghost btn-sm">Copy</button>
+                  </div>
+                </div>
+                <textarea id="dev-uuid-out" class="code-area" style="min-height:132px;" readonly spellcheck="false"></textarea>
+              </div>
+
+              <div class="panel-elevated">
+                <div class="toolbar-row">
+                  <h2 class="panel-title" style="margin:0;">Unix Timestamp Converter</h2>
+                  <button type="button" id="dev-ts-now" class="btn btn-secondary btn-sm">Now</button>
+                </div>
+                <div class="field">
+                  <input id="dev-ts-input" class="input tabular" style="font-family:var(--font-mono);" type="text" placeholder="Unix seconds, ms, or ISO date…" />
+                </div>
+                <div class="field">
+                  <span class="field-label">UTC / ISO-8601</span>
+                  <div id="dev-ts-utc" class="hash-box tabular">—</div>
+                </div>
+                <div class="field">
+                  <span class="field-label">Local Time</span>
+                  <div id="dev-ts-local" class="hash-box tabular">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

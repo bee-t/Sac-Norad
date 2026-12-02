@@ -222,7 +222,7 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'All 10 routes switch views and update active navigation state',
+          name: 'All 13 routes switch views and update active navigation state',
           fn: () => {
             const routes = [
               'images-to-pdf',
@@ -234,6 +234,9 @@ function buildSuites(ctx) {
               'image-optimizer',
               'audio-studio',
               'qr-studio',
+              'file-vault',
+              'data-studio',
+              'dev-studio',
               'overview',
             ];
             for (const r of routes) {
@@ -389,6 +392,17 @@ function buildSuites(ctx) {
             const zip = await ctx.win.JSZip.loadAsync(await zipped.blob.arrayBuffer());
             const zipEntries = Object.keys(zip.files).filter((k) => k.endsWith('.pdf'));
             assertEqual(zipEntries.length, 2, 'PDF files inside split ZIP');
+
+            // Export selected pages to PNG images ZIP
+            ctx.doc.getElementById('pdfstudio-img-format').value = 'image/png';
+            ctx.doc.getElementById('pdfstudio-img-dpi').value = '150';
+            ctx.dl.clear();
+            ctx.doc.getElementById('pdfstudio-export-images').click();
+            const imgZipOut = await ctx.dl.waitForDownload(15000);
+            assertEqual(imgZipOut.filename, 'sac-norad-document-images.zip');
+            const imgZip = await ctx.win.JSZip.loadAsync(await imgZipOut.blob.arrayBuffer());
+            const pngEntries = Object.keys(imgZip.files).filter((k) => k.endsWith('.png'));
+            assertEqual(pngEntries.length, 2, 'PNG files inside PDF->Images ZIP');
           },
         },
       ],
@@ -881,21 +895,23 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Dedicated SEO landing pages and 10-URL sitemap.xml are valid',
+          name: 'Dedicated SEO landing pages and 14-URL sitemap.xml are valid',
           fn: async () => {
             const compRes = await fetch('./compress-pdf/index.html');
             assertEqual(compRes.status, 200, 'compress-pdf page status');
             const compHtml = await compRes.text();
             assert(compHtml.includes('Compress PDF Under 2 MB'), 'Tailored SEO title missing');
 
-            const redRes = await fetch('./redact-pdf/index.html');
-            assertEqual(redRes.status, 200, 'redact-pdf page status');
+            for (const slug of ['redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools']) {
+              const r = await fetch(`./${slug}/index.html`);
+              assertEqual(r.status, 200, `${slug} page status`);
+            }
 
             const mapRes = await fetch('./sitemap.xml');
             assertEqual(mapRes.status, 200, 'sitemap.xml status');
             const mapXml = await mapRes.text();
             const urlCount = (mapXml.match(/<loc>/g) || []).length;
-            assertEqual(urlCount, 10, 'sitemap.xml URL count');
+            assertEqual(urlCount, 14, 'sitemap.xml URL count');
           },
         },
       ],
@@ -977,8 +993,184 @@ function buildSuites(ctx) {
             );
           },
         },
+      ],
+    },
+    {
+      name: '13. File Vault — AES-256-GCM Encrypt & Decrypt (End-to-End)',
+      tests: [
         {
-          name: 'Zero uncaught runtime errors after running all 9 tools, chaining & Spotlight',
+          name: 'Encrypts file with AES-256-GCM, rejects wrong password, and restores exact file via .sacvault drop',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="file-vault"]').click();
+            ctx.doc.getElementById('vault-tab-lock').click();
+
+            const secretPayload = 'Top secret Sac-Norad AES-256-GCM verification text — UTF-8 ✓ 🚀';
+            const secretFile = new ctx.win.File([secretPayload], 'secret-notes.txt', { type: 'text/plain' });
+            dispatchFiles(ctx.win, ctx.doc.getElementById('vault-lock-input'), [secretFile]);
+
+            await waitFor(
+              () => !ctx.doc.getElementById('vault-lock-workspace').classList.contains('hidden'),
+              4000,
+              40,
+              'File Vault lock workspace'
+            );
+
+            // Generate strong passphrase
+            ctx.doc.getElementById('vault-gen-pass').click();
+            const pass = ctx.doc.getElementById('vault-lock-pass').value;
+            assert(pass.length >= 16, `Expected strong passphrase, got "${pass}"`);
+            assert(!ctx.doc.getElementById('vault-lock-run').disabled, 'Encrypt button should be enabled');
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('vault-lock-run').click();
+            const vaultOut = await ctx.dl.waitForDownload(15000);
+            assertEqual(vaultOut.filename, 'secret-notes.txt.sacvault');
+            const vaultBytes = new Uint8Array(await vaultOut.blob.arrayBuffer());
+            const magic = String.fromCharCode(...vaultBytes.slice(0, 4));
+            assertEqual(magic, 'SAC1', 'Vault magic header');
+            assert(vaultBytes.byteLength > secretFile.size + 32, 'Encrypted blob size check');
+
+            // Drop .sacvault via Universal Drop -> auto-routes to File Vault Unlock tab
+            const vaultFile = new ctx.win.File([vaultOut.blob], 'secret-notes.txt.sacvault', {
+              type: 'application/octet-stream',
+            });
+            ctx.win.__SAC_NORAD_SMART_DROP__([vaultFile]);
+            await waitFor(
+              () => !ctx.doc.getElementById('vault-pane-unlock').classList.contains('hidden') &&
+                ctx.doc.getElementById('vault-unlock-name').textContent === 'secret-notes.txt.sacvault',
+              6000,
+              40,
+              'Universal Drop routed .sacvault to Unlock tab'
+            );
+
+            // Wrong password must fail cleanly with error status
+            const unlockPass = ctx.doc.getElementById('vault-unlock-pass');
+            unlockPass.value = 'definitely-wrong-password-123';
+            unlockPass.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            ctx.doc.getElementById('vault-unlock-run').click();
+            await waitFor(
+              () => ctx.doc.getElementById('vault-unlock-status').textContent.startsWith('✕'),
+              12000,
+              60,
+              'Wrong password rejection'
+            );
+
+            // Correct passphrase restores exact original filename & bit-for-bit bytes
+            unlockPass.value = pass;
+            unlockPass.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            ctx.dl.clear();
+            ctx.doc.getElementById('vault-unlock-run').click();
+            const restored = await ctx.dl.waitForDownload(15000);
+            assertEqual(restored.filename, 'secret-notes.txt', 'Restored original filename');
+            const restoredText = await restored.blob.text();
+            assertEqual(restoredText, secretPayload, 'Restored bit-for-bit plaintext');
+          },
+        },
+      ],
+    },
+    {
+      name: '14. Data Studio & Dev Studio (End-to-End)',
+      tests: [
+        {
+          name: 'Data Studio sorts JSON, converts CSV <-> JSON with table preview, and computes line diffs',
+          fn: () => {
+            ctx.doc.querySelector('.nav-link[data-route="data-studio"]').click();
+
+            // JSON Sort & Format
+            ctx.doc.getElementById('data-tab-json').click();
+            const jsonIn = ctx.doc.getElementById('data-json-input');
+            jsonIn.value = '{"z":1,"a":2}';
+            jsonIn.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(ctx.doc.getElementById('data-json-status').textContent.includes('Valid JSON'), 'JSON validation failed');
+            ctx.doc.getElementById('data-json-sort').click();
+            assert(jsonIn.value.indexOf('"a"') < jsonIn.value.indexOf('"z"'), 'JSON keys not sorted');
+
+            // CSV -> JSON + live table preview
+            ctx.doc.getElementById('data-tab-csv').click();
+            ctx.doc.getElementById('data-csv-input').value = 'name,role\nAlice,Engineer\nBob,"Lead, QA"';
+            ctx.doc.getElementById('data-csv-to-json').click();
+            const parsedCsv = JSON.parse(ctx.doc.getElementById('data-csv-output').value);
+            assertEqual(parsedCsv.length, 2, 'CSV->JSON row count');
+            assertEqual(parsedCsv[1].role, 'Lead, QA', 'Quoted CSV field');
+            assertEqual(ctx.doc.querySelectorAll('#data-csv-table-wrap tbody tr').length, 2, 'Live table rows');
+
+            // Diff Checker
+            ctx.doc.getElementById('data-tab-diff').click();
+            ctx.doc.getElementById('data-diff-left').value = 'line1\nold-line\nline3';
+            ctx.doc.getElementById('data-diff-right').value = 'line1\nnew-line\nline3';
+            ctx.doc.getElementById('data-diff-run').click();
+            assertEqual(
+              ctx.doc.getElementById('data-diff-stats').textContent,
+              '+1 added · −1 removed',
+              'Diff summary'
+            );
+          },
+        },
+        {
+          name: 'Dev Studio encodes Base64 UTF-8, inspects JWT, highlights Regex, hashes SHA-256, UUID & Timestamp',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="dev-studio"]').click();
+
+            // Base64 UTF-8 round-trip
+            ctx.doc.getElementById('dev-tab-codec').click();
+            const cIn = ctx.doc.getElementById('dev-codec-in');
+            const cOut = ctx.doc.getElementById('dev-codec-out');
+            cIn.value = 'Sac-Norad ✓ 2026';
+            ctx.doc.getElementById('dev-b64-enc').click();
+            const b64 = cOut.value;
+            assert(b64.length > 8, 'Base64 output empty');
+            cIn.value = b64;
+            ctx.doc.getElementById('dev-b64-dec').click();
+            assertEqual(cOut.value, 'Sac-Norad ✓ 2026', 'Base64 UTF-8 round-trip');
+
+            // Offline JWT Inspector
+            ctx.doc.getElementById('dev-tab-jwt').click();
+            const b64u = (obj) => btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            const futureExp = Math.floor(Date.now() / 1000) + 7200;
+            const fakeJwt = `${b64u({ alg: 'HS256', typ: 'JWT' })}.${b64u({ sub: 'u_42', exp: futureExp })}.sig`;
+            const jwtIn = ctx.doc.getElementById('dev-jwt-input');
+            jwtIn.value = fakeJwt;
+            jwtIn.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(ctx.doc.getElementById('dev-jwt-status').textContent.includes('Active'), 'JWT active badge missing');
+            assert(ctx.doc.getElementById('dev-jwt-payload').textContent.includes('"u_42"'), 'JWT payload missing');
+
+            // Live Regex Tester
+            ctx.doc.getElementById('dev-tab-regex').click();
+            const rxPat = ctx.doc.getElementById('dev-rx-pattern');
+            const rxTxt = ctx.doc.getElementById('dev-rx-text');
+            rxPat.value = '\\d+';
+            rxTxt.value = 'v12 and v34';
+            rxPat.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assertEqual(ctx.doc.querySelectorAll('#dev-rx-preview .rx-mark').length, 2, 'Regex highlighted matches');
+
+            // SHA-256 / SHA-512, UUID v4, Unix Timestamp
+            ctx.doc.getElementById('dev-tab-hash').click();
+            const hashIn = ctx.doc.getElementById('dev-hash-input');
+            hashIn.value = 'sac-norad';
+            hashIn.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            await waitFor(
+              () => ctx.doc.getElementById('dev-hash-sha256').textContent.trim().length === 64,
+              4000,
+              40,
+              'SHA-256 hash computed'
+            );
+            assertEqual(ctx.doc.getElementById('dev-hash-sha512').textContent.trim().length, 128, 'SHA-512 length');
+
+            ctx.doc.getElementById('dev-uuid-gen').click();
+            const uuids = ctx.doc.getElementById('dev-uuid-out').value.trim().split('\n');
+            assertEqual(uuids.length, 5, 'UUID v4 count');
+
+            const tsIn = ctx.doc.getElementById('dev-ts-input');
+            tsIn.value = '1700000000';
+            tsIn.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(
+              ctx.doc.getElementById('dev-ts-utc').textContent.includes('2023-11-14T22:13:20.000Z'),
+              'Unix timestamp UTC conversion'
+            );
+          },
+        },
+        {
+          name: 'Zero uncaught runtime errors after running all 12 tools, chaining & Spotlight',
           fn: () => {
             assertEqual(
               ctx.errors.length,

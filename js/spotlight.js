@@ -12,11 +12,35 @@ const COMMANDS = [
   },
   {
     id: 'pdf-studio',
-    title: 'PDF Studio — Merge & Split',
-    desc: 'Combine multiple PDFs, reorder pages, extract ranges or split to ZIP',
+    title: 'PDF Studio — Merge, Split & PDF → Images',
+    desc: 'Combine PDFs, reorder pages, extract ranges, or export pages as PNG/JPG',
     kicker: 'Documents',
-    keywords: 'merge combine join split extract pages delete rotate pdf',
+    keywords: 'merge combine join split extract pages delete rotate pdf to images png jpg webp',
     action: (nav) => nav('pdf-studio'),
+  },
+  {
+    id: 'file-vault',
+    title: 'File Vault — AES-256 Encrypt & Decrypt',
+    desc: 'Lock any file with a password (.sacvault) + generate strong passphrases locally',
+    kicker: 'Security',
+    keywords: 'encrypt decrypt lock unlock password vault aes256 aes-256 passphrase secure protect',
+    action: (nav) => nav('file-vault'),
+  },
+  {
+    id: 'data-studio',
+    title: 'Data Studio — JSON, CSV & Diff Checker',
+    desc: 'Format/validate JSON, convert CSV ↔ JSON with table preview & compare diffs',
+    kicker: 'Data',
+    keywords: 'json format minify sort validate csv table convert diff compare text code',
+    action: (nav) => nav('data-studio'),
+  },
+  {
+    id: 'dev-studio',
+    title: 'Dev Studio — Base64, JWT, Regex, SHA-256 & UUID',
+    desc: 'Offline JWT inspector, Regex tester, Base64/URL codec, file checksums & timestamps',
+    kicker: 'Developer',
+    keywords: 'base64 url encode decode jwt token regex regexp sha256 sha512 hash checksum uuid unix timestamp',
+    action: (nav) => nav('dev-studio'),
   },
   {
     id: 'compress-pdf',
@@ -280,6 +304,20 @@ export function initSpotlightAndUniversalDrop(navigate) {
       files.length === 1 && (files[0].type.startsWith('audio/') || files[0].type.startsWith('video/'));
     const singleZip =
       files.length === 1 && (files[0].name.toLowerCase().endsWith('.zip') || files[0].type.includes('zip'));
+    const singleVault =
+      files.length === 1 && files[0].name.toLowerCase().endsWith('.sacvault');
+    const singleData =
+      files.length === 1 && /\.(json|csv)$/i.test(files[0].name);
+
+    if (singleVault) {
+      handoffFiles('file-vault', files, source, { tab: 'unlock' });
+      return;
+    }
+
+    if (singleData) {
+      handoffFiles('data-studio', files, source);
+      return;
+    }
 
     if (allPdf && files.length > 1) {
       handoffFiles('pdf-studio', files, source);

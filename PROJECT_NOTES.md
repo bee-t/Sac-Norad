@@ -20,24 +20,31 @@ Quick reference for picking up development in any future session.
 - **Dark tokens:** `#000000` page, `#111113` subtle, `#1c1c1e` elevated, `#f5f5f7` ink, `#2997ff` accent (`localStorage['sac-norad-theme']`).
 - **Typography:** `-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif` with tight display tracking (`-0.036em`), tabular numbers, frosted sticky nav (`backdrop-filter: saturate(180%) blur(20px)`), and overflow-aware horizontal nav scrolling (`initNavScroll` in `js/app.js`).
 
-## Architecture & Tools (100% Static, Zero Build Step)
+## Architecture & Tools (100% Static, Zero Build Step — 12 Studios)
 All processing runs strictly in the user's browser with zero backend or uploads:
-1. **Images to PDF** (`js/tools/imagesToPdf.js`) — drag-to-reorder, rotate, A4/Letter/Fit, margins, quality (`pdf-lib`).
-2. **PDF Studio** (`js/tools/pdfStudio.js`) — merge PDFs, `pdf.js` page thumbnails, drag reorder, range selection (`1-3, 5`), rotate, single PDF or split `.zip` (`JSZip`).
-3. **Compress Studio** (`js/tools/compressStudio.js`) — Lossless/Balanced/Compact PDF compressor with smart size guard, Level 9 lossless ZIP packer, and local ZIP inspector/extractor (`pdf-lib` + `pdf.js` + `JSZip`).
-4. **PDF Sign & Watermark** (`js/tools/pdfSign.js`) — draw/type signature, date stamp, drag placement on rendered page, diagonal watermark + page numbers (`pdf.js` + `pdf-lib`).
-5. **PDF Reader** (`js/tools/pdfReader.js`) — high-DPI viewer, thumbnail sidebar, zoom/fit width, keyboard shortcuts, Night Mode (`pdf.js`).
-6. **Image Optimizer** (`js/tools/imageOptimizer.js`) — bulk WebP/JPEG/PNG conversion with Visually Lossless/Balanced/Compact presets, max-width resize, automatic EXIF/GPS stripping, individual or `.zip` export (`Canvas` + `JSZip`).
-7. **Audio Studio** (`js/tools/audioStudio.js`) — video/audio track decoding, interactive waveform scrubber, start/end trim, fade-in/out, mono downmix, 16-bit WAV & `lamejs` MP3 export (`Web Audio API`).
-8. **QR & Wi-Fi Card Studio** (`js/tools/qrStudio.js`) — vector SVG & 1024px PNG QR codes + minimalist printable Wi-Fi card PNG & A4 PDF (`qrcode-generator` + `pdf-lib`).
+1. **Images to PDF** (`js/tools/imagesToPdf.js`) — drag-to-reorder, rotate, A4/Letter/Fit, margins, quality (`pdf-lib`), plus one-click chaining to Sign & Compress.
+2. **PDF Studio** (`js/tools/pdfStudio.js`) — merge PDFs, `pdf.js` page thumbnails, drag reorder, range selection (`1-3, 5`), rotate, single PDF, split `.zip`, and **PDF → Images** (`PNG`/`JPEG`/`WebP`, `150`/`220`/`300 DPI`).
+3. **Compress Studio** (`js/tools/compressStudio.js`) — Lossless/Balanced/Compact/Custom DPI/Target Max Size (MB/KB) binary-search PDF compressor, Level 9 lossless ZIP packer, and local ZIP inspector/extractor (`pdf-lib` + `pdf.js` + `JSZip`).
+4. **Redact Studio** (`js/tools/redactStudio.js`) — permanent PDF & image blackout/whiteout/pixelate flattening (`pdf.js` + `pdf-lib` + `Canvas`).
+5. **PDF Sign & Watermark** (`js/tools/pdfSign.js`) — draw/type signature, date stamp, drag placement on rendered page, diagonal watermark + page numbers (`pdf.js` + `pdf-lib`).
+6. **PDF Reader** (`js/tools/pdfReader.js`) — high-DPI viewer, thumbnail sidebar, zoom/fit width, keyboard shortcuts, Night Mode (`pdf.js`).
+7. **Image Optimizer** (`js/tools/imageOptimizer.js`) — bulk WebP/JPEG/PNG conversion with Visually Lossless/Balanced/Compact presets, Target Max Size (KB) solver, max-width resize, automatic EXIF/GPS stripping, individual or `.zip` export (`Canvas` + `JSZip`).
+8. **Audio Studio** (`js/tools/audioStudio.js`) — video/audio track decoding, interactive waveform scrubber, start/end trim, fade-in/out, mono downmix, 16-bit WAV & `lamejs` MP3 export (`Web Audio API`).
+9. **QR & Wi-Fi Card Studio** (`js/tools/qrStudio.js`) — vector SVG & 1024px PNG QR codes + minimalist printable Wi-Fi card PNG & A4 PDF (`qrcode-generator` + `pdf-lib`).
+10. **File Vault** (`js/tools/fileVault.js`) — native Web Crypto **AES-256-GCM + PBKDF2-SHA256 (310k iterations)** `.sacvault` file encrypt/decrypt (encrypts both original filename & bytes) + passphrase generator.
+11. **Data Studio** (`js/tools/dataStudio.js`) — JSON Formatter/Minify/Sort/Validator, CSV ↔ JSON converter with live scrollable table preview, and LCS line-by-line Diff Checker.
+12. **Dev Studio** (`js/tools/devStudio.js`) — Base64/URL UTF-8 codec, Offline JWT Inspector (with live expiry badge), Live Regex Tester (match highlights), SHA-256/SHA-512 text & file checksums, UUID v4 generator, and Unix Timestamp converter.
+
+Plus **Spotlight Command Launcher & Universal Drop** (`js/spotlight.js`) and **In-Memory Tool Chaining** (`js/handoff.js`).
 
 ## Offline PWA & Cache-Busting Checklist
-- **Service Worker:** `sw.js` (Network-First for local assets, Cache-First for pinned CDN libraries).
+- **Service Worker:** `sw.js` (Network-First for local assets, Cache-First for pinned CDN libraries). Current cache: `sac-norad-app-v7`, asset query `?v=12`.
 - **Icons:** `favicon.svg`, `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`, `manifest.json`.
 - **Social Share Preview:** `og-image.png` (`1200×630`) wired into Open Graph & Twitter Card tags in `index.html`.
+- **SEO Entry Pages:** 13 dedicated landing routes + root in `sitemap.xml` (14 URLs total).
 - **When editing CSS or JS:**
-  1. Bump the query string (`?v=7` → `?v=8`) on `styles.css` and `app.js` in `index.html`.
-  2. Update the matching URLs and increment `APP_CACHE` (`sac-norad-app-v2` → `v3`) in `sw.js`.
+  1. Bump the query string (`?v=12` → `?v=13`) on `styles.css` and `app.js` in `index.html`.
+  2. Update the matching URLs and increment `APP_CACHE` (`sac-norad-app-v7` → `v8`) in `sw.js`.
 
 ## Local Preview & Automated Tests
 - **Environment note:** This Windows PC has Git installed (`C:\Program Files\Git\cmd\git.exe`) and no Node.js/FFmpeg; PowerShell `.NET HttpListener` serves the site locally at `http://localhost:8765/`.

@@ -6,6 +6,9 @@ import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';
 import { initCompressStudio } from './tools/compressStudio.js';
 import { initRedactStudio } from './tools/redactStudio.js';
+import { initFileVault } from './tools/fileVault.js';
+import { initDataStudio } from './tools/dataStudio.js';
+import { initDevStudio } from './tools/devStudio.js';
 import { initPdfReader } from './tools/pdfReader.js';
 import { initImageOptimizer } from './tools/imageOptimizer.js';
 import { initAudioStudio } from './tools/audioStudio.js';
@@ -17,10 +20,13 @@ const ROUTES = new Set([
   'pdf-studio',
   'compress-studio',
   'redact-studio',
+  'file-vault',
   'pdf-sign',
   'pdf-reader',
   'image-optimizer',
   'audio-studio',
+  'data-studio',
+  'dev-studio',
   'qr-studio',
 ]);
 
@@ -209,10 +215,13 @@ document.addEventListener('DOMContentLoaded', () => {
   initPdfStudio();
   initCompressStudio();
   initRedactStudio();
+  initFileVault();
   initPdfSign();
   initPdfReader();
   initImageOptimizer();
   initAudioStudio();
+  initDataStudio();
+  initDevStudio();
   initQrStudio();
   initSpotlightAndUniversalDrop(navigate);
 });
