@@ -79,10 +79,10 @@ async function run() {
     if (report.failed > 0) exitCode = 1;
 
     // Responsive viewport checks on live index.html
-    console.log('\n=== Running Responsive Layout & Nav Checks ===');
+    console.log('\n=== Running Responsive Layout & Grouped Nav Checks ===');
     const viewports = [
       { name: 'Desktop', width: 1280, height: 820 },
-      { name: 'Narrow Desktop (Scrollable Nav)', width: 720, height: 820 },
+      { name: 'Tablet', width: 768, height: 1024 },
       { name: 'Mobile', width: 390, height: 844 },
     ];
 
@@ -96,28 +96,28 @@ async function run() {
         title: document.title,
         navOverflow:
           document.getElementById('nav-links').scrollWidth >
-          document.getElementById('nav-links').clientWidth,
-        canScrollRight: document
-          .getElementById('nav-scroll-wrap')
-          .classList.contains('can-scroll-right'),
+          document.getElementById('nav-links').clientWidth + 2,
+        groupCount: document.querySelectorAll('.nav-group').length,
       }));
 
       if (metrics.overflowX > 2) {
         console.error(`  [FAIL] ${vp.name}: Horizontal page overflow detected (${metrics.overflowX}px)`);
+        console.log(`::error::${vp.name}: Horizontal page overflow (${metrics.overflowX}px)`);
         exitCode = 1;
       } else {
-        console.log(`  [PASS] ${vp.name} (${vp.width}x${vp.height}): Zero horizontal overflow`);
+        console.log(`  [PASS] ${vp.name} (${vp.width}x${vp.height}): Zero horizontal overflow (${metrics.groupCount} nav groups)`);
       }
 
-      if (metrics.navOverflow && !metrics.canScrollRight) {
-        console.error(`  [FAIL] ${vp.name}: Nav overflowed without enabling scroll chevron`);
+      if (metrics.navOverflow) {
+        console.error(`  [FAIL] ${vp.name}: Grouped nav overflowed container`);
+        console.log(`::error::${vp.name}: Grouped nav overflowed container`);
         exitCode = 1;
       }
 
       await vpPage.close();
     }
 
-    // Real Offline PWA Test: install Service Worker, unplug network, reload & execute tools offline
+    // Real Offline PWA Test: install Service Worker, unplug network, reload & execute lazy-loaded tools offline
     console.log('\n=== Running Offline PWA Test (Service Worker + Airplane Mode) ===');
     const pwaContext = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const pwaPage = await pwaContext.newPage();
@@ -137,17 +137,23 @@ async function run() {
     // Flip Chromium completely offline and reload the app
     await pwaContext.setOffline(true);
     await pwaPage.reload({ waitUntil: 'domcontentloaded' });
+
+    const offlineInitialTitle = await pwaPage.title();
+    const offlineBadge = await pwaPage.evaluate(() => document.getElementById('privacy-label')?.textContent?.trim());
+
+    // Trigger lazy SRI engines completely offline from Service Worker cache
+    await pwaPage.evaluate(() => {
+      document.querySelector('.nav-link[data-route="pdf-studio"]').click();
+      document.querySelector('.nav-link[data-route="audio-studio"]').click();
+      document.querySelector('.nav-link[data-route="qr-studio"]').click();
+    });
+
     await pwaPage.waitForFunction(
       () => window.PDFLib && window.JSZip && window.lamejs && typeof window.qrcode === 'function',
       { timeout: 10000 }
     );
 
     const offlineCheck = await pwaPage.evaluate(async () => {
-      const title = document.title;
-      const badge = document.getElementById('privacy-label')?.textContent?.trim();
-
-      // Test QR Studio completely offline
-      document.querySelector('.nav-link[data-route="qr-studio"]').click();
       const qrInput = document.getElementById('qr-text');
       qrInput.value = 'https://sac-norad.net/offline-verified';
       qrInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -159,24 +165,23 @@ async function run() {
       const pdfBytes = await doc.save();
 
       return {
-        title,
-        badge,
         hasQrSvg,
         pdfByteLength: pdfBytes.byteLength,
       };
     });
 
     if (
-      offlineCheck.title !== 'Sac-Norad — Local File Studio' ||
-      offlineCheck.badge !== 'Offline Ready' ||
+      offlineInitialTitle !== 'Sac-Norad — Local File Studio' ||
+      offlineBadge !== 'Offline Ready' ||
       !offlineCheck.hasQrSvg ||
       offlineCheck.pdfByteLength < 200
     ) {
-      console.error('  [FAIL] Offline PWA verification failed:', offlineCheck);
+      console.error('  [FAIL] Offline PWA verification failed:', { offlineInitialTitle, offlineBadge, ...offlineCheck });
+      console.log(`::error::Offline PWA verification failed: ${JSON.stringify({ offlineInitialTitle, offlineBadge, ...offlineCheck })}`);
       exitCode = 1;
     } else {
       console.log(
-        `  [PASS] Full offline reload succeeded (badge="${offlineCheck.badge}", QR SVG rendered, PDF generated: ${offlineCheck.pdfByteLength} bytes)`
+        `  [PASS] Full offline reload & lazy SRI cache load succeeded (badge="${offlineBadge}", QR SVG rendered, PDF generated: ${offlineCheck.pdfByteLength} bytes)`
       );
     }
 
@@ -200,5 +205,6 @@ async function run() {
 
 run().catch((err) => {
   console.error(err);
+  console.log(`::error::CI runner exception: ${err?.message || err}`);
   process.exit(1);
 });
