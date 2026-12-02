@@ -1,4 +1,4 @@
-import { sanitizeFilename, downloadBlob, showToast, trackEvent } from '../utils.js';
+import { sanitizeFilename, downloadBlob, showToast, ensureQrCode, ensurePdfLib, trackEvent } from '../utils.js';
 
 function escapeWifiField(val) {
   return String(val || '').replace(/([\\;,:"])/g, '\\$1');
@@ -184,6 +184,12 @@ export function initQrStudio() {
     if (payloadPreview) payloadPreview.textContent = payload;
 
     try {
+      if (typeof window.qrcode !== 'function') {
+        ensureQrCode()
+          .then(() => render())
+          .catch(() => {});
+        return;
+      }
       currentMatrix = generateMatrix(payload, ec);
       if (!currentMatrix) return;
       currentSvg = buildQrSvg(currentMatrix, { fg, bg, rounded });
@@ -327,11 +333,11 @@ export function initQrStudio() {
   });
 
   dlCardPdfBtn.addEventListener('click', async () => {
-    if (!currentMatrix || !window.PDFLib) return;
+    if (!currentMatrix) return;
     try {
       const canvas = renderWifiCardCanvas();
       const pngBlob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
-      const { PDFDocument } = window.PDFLib;
+      const { PDFDocument } = await ensurePdfLib();
       const doc = await PDFDocument.create();
       doc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
       const page = doc.addPage([595.28, 841.89]); // A4 printable
@@ -356,10 +362,17 @@ export function initQrStudio() {
     }
   });
 
-  // Wait for deferred qrcode-generator script if needed
-  if (typeof window.qrcode === 'function') {
-    render();
-  } else {
-    window.addEventListener('load', render, { once: true });
+  // Lazy-render QR only when user navigates to QR Studio
+  window.addEventListener('sac-norad:route', (e) => {
+    if (e.detail?.route === 'qr-studio') {
+      ensureQrCode()
+        .then(() => render())
+        .catch(() => {});
+    }
+  });
+  if (window.location.hash === '#qr-studio') {
+    ensureQrCode()
+      .then(() => render())
+      .catch(() => {});
   }
 }

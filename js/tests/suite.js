@@ -207,22 +207,40 @@ function buildSuites(ctx) {
       name: '2. App Shell, Engines, Navigation & Social Preview',
       tests: [
         {
-          name: 'External browser engines loaded (PDFLib, JSZip, lamejs, qrcode)',
+          name: 'Lazy-loaded CDN engines verify SHA-384 SRI hashes on demand (PDFLib, JSZip, lamejs, qrcode)',
           fn: async () => {
+            // Confirm landing page does not eagerly inject all 4 CDN scripts before needed
+            const initialCdn = ctx.doc.querySelectorAll('script[src*="cdn.jsdelivr.net"]');
+            assertEqual(initialCdn.length, 0, 'Expected 0 eager CDN scripts on landing');
+
+            // Trigger route preloads for PDF Studio (PDFLib + JSZip), Audio Studio (lamejs), QR Studio (qrcode)
+            ctx.doc.querySelector('.nav-link[data-route="pdf-studio"]').click();
+            ctx.doc.querySelector('.nav-link[data-route="audio-studio"]').click();
+            ctx.doc.querySelector('.nav-link[data-route="qr-studio"]').click();
+
             await waitFor(
               () => ctx.win.PDFLib && ctx.win.JSZip && ctx.win.lamejs && typeof ctx.win.qrcode === 'function',
-              12000,
+              15000,
               50,
-              'CDN libraries'
+              'lazy SRI CDN libraries'
             );
+
+            const loadedScripts = Array.from(ctx.doc.querySelectorAll('script[src*="cdn.jsdelivr.net"]'));
+            assertEqual(loadedScripts.length, 4, 'Expected 4 lazy-loaded CDN scripts');
+            for (const s of loadedScripts) {
+              assert(s.integrity && s.integrity.startsWith('sha384-'), `Missing SHA-384 SRI on ${s.src}`);
+              assertEqual(s.crossOrigin, 'anonymous', `Missing crossorigin on ${s.src}`);
+            }
+
             assert(typeof ctx.win.PDFLib.PDFDocument.create === 'function', 'PDFLib missing');
             assert(typeof ctx.win.JSZip === 'function', 'JSZip missing');
             assert(typeof ctx.win.lamejs.Mp3Encoder === 'function', 'lamejs missing');
             assert(typeof ctx.win.qrcode === 'function', 'qrcode-generator missing');
+            ctx.doc.querySelector('.nav-link[data-route="overview"]').click();
           },
         },
         {
-          name: 'All 13 routes switch views and update active navigation state',
+          name: 'All 13 routes switch views, update tab titles, and Privacy Proof modal opens cleanly',
           fn: () => {
             const routes = [
               'images-to-pdf',
@@ -246,7 +264,16 @@ function buildSuites(ctx) {
               const view = ctx.doc.getElementById(`view-${r}`);
               assert(view && view.classList.contains('active'), `View #view-${r} did not activate`);
               assert(navBtn.classList.contains('active'), `Nav button for ${r} not active`);
+              if (r === 'file-vault') {
+                assert(ctx.doc.title.includes('File Vault'), `Expected File Vault tab title, got "${ctx.doc.title}"`);
+              }
             }
+
+            // Interactive 100% Local Privacy Proof modal
+            ctx.doc.getElementById('privacy-pill').click();
+            assert(!ctx.doc.getElementById('privacy-modal').classList.contains('hidden'), 'Privacy modal did not open');
+            ctx.doc.getElementById('privacy-close-btn').click();
+            assert(ctx.doc.getElementById('privacy-modal').classList.contains('hidden'), 'Privacy modal did not close');
           },
         },
         {
@@ -651,7 +678,7 @@ function buildSuites(ctx) {
             const qrText = ctx.doc.getElementById('qr-text');
             qrText.value = 'https://sac-norad.net';
             qrText.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
-            assert(ctx.doc.querySelector('#qr-svg-host svg'), 'QR SVG did not render');
+            await waitFor(() => Boolean(ctx.doc.querySelector('#qr-svg-host svg')), 5000, 40, 'QR SVG render');
 
             ctx.dl.clear();
             ctx.doc.getElementById('qr-dl-svg').click();
@@ -905,7 +932,10 @@ function buildSuites(ctx) {
             for (const slug of ['redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools']) {
               const r = await fetch(`./${slug}/index.html`);
               assertEqual(r.status, 200, `${slug} page status`);
+              const txt = await r.text();
+              assert(txt.includes('application/ld+json'), `${slug} missing JSON-LD`);
             }
+            assert(Boolean(ctx.doc.querySelector('script[type="application/ld+json"]')), 'Root index.html missing JSON-LD');
 
             const mapRes = await fetch('./sitemap.xml');
             assertEqual(mapRes.status, 200, 'sitemap.xml status');

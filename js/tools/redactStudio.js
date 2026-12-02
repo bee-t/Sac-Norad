@@ -8,6 +8,7 @@ import {
   bindDropzone,
   loadPdfJs,
   loadImageElement,
+  ensurePdfLib,
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader, handoffFile } from '../handoff.js';
@@ -353,7 +354,7 @@ export function initRedactStudio() {
   }
 
   async function buildRedactedPdfFile() {
-    const { PDFDocument } = window.PDFLib;
+    const { PDFDocument } = await ensurePdfLib();
     const srcDoc = await PDFDocument.load(rawPdfBytes, { ignoreEncryption: true });
     const outDoc = await PDFDocument.create();
     outDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
@@ -450,7 +451,7 @@ export function initRedactStudio() {
   });
 
   async function sendPdfToTool(targetRoute, btn) {
-    if (fileKind !== 'pdf' || !rawPdfBytes || !window.PDFLib) return;
+    if (fileKind !== 'pdf' || !rawPdfBytes) return;
     const prev = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Flattening…';

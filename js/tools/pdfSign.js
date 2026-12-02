@@ -7,6 +7,7 @@ import {
   showToast,
   bindDropzone,
   loadPdfJs,
+  ensurePdfLib,
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader, handoffFile } from '../handoff.js';
@@ -447,7 +448,7 @@ export function initPdfSign() {
   }
 
   async function buildSignedPdfFile() {
-    const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib;
+    const { PDFDocument, StandardFonts, rgb, degrees } = await ensurePdfLib();
     const outDoc = await PDFDocument.load(rawPdfBytes);
     outDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
     const font = await outDoc.embedFont(StandardFonts.Helvetica);
@@ -538,7 +539,7 @@ export function initPdfSign() {
   }
 
   exportBtn.addEventListener('click', async () => {
-    if (!rawPdfBytes || !window.PDFLib) return;
+    if (!rawPdfBytes) return;
 
     const prevText = exportBtn.textContent;
     exportBtn.disabled = true;
@@ -563,7 +564,7 @@ export function initPdfSign() {
   });
 
   async function sendToTool(targetRoute, btn) {
-    if (!rawPdfBytes || !window.PDFLib) return;
+    if (!rawPdfBytes) return;
     const prev = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Preparing…';

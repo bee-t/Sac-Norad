@@ -6,6 +6,7 @@ import {
   showToast,
   bindDropzone,
   loadImageElement,
+  ensureJsZip,
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader } from '../handoff.js';
@@ -280,17 +281,13 @@ export function initImageOptimizer() {
       return;
     }
 
-    if (!window.JSZip) {
-      showToast('ZIP utility is still loading — try again in a moment.');
-      return;
-    }
-
     const prevText = downloadAllBtn.textContent;
     downloadAllBtn.disabled = true;
     downloadAllBtn.textContent = 'Zipping…';
 
     try {
-      const zip = new window.JSZip();
+      const JSZip = await ensureJsZip();
+      const zip = new JSZip();
       const usedNames = new Map();
 
       for (const item of items) {

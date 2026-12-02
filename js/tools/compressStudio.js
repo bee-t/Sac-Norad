@@ -7,6 +7,8 @@ import {
   showToast,
   bindDropzone,
   loadPdfJs,
+  ensurePdfLib,
+  ensureJsZip,
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader, handoffFile } from '../handoff.js';
@@ -305,7 +307,8 @@ export function initCompressStudio() {
   }
 
   pdfRunBtn.addEventListener('click', async () => {
-    if (!pdfRawBytes || !window.PDFLib) return;
+    if (!pdfRawBytes) return;
+    await ensurePdfLib();
 
     const mode = pdfModeSelect.value;
     const prevText = pdfRunBtn.textContent;
@@ -534,15 +537,16 @@ export function initCompressStudio() {
   }
 
   zipExportBtn.addEventListener('click', async () => {
-    if (!zipItems.length || !window.JSZip) return;
+    if (!zipItems.length) return;
 
     const prevText = zipExportBtn.textContent;
     zipExportBtn.disabled = true;
     zipExportBtn.textContent = 'Compressing ZIP…';
 
     try {
+      const JSZip = await ensureJsZip();
       const level = parseInt(zipLevelSelect.value, 10) || 9;
-      const zip = new window.JSZip();
+      const zip = new JSZip();
       const used = new Map();
 
       for (const it of zipItems) {
@@ -613,14 +617,11 @@ export function initCompressStudio() {
   unzipOpenNewBtn.addEventListener('click', () => unzipInput.click());
 
   async function inspectZip(file) {
-    if (!window.JSZip) {
-      showToast('ZIP engine is still loading — try again in a moment.');
-      return;
-    }
     showToast(`Inspecting ${file.name}…`);
 
     try {
-      const archive = await window.JSZip.loadAsync(file);
+      const JSZip = await ensureJsZip();
+      const archive = await JSZip.loadAsync(file);
       const entries = [];
       archive.forEach((relPath, entry) => {
         if (!entry.dir) entries.push({ relPath, entry });

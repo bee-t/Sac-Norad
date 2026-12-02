@@ -6,6 +6,7 @@ import {
   showToast,
   bindDropzone,
   loadImageElement,
+  ensurePdfLib,
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader, handoffFile } from '../handoff.js';
@@ -210,7 +211,7 @@ export function initImagesToPdf() {
   }
 
   async function buildPdfFile() {
-    const { PDFDocument } = window.PDFLib;
+    const { PDFDocument } = await ensurePdfLib();
     const pdfDoc = await PDFDocument.create();
     pdfDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
 
@@ -262,10 +263,6 @@ export function initImagesToPdf() {
 
   exportBtn.addEventListener('click', async () => {
     if (!items.length) return;
-    if (!window.PDFLib) {
-      showToast('PDF engine is still loading — please try again in a moment.');
-      return;
-    }
 
     const originalText = exportBtn.textContent;
     exportBtn.disabled = true;
@@ -286,7 +283,7 @@ export function initImagesToPdf() {
   });
 
   async function sendToTool(targetRoute, btn) {
-    if (!items.length || !window.PDFLib) return;
+    if (!items.length) return;
     const prev = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Preparing…';

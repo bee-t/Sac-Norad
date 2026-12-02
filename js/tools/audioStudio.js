@@ -6,6 +6,7 @@ import {
   downloadBlob,
   showToast,
   bindDropzone,
+  ensureLameJs,
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader } from '../handoff.js';
@@ -416,10 +417,11 @@ export function initAudioStudio() {
   }
 
   async function encodeMp3({ left, right, channels, sampleRate }, kbps, onProgress) {
-    if (!window.lamejs?.Mp3Encoder) {
+    const lamejs = await ensureLameJs();
+    if (!lamejs?.Mp3Encoder) {
       throw new Error('MP3 encoder unavailable');
     }
-    const encoder = new window.lamejs.Mp3Encoder(channels, sampleRate, kbps);
+    const encoder = new lamejs.Mp3Encoder(channels, sampleRate, kbps);
     const left16 = floatToInt16(left);
     const right16 = right ? floatToInt16(right) : null;
     const blockSize = 1152;

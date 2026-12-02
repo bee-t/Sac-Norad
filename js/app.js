@@ -1,4 +1,4 @@
-import { showToast, trackEvent } from './utils.js';
+import { showToast, trackEvent, preloadForRoute } from './utils.js';
 import { registerRouter } from './handoff.js';
 import { initSpotlightAndUniversalDrop } from './spotlight.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
@@ -14,24 +14,35 @@ import { initImageOptimizer } from './tools/imageOptimizer.js';
 import { initAudioStudio } from './tools/audioStudio.js';
 import { initQrStudio } from './tools/qrStudio.js';
 
-const ROUTES = new Set([
-  'overview',
-  'images-to-pdf',
-  'pdf-studio',
-  'compress-studio',
-  'redact-studio',
-  'file-vault',
-  'pdf-sign',
-  'pdf-reader',
-  'image-optimizer',
-  'audio-studio',
-  'data-studio',
-  'dev-studio',
-  'qr-studio',
-]);
+const ROUTE_TITLES = {
+  overview: 'Sac-Norad — Local File Studio',
+  'images-to-pdf': 'Images to PDF — Sac-Norad',
+  'pdf-studio': 'PDF Studio (Merge, Split & PDF to Images) — Sac-Norad',
+  'compress-studio': 'Compress Studio (PDF & Lossless ZIP) — Sac-Norad',
+  'redact-studio': 'Redact Studio (Permanent PDF & Photo Redaction) — Sac-Norad',
+  'file-vault': 'File Vault (AES-256 Encryption) — Sac-Norad',
+  'pdf-sign': 'PDF Sign, Watermark & Page Numbers — Sac-Norad',
+  'pdf-reader': 'PDF Reader — Sac-Norad',
+  'image-optimizer': 'Image Optimizer & EXIF Stripper — Sac-Norad',
+  'audio-studio': 'Audio Studio (Extract, Trim, WAV & MP3) — Sac-Norad',
+  'data-studio': 'Data Studio (JSON, CSV & Diff) — Sac-Norad',
+  'dev-studio': 'Dev Studio (JWT, Regex, Base64 & SHA-256) — Sac-Norad',
+  'qr-studio': 'QR & Wi-Fi Card Studio — Sac-Norad',
+};
+
+const ROUTES = new Set(Object.keys(ROUTE_TITLES));
+
+function closeAllNavPopovers() {
+  document.querySelectorAll('.nav-group.open').forEach((g) => {
+    g.classList.remove('open');
+    g.querySelector('.nav-group-btn')?.setAttribute('aria-expanded', 'false');
+  });
+}
 
 function navigate(route, pushHash = true) {
   const target = ROUTES.has(route) ? route : 'overview';
+
+  closeAllNavPopovers();
 
   document.querySelectorAll('.view').forEach((el) => {
     el.classList.toggle('active', el.id === `view-${target}`);
@@ -40,10 +51,16 @@ function navigate(route, pushHash = true) {
   document.querySelectorAll('.nav-link').forEach((btn) => {
     const isActive = btn.dataset.route === target;
     btn.classList.toggle('active', isActive);
-    if (isActive) {
-      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
   });
+
+  document.querySelectorAll('.nav-group').forEach((group) => {
+    const hasActive = Boolean(group.querySelector(`.nav-link[data-route="${target}"]`));
+    group.classList.toggle('has-active', hasActive);
+  });
+
+  document.title = ROUTE_TITLES[target] || ROUTE_TITLES.overview;
+  preloadForRoute(target);
+  window.dispatchEvent(new CustomEvent('sac-norad:route', { detail: { route: target } }));
 
   if (pushHash) {
     const nextHash = `#${target}`;
@@ -56,6 +73,33 @@ function navigate(route, pushHash = true) {
   }
 
   window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function initNavMenus() {
+  const groups = document.querySelectorAll('.nav-group');
+  groups.forEach((group) => {
+    const btn = group.querySelector('.nav-group-btn');
+    if (!btn) return;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !group.classList.contains('open');
+      closeAllNavPopovers();
+      if (willOpen) {
+        group.classList.add('open');
+        btn.setAttribute('aria-expanded', 'true');
+      }
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.nav-group')) {
+      closeAllNavPopovers();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllNavPopovers();
+  });
 }
 
 function initRouting() {
@@ -75,6 +119,78 @@ function initRouting() {
 
   const initial = window.location.hash.replace(/^#/, '') || 'overview';
   navigate(initial, false);
+}
+
+function initPlatformShortcuts() {
+  const isApple = /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform || navigator.userAgent || '');
+  if (!isApple) return;
+
+  const kbd = document.getElementById('spotlight-kbd');
+  if (kbd) kbd.textContent = '⌘K';
+
+  const trigger = document.getElementById('spotlight-trigger');
+  if (trigger) {
+    trigger.title = 'Quick Search (⌘K)';
+    trigger.setAttribute('aria-label', 'Search tools (⌘K)');
+  }
+
+  const dropTitle = document.getElementById('universal-drop-title');
+  if (dropTitle) dropTitle.textContent = 'Drop any file here — or paste with ⌘V';
+
+  const bentoHint = document.getElementById('bento-shortcut-hint');
+  if (bentoHint) bentoHint.textContent = 'Click any studio or press ⌘K to jump anywhere.';
+}
+
+function initPrivacyModal() {
+  const pill = document.getElementById('privacy-pill');
+  const modal = document.getElementById('privacy-modal');
+  const closeBtn = document.getElementById('privacy-close-btn');
+  const swBadge = document.getElementById('privacy-sw-badge');
+  const swSub = document.getElementById('privacy-sw-sub');
+  if (!pill || !modal) return;
+
+  function syncProofStatus() {
+    const offline = !navigator.onLine;
+    const controlled = Boolean(navigator.serviceWorker?.controller);
+    if (swBadge) {
+      if (offline) {
+        swBadge.textContent = 'Offline Active';
+        swBadge.className = 'badge badge-success';
+      } else if (controlled) {
+        swBadge.textContent = 'Cached & Ready';
+        swBadge.className = 'badge badge-success';
+      } else {
+        swBadge.textContent = 'Local Session';
+        swBadge.className = 'badge badge-neutral';
+      }
+    }
+    if (swSub) {
+      swSub.textContent = offline
+        ? 'You are offline right now — all 12 studios remain active'
+        : controlled
+          ? 'Service Worker active — works even with Wi-Fi turned off'
+          : 'All studios run directly in browser memory with zero uploads';
+    }
+  }
+
+  function open() {
+    closeAllNavPopovers();
+    syncProofStatus();
+    modal.classList.remove('hidden');
+  }
+
+  function close() {
+    modal.classList.add('hidden');
+  }
+
+  pill.addEventListener('click', open);
+  if (closeBtn) closeBtn.addEventListener('click', close);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) close();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
+  });
 }
 
 function initTheme() {
@@ -103,50 +219,6 @@ function initTheme() {
   });
 }
 
-function initNavScroll() {
-  const wrap = document.getElementById('nav-scroll-wrap');
-  const rail = document.getElementById('nav-links');
-  const leftBtn = document.getElementById('nav-scroll-left');
-  const rightBtn = document.getElementById('nav-scroll-right');
-  if (!wrap || !rail || !leftBtn || !rightBtn) return;
-
-  function syncButtons() {
-    const maxScroll = rail.scrollWidth - rail.clientWidth;
-    const canLeft = rail.scrollLeft > 4;
-    const canRight = maxScroll - rail.scrollLeft > 4;
-    wrap.classList.toggle('can-scroll-left', canLeft);
-    wrap.classList.toggle('can-scroll-right', canRight);
-  }
-
-  leftBtn.addEventListener('click', () => {
-    rail.scrollBy({ left: -180, behavior: 'smooth' });
-  });
-
-  rightBtn.addEventListener('click', () => {
-    rail.scrollBy({ left: 180, behavior: 'smooth' });
-  });
-
-  // Translate vertical mouse-wheel scrolling to horizontal nav scrolling when overflowing
-  rail.addEventListener(
-    'wheel',
-    (e) => {
-      if (rail.scrollWidth <= rail.clientWidth) return;
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-        e.preventDefault();
-        rail.scrollLeft += e.deltaY;
-      }
-    },
-    { passive: false }
-  );
-
-  rail.addEventListener('scroll', syncButtons, { passive: true });
-  window.addEventListener('resize', syncButtons);
-  if (window.ResizeObserver) {
-    new ResizeObserver(syncButtons).observe(rail);
-  }
-  syncButtons();
-}
-
 function initPwa() {
   const installBtn = document.getElementById('install-app-btn');
   const privacyLabel = document.getElementById('privacy-label');
@@ -160,8 +232,8 @@ function initPwa() {
     }
     if (privacyPill) {
       privacyPill.title = offline
-        ? 'Running offline — all Sac-Norad tools work without Wi-Fi'
-        : 'All files stay on your device and work offline';
+        ? 'Running offline — click to view local privacy proof'
+        : 'All files stay on your device — click to verify';
     }
   }
 
@@ -209,7 +281,9 @@ function initPwa() {
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initPwa();
-  initNavScroll();
+  initPlatformShortcuts();
+  initNavMenus();
+  initPrivacyModal();
   initRouting();
   initImagesToPdf();
   initPdfStudio();

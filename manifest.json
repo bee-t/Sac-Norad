@@ -2,14 +2,14 @@
   "id": "/",
   "name": "Sac-Norad — Local File Studio",
   "short_name": "Sac-Norad",
-  "description": "Private, offline-ready studio for PDFs, images, audio, and QR cards at sac-norad.net. Zero uploads.",
+  "description": "12 private, offline-ready browser studios for PDFs, redaction, AES-256 encryption, images, audio, QR cards, JSON/CSV data, and offline dev tools at sac-norad.net. Zero uploads.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
-  "categories": ["utilities", "productivity"],
+  "categories": ["utilities", "productivity", "developer"],
   "icons": [
     {
       "src": "./icons/icon-192.png",
@@ -32,27 +32,27 @@
   ],
   "shortcuts": [
     {
-      "name": "Images to PDF",
-      "short_name": "Images → PDF",
-      "url": "./#images-to-pdf",
+      "name": "Compress PDF & ZIP",
+      "short_name": "Compress",
+      "url": "./#compress-studio",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "PDF Studio",
-      "short_name": "PDF Studio",
-      "url": "./#pdf-studio",
+      "name": "Redact Studio",
+      "short_name": "Redact",
+      "url": "./#redact-studio",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "PDF Sign & Watermark",
-      "short_name": "PDF Sign",
-      "url": "./#pdf-sign",
+      "name": "File Vault (AES-256)",
+      "short_name": "File Vault",
+      "url": "./#file-vault",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "QR & Wi-Fi Card Studio",
-      "short_name": "QR Studio",
-      "url": "./#qr-studio",
+      "name": "Dev Studio",
+      "short_name": "Dev Studio",
+      "url": "./#dev-studio",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

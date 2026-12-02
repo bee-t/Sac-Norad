@@ -1,6 +1,104 @@
 // Shared utilities for Sac-Norad — Local File Studio (sac-norad.net)
 
 let pdfJsPromise = null;
+const scriptPromises = new Map();
+
+export const CDN_LIBS = {
+  pdfLib: {
+    url: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+    integrity: 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI',
+    ready: () => Boolean(window.PDFLib?.PDFDocument),
+  },
+  jsZip: {
+    url: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+    integrity: 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG',
+    ready: () => typeof window.JSZip === 'function',
+  },
+  lameJs: {
+    url: 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js',
+    integrity: 'sha384-xuasJXVcyv3hZq0eYpelEkBC8l4yufatZXDsKuyCU2rqfhDCb+ftuE/mSfZAteiK',
+    ready: () => Boolean(window.lamejs?.Mp3Encoder),
+  },
+  qrCode: {
+    url: 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
+    integrity: 'sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz',
+    ready: () => typeof window.qrcode === 'function',
+  },
+};
+
+function loadScriptVerified(lib) {
+  if (lib.ready()) return Promise.resolve();
+  if (scriptPromises.has(lib.url)) return scriptPromises.get(lib.url);
+
+  const promise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = lib.url;
+    s.integrity = lib.integrity;
+    s.crossOrigin = 'anonymous';
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => {
+      scriptPromises.delete(lib.url);
+      reject(new Error(`Failed to load ${lib.url}`));
+    };
+    document.head.appendChild(s);
+  });
+
+  scriptPromises.set(lib.url, promise);
+  return promise;
+}
+
+export async function ensurePdfLib() {
+  await loadScriptVerified(CDN_LIBS.pdfLib);
+  return window.PDFLib;
+}
+
+export async function ensureJsZip() {
+  await loadScriptVerified(CDN_LIBS.jsZip);
+  return window.JSZip;
+}
+
+export async function ensureLameJs() {
+  await loadScriptVerified(CDN_LIBS.lameJs);
+  return window.lamejs;
+}
+
+export async function ensureQrCode() {
+  await loadScriptVerified(CDN_LIBS.qrCode);
+  return window.qrcode;
+}
+
+export function preloadForRoute(route) {
+  switch (route) {
+    case 'images-to-pdf':
+      ensurePdfLib().catch(() => {});
+      break;
+    case 'pdf-studio':
+      ensurePdfLib().catch(() => {});
+      ensureJsZip().catch(() => {});
+      break;
+    case 'compress-studio':
+      ensurePdfLib().catch(() => {});
+      ensureJsZip().catch(() => {});
+      break;
+    case 'redact-studio':
+    case 'pdf-sign':
+      ensurePdfLib().catch(() => {});
+      break;
+    case 'image-optimizer':
+      ensureJsZip().catch(() => {});
+      break;
+    case 'audio-studio':
+      ensureLameJs().catch(() => {});
+      break;
+    case 'qr-studio':
+      ensureQrCode().catch(() => {});
+      ensurePdfLib().catch(() => {});
+      break;
+    default:
+      break;
+  }
+}
 
 export function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);

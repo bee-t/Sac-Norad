@@ -6,6 +6,8 @@ import {
   showToast,
   bindDropzone,
   loadPdfJs,
+  ensurePdfLib,
+  ensureJsZip,
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader, handoffFile } from '../handoff.js';
@@ -243,7 +245,7 @@ export function initPdfStudio() {
   }
 
   async function loadPdfLibDocs(selectedPages) {
-    const { PDFDocument } = window.PDFLib;
+    const { PDFDocument } = await ensurePdfLib();
     const neededIds = new Set(selectedPages.map((p) => p.docId));
     const loaded = new Map();
     for (const id of neededIds) {
@@ -254,7 +256,7 @@ export function initPdfStudio() {
   }
 
   async function buildMergedPdfFile(selected) {
-    const { PDFDocument, degrees } = window.PDFLib;
+    const { PDFDocument, degrees } = await ensurePdfLib();
     const loadedDocs = await loadPdfLibDocs(selected);
     const outDoc = await PDFDocument.create();
     outDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
@@ -278,7 +280,7 @@ export function initPdfStudio() {
 
   exportMergeBtn.addEventListener('click', async () => {
     const selected = pages.filter((p) => p.selected);
-    if (!selected.length || !window.PDFLib) return;
+    if (!selected.length) return;
 
     const prevText = exportMergeBtn.textContent;
     exportMergeBtn.disabled = true;
@@ -300,7 +302,7 @@ export function initPdfStudio() {
 
   async function sendToTool(targetRoute, btn) {
     const selected = pages.filter((p) => p.selected);
-    if (!selected.length || !window.PDFLib) return;
+    if (!selected.length) return;
     const prev = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Preparing…';
@@ -324,16 +326,16 @@ export function initPdfStudio() {
 
   exportSplitBtn.addEventListener('click', async () => {
     const selected = pages.filter((p) => p.selected);
-    if (!selected.length || !window.PDFLib || !window.JSZip) return;
+    if (!selected.length) return;
 
     const prevText = exportSplitBtn.textContent;
     exportSplitBtn.disabled = true;
     exportSplitBtn.textContent = 'Splitting…';
 
     try {
-      const { PDFDocument, degrees } = window.PDFLib;
+      const [{ PDFDocument, degrees }, JSZip] = await Promise.all([ensurePdfLib(), ensureJsZip()]);
       const loadedDocs = await loadPdfLibDocs(selected);
-      const zip = new window.JSZip();
+      const zip = new JSZip();
       const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-split').replace(/\.pdf$/i, '');
 
       for (let i = 0; i < selected.length; i++) {
@@ -410,7 +412,8 @@ export function initPdfStudio() {
           downloadBlob(rendered[0].blob, `${baseName}-page-1.${ext}`);
           showToast(`Exported ${baseName}-page-1.${ext} (${formatBytes(rendered[0].blob.size)})`);
         } else {
-          const zip = new window.JSZip();
+          const JSZip = await ensureJsZip();
+          const zip = new JSZip();
           const padLen = String(rendered.length).length;
           rendered.forEach((item) => {
             const pad = String(item.num).padStart(padLen, '0');

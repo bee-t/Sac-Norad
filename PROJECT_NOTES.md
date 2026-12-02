@@ -38,7 +38,8 @@ All processing runs strictly in the user's browser with zero backend or uploads:
 Plus **Spotlight Command Launcher & Universal Drop** (`js/spotlight.js`) and **In-Memory Tool Chaining** (`js/handoff.js`).
 
 ## Offline PWA & Cache-Busting Checklist
-- **Service Worker:** `sw.js` (Network-First for local assets, Cache-First for pinned CDN libraries). Current cache: `sac-norad-app-v7`, asset query `?v=12`.
+- **Service Worker:** `sw.js` (Network-First for local assets, Cache-First for pinned CDN libraries). Current cache: `sac-norad-app-v9`, asset query `?v=14`.
+- **Lazy SRI Engines:** `pdf-lib`, `jszip`, `lamejs`, and `qrcode-generator` load on demand via `js/utils.js` with verified `SHA-384` Subresource Integrity hashes.
 - **Icons:** `favicon.svg`, `icons/icon-192.png`, `icons/icon-512.png`, `icons/apple-touch-icon.png`, `manifest.json`.
 - **Social Share Preview:** `og-image.png` (`1200×630`) wired into Open Graph & Twitter Card tags in `index.html`.
 - **SEO Entry Pages:** 13 dedicated landing routes + root in `sitemap.xml` (14 URLs total).
