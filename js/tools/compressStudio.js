@@ -308,7 +308,6 @@ export function initCompressStudio() {
 
   pdfRunBtn.addEventListener('click', async () => {
     if (!pdfRawBytes) return;
-    await ensurePdfLib();
 
     const mode = pdfModeSelect.value;
     const prevText = pdfRunBtn.textContent;
@@ -321,6 +320,7 @@ export function initCompressStudio() {
     pdfProgressFill.style.width = '10%';
 
     try {
+      await ensurePdfLib();
       let finalBytes;
       let note = '';
       let targetBytes = null;
