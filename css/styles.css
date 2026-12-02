@@ -386,7 +386,7 @@ img, canvas, svg {
    Overview — Apple Hero & Bento Grid
    ========================================================================== */
 .hero {
-  padding: 88px 0 64px;
+  padding: 88px 0 36px;
   text-align: center;
 }
 
@@ -514,6 +514,115 @@ img, canvas, svg {
 .btn-sm {
   font-size: 13px;
   padding: 8px 16px;
+}
+
+/* What's New Strip */
+.whats-new {
+  margin: 0 0 40px;
+}
+
+.whats-new-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.whats-new-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.whats-new-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.whats-new-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.whats-new-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 13px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.22s var(--ease-spring), border-color 0.18s var(--ease-apple), box-shadow 0.22s var(--ease-apple);
+}
+
+.whats-new-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.whats-new-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  color: var(--accent);
+}
+
+.whats-new-icon.emerald { color: #16a34a; }
+.whats-new-icon.purple { color: #7c3aed; }
+
+.whats-new-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.whats-new-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.whats-new-desc {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.whats-new-arrow {
+  font-size: 15px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  transition: transform 0.2s var(--ease-spring), color 0.18s var(--ease-apple);
+}
+
+.whats-new-card:hover .whats-new-arrow {
+  transform: translateX(3px);
+  color: var(--accent);
 }
 
 /* Bento Grid */
@@ -2483,6 +2592,10 @@ img, canvas, svg {
    Responsive
    ========================================================================== */
 @media (max-width: 960px) {
+  .whats-new-grid {
+    grid-template-columns: 1fr;
+  }
+
   .bento-card.span-3,
   .bento-card.span-2 {
     grid-column: span 6;
