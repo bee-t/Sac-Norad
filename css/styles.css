@@ -2722,7 +2722,7 @@ img, canvas, svg {
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 880px) {
   .nav-inner {
     flex-wrap: wrap;
     padding: 8px 16px 6px;
@@ -2740,10 +2740,11 @@ img, canvas, svg {
   .nav-groups {
     order: 3;
     flex-basis: 100%;
-    justify-content: space-between;
+    justify-content: center;
+    flex-wrap: wrap;
     border-top: 1px solid var(--border-hairline);
     padding-top: 6px;
-    gap: 2px;
+    gap: 2px 4px;
   }
 
   .nav-groups > .nav-link,
@@ -2755,14 +2756,28 @@ img, canvas, svg {
   .nav-popover,
   .nav-group-right .nav-popover {
     position: fixed;
-    top: 96px;
+    top: 98px;
     left: 12px;
     right: 12px;
     min-width: 0;
   }
+}
+
+@media (max-width: 680px) {
+  .nav-groups > .nav-link,
+  .nav-group-btn {
+    padding: 4px 7px;
+    font-size: 11.5px;
+    gap: 3px;
+  }
+
+  .nav-caret {
+    width: 9px;
+    height: 9px;
+  }
 
   .hero {
-    padding: 56px 0 44px;
+    padding: 56px 0 36px;
   }
 
   .workspace {
