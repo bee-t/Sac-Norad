@@ -8,6 +8,7 @@ import {
   loadImageElement,
   trackEvent,
 } from '../utils.js';
+import { registerToolLoader } from '../handoff.js';
 
 const FORMAT_META = {
   'image/webp': { ext: 'webp', label: 'WebP', lossy: true },
@@ -313,4 +314,6 @@ export function initImageOptimizer() {
       downloadAllBtn.textContent = prevText;
     }
   });
+
+  registerToolLoader('image-optimizer', (files) => addFiles(files));
 }

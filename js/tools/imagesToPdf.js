@@ -8,7 +8,7 @@ import {
   loadImageElement,
   trackEvent,
 } from '../utils.js';
-import { handoffFile } from '../handoff.js';
+import { registerToolLoader, handoffFile } from '../handoff.js';
 
 const PAGE_SIZES = {
   a4: [595.28, 841.89],
@@ -305,4 +305,6 @@ export function initImagesToPdf() {
   if (chainCompressBtn) chainCompressBtn.addEventListener('click', () => sendToTool('compress-studio', chainCompressBtn));
   if (chainSignBtn) chainSignBtn.addEventListener('click', () => sendToTool('pdf-sign', chainSignBtn));
   if (chainReaderBtn) chainReaderBtn.addEventListener('click', () => sendToTool('pdf-reader', chainReaderBtn));
+
+  registerToolLoader('images-to-pdf', (files) => addFiles(files));
 }

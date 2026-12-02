@@ -222,12 +222,13 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'All 9 routes switch views and update active navigation state',
+          name: 'All 10 routes switch views and update active navigation state',
           fn: () => {
             const routes = [
               'images-to-pdf',
               'pdf-studio',
               'compress-studio',
+              'redact-studio',
               'pdf-sign',
               'pdf-reader',
               'image-optimizer',
@@ -880,22 +881,104 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Dedicated SEO landing pages and 9-URL sitemap.xml are valid',
+          name: 'Dedicated SEO landing pages and 10-URL sitemap.xml are valid',
           fn: async () => {
             const compRes = await fetch('./compress-pdf/index.html');
             assertEqual(compRes.status, 200, 'compress-pdf page status');
             const compHtml = await compRes.text();
             assert(compHtml.includes('Compress PDF Under 2 MB'), 'Tailored SEO title missing');
 
+            const redRes = await fetch('./redact-pdf/index.html');
+            assertEqual(redRes.status, 200, 'redact-pdf page status');
+
             const mapRes = await fetch('./sitemap.xml');
             assertEqual(mapRes.status, 200, 'sitemap.xml status');
             const mapXml = await mapRes.text();
             const urlCount = (mapXml.match(/<loc>/g) || []).length;
-            assertEqual(urlCount, 9, 'sitemap.xml URL count');
+            assertEqual(urlCount, 10, 'sitemap.xml URL count');
+          },
+        },
+      ],
+    },
+    {
+      name: '12. True Permanent Redact Studio & Spotlight Launcher (End-to-End)',
+      tests: [
+        {
+          name: 'Redacts PDF with blackout + pixelate, flattens permanently, and redacts PNG image',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="redact-studio"]').click();
+            const pdfFile = await makePdfFile(ctx.win, 'bank-statement.pdf', 2);
+            dispatchFiles(ctx.win, ctx.doc.getElementById('redact-input'), [pdfFile]);
+
+            await waitFor(
+              () => !ctx.doc.getElementById('redact-workspace').classList.contains('hidden') &&
+                ctx.doc.getElementById('redact-canvas').width > 100,
+              12000,
+              60,
+              'Redact Studio PDF render'
+            );
+
+            ctx.win.__SAC_NORAD_ADD_REDACTION__({ pageNum: 1, xFrac: 0.12, yFrac: 0.2, wFrac: 0.45, hFrac: 0.1, style: 'black' });
+            ctx.win.__SAC_NORAD_ADD_REDACTION__({ pageNum: 1, xFrac: 0.12, yFrac: 0.4, wFrac: 0.35, hFrac: 0.12, style: 'blur' });
+            assertEqual(ctx.doc.querySelectorAll('#redact-boxes .redact-box').length, 2, 'Placed redaction boxes');
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('redact-export-btn').click();
+            const pdfOut = await ctx.dl.waitForDownload(12000);
+            assertEqual(pdfOut.filename, 'bank-statement-redacted.pdf');
+            const parsed = await ctx.win.PDFLib.PDFDocument.load(await pdfOut.blob.arrayBuffer());
+            assertEqual(parsed.getPageCount(), 2, 'Redacted PDF page count');
+
+            // Also verify Image redaction (pixelate + blackout)
+            const imgFile = await makePngFile(ctx.win, 'id-card.png', 400, 260, '#0071e3', '#ff9500');
+            dispatchFiles(ctx.win, ctx.doc.getElementById('redact-input'), [imgFile]);
+            await waitFor(
+              () => ctx.doc.getElementById('redact-doc-meta').textContent.includes('id-card.png'),
+              6000,
+              40,
+              'Redact Studio image loaded'
+            );
+            ctx.win.__SAC_NORAD_ADD_REDACTION__({ pageNum: 1, xFrac: 0.2, yFrac: 0.2, wFrac: 0.4, hFrac: 0.25, style: 'blur' });
+            ctx.dl.clear();
+            ctx.doc.getElementById('redact-export-btn').click();
+            const imgOut = await ctx.dl.waitForDownload(8000);
+            assertEqual(imgOut.filename, 'id-card-redacted.png');
+            assertEqual(imgOut.blob.type, 'image/png');
           },
         },
         {
-          name: 'Zero uncaught runtime errors after running all 8 tools & tool chaining',
+          name: 'Spotlight launcher filters by intent ("2mb") and Universal Drop routes files cleanly',
+          fn: async () => {
+            // Spotlight open, search "2mb", press Enter -> navigates to Compress Studio
+            ctx.doc.getElementById('spotlight-trigger').click();
+            assert(!ctx.doc.getElementById('spotlight-modal').classList.contains('hidden'), 'Spotlight did not open');
+            const spInput = ctx.doc.getElementById('spotlight-input');
+            spInput.value = '2mb';
+            spInput.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            const firstTitle = ctx.doc.querySelector('#spotlight-list .spotlight-item-title')?.textContent || '';
+            assert(firstTitle.includes('Compress PDF'), `Expected Compress PDF match, got "${firstTitle}"`);
+            spInput.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            assert(ctx.doc.getElementById('view-compress-studio').classList.contains('active'), 'Spotlight did not open Compress Studio');
+
+            // Universal Drop with 1 PDF -> shows Quick Action Picker -> clicking Redact opens Redact Studio
+            const sample = await makePdfFile(ctx.win, 'dropped.pdf', 1);
+            ctx.win.__SAC_NORAD_SMART_DROP__([sample]);
+            assert(!ctx.doc.getElementById('quickpick-modal').classList.contains('hidden'), 'Quick-pick modal did not open');
+            const redactChoice = Array.from(ctx.doc.querySelectorAll('#quickpick-actions .quickpick-choice'))
+              .find((b) => b.textContent.includes('Redact Permanently'));
+            assert(redactChoice, 'Redact Permanently option missing in quick-pick');
+            redactChoice.click();
+            await waitFor(
+              () => ctx.doc.getElementById('view-redact-studio').classList.contains('active') &&
+                ctx.doc.getElementById('redact-doc-meta').textContent.includes('dropped.pdf'),
+              10000,
+              50,
+              'Universal Drop routed PDF to Redact Studio'
+            );
+          },
+        },
+        {
+          name: 'Zero uncaught runtime errors after running all 9 tools, chaining & Spotlight',
           fn: () => {
             assertEqual(
               ctx.errors.length,

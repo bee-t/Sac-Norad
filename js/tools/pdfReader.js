@@ -228,5 +228,7 @@ export function initPdfReader() {
     });
   }
 
-  registerToolLoader('pdf-reader', (file) => openPdf(file));
+  registerToolLoader('pdf-reader', (files) => {
+    if (files[0]) return openPdf(files[0]);
+  });
 }

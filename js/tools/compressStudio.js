@@ -450,9 +450,24 @@ export function initCompressStudio() {
     });
   }
 
-  registerToolLoader('compress-studio', (file) => {
+  registerToolLoader('compress-studio', (files, opts = {}) => {
+    const first = files[0];
+    if (!first) return;
+    if (opts.tab === 'unzip' || (!opts.tab && first.name.toLowerCase().endsWith('.zip'))) {
+      setTab('unzip');
+      return inspectZip(first);
+    }
+    if (opts.tab === 'zip' || (!opts.tab && !first.name.toLowerCase().endsWith('.pdf') && first.type !== 'application/pdf')) {
+      setTab('zip');
+      for (const f of files) {
+        zipItems.push({ id: uid(), file: f, name: f.name, size: f.size });
+      }
+      zipResultEl.classList.add('hidden');
+      renderZipList();
+      return;
+    }
     setTab('pdf');
-    return loadPdfForCompression(file);
+    return loadPdfForCompression(first);
   });
 
   // =========================================================================

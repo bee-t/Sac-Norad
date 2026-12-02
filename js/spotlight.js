@@ -1,0 +1,455 @@
+import { formatBytes, showToast, trackEvent } from './utils.js';
+import { handoffFiles } from './handoff.js';
+
+const COMMANDS = [
+  {
+    id: 'images-to-pdf',
+    title: 'Images to PDF',
+    desc: 'Attach photos, drag to reorder pages, rotate & export PDF',
+    kicker: 'Documents',
+    keywords: 'jpg png webp photo scan pictures convert pdf reorder',
+    action: (nav) => nav('images-to-pdf'),
+  },
+  {
+    id: 'pdf-studio',
+    title: 'PDF Studio — Merge & Split',
+    desc: 'Combine multiple PDFs, reorder pages, extract ranges or split to ZIP',
+    kicker: 'Documents',
+    keywords: 'merge combine join split extract pages delete rotate pdf',
+    action: (nav) => nav('pdf-studio'),
+  },
+  {
+    id: 'compress-pdf',
+    title: 'Compress PDF (Fit Under 2 MB / 500 KB)',
+    desc: 'Target-size MB/KB solver for government portals, Lossless & Custom DPI',
+    kicker: 'Compression',
+    keywords: 'shrink reduce size mb kb government portal visa email limit grayscale',
+    action: (nav) => {
+      nav('compress-studio');
+      document.getElementById('comp-tab-pdf')?.click();
+    },
+  },
+  {
+    id: 'redact-studio',
+    title: 'Redact Studio — Permanent Blackout & Blur',
+    desc: 'Permanently hide SSNs, account numbers & faces on PDFs or photos',
+    kicker: 'Privacy',
+    keywords: 'redact hide black out censor ssn bank privacy flatten blur pixelate',
+    action: (nav) => nav('redact-studio'),
+  },
+  {
+    id: 'pdf-sign',
+    title: 'PDF Sign, Watermark & Page Numbers',
+    desc: 'Draw or type a signature, drag onto any page, add date & watermarks',
+    kicker: 'Documents',
+    keywords: 'sign signature contract form stamp date confidential draft page numbers',
+    action: (nav) => nav('pdf-sign'),
+  },
+  {
+    id: 'pdf-reader',
+    title: 'PDF Reader (Night Mode)',
+    desc: 'High-DPI viewer with thumbnails, zoom, shortcuts & Night Mode',
+    kicker: 'Viewer',
+    keywords: 'read view open pdf dark night zoom',
+    action: (nav) => nav('pdf-reader'),
+  },
+  {
+    id: 'image-optimizer',
+    title: 'Image Optimizer & EXIF GPS Stripper',
+    desc: 'Convert WebP/JPEG/PNG, Visually Lossless preset, KB cap & remove metadata',
+    kicker: 'Images',
+    keywords: 'compress photo resize webp jpg png exif gps metadata strip kb',
+    action: (nav) => nav('image-optimizer'),
+  },
+  {
+    id: 'audio-studio',
+    title: 'Audio Studio — Extract from Video & Trim',
+    desc: 'Pull audio from MP4/MOV/WebM videos, trim on waveform, export MP3/WAV',
+    kicker: 'Media',
+    keywords: 'mp3 wav mp4 video extract audio convert music voice trim fade',
+    action: (nav) => nav('audio-studio'),
+  },
+  {
+    id: 'qr-studio',
+    title: 'QR Code & Printable Wi-Fi Card Studio',
+    desc: 'Vector SVG/PNG QR codes and minimalist printable guest Wi-Fi PDF cards',
+    kicker: 'Utilities',
+    keywords: 'qr code wifi guest network card svg png print scan',
+    action: (nav) => nav('qr-studio'),
+  },
+  {
+    id: 'lossless-zip',
+    title: 'Lossless ZIP Archive (Level 9)',
+    desc: 'Pack any files bit-for-bit losslessly into a clean ZIP archive',
+    kicker: 'Compression',
+    keywords: 'zip archive compress bundle deflate lossless',
+    action: (nav) => {
+      nav('compress-studio');
+      document.getElementById('comp-tab-zip')?.click();
+    },
+  },
+  {
+    id: 'inspect-unzip',
+    title: 'Inspect & Unzip Archive',
+    desc: 'Browse files inside any .zip locally and extract individual items',
+    kicker: 'Compression',
+    keywords: 'unzip extract open zip inspect archive',
+    action: (nav) => {
+      nav('compress-studio');
+      document.getElementById('comp-tab-unzip')?.click();
+    },
+  },
+  {
+    id: 'toggle-theme',
+    title: 'Toggle Dark / Light Appearance',
+    desc: 'Switch Sac-Norad between Apple Light and Dark mode',
+    kicker: 'Appearance',
+    keywords: 'dark light theme night mode appearance',
+    action: () => document.getElementById('theme-toggle')?.click(),
+  },
+];
+
+export function initSpotlightAndUniversalDrop(navigate) {
+  // =========================================================================
+  // 1. Cmd/Ctrl+K Spotlight Launcher
+  // =========================================================================
+  const triggerBtn = document.getElementById('spotlight-trigger');
+  const modal = document.getElementById('spotlight-modal');
+  const input = document.getElementById('spotlight-input');
+  const listEl = document.getElementById('spotlight-list');
+
+  let filtered = [...COMMANDS];
+  let activeIdx = 0;
+
+  function openSpotlight() {
+    modal.classList.remove('hidden');
+    input.value = '';
+    activeIdx = 0;
+    renderCommands('');
+    setTimeout(() => input.focus(), 10);
+  }
+
+  function closeSpotlight() {
+    modal.classList.add('hidden');
+  }
+
+  function renderCommands(query) {
+    const q = (query || '').trim().toLowerCase();
+    filtered = q
+      ? COMMANDS.filter((c) => {
+          const hay = `${c.title} ${c.desc} ${c.kicker} ${c.keywords}`.toLowerCase();
+          return q.split(/\s+/).every((tok) => hay.includes(tok));
+        })
+      : [...COMMANDS];
+
+    if (activeIdx >= filtered.length) activeIdx = 0;
+    listEl.innerHTML = '';
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="spotlight-empty">No matching tools — try “pdf”, “2mb”, “redact”, “wifi”, or “mp3”.</div>';
+      return;
+    }
+
+    filtered.forEach((cmd, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `spotlight-item ${idx === activeIdx ? 'active' : ''}`;
+      btn.innerHTML = `
+        <div>
+          <div class="spotlight-item-title">${cmd.title}</div>
+          <div class="spotlight-item-desc">${cmd.desc}</div>
+        </div>
+        <span class="format-chip">${cmd.kicker}</span>
+      `;
+      btn.addEventListener('mouseenter', () => {
+        activeIdx = idx;
+        listEl.querySelectorAll('.spotlight-item').forEach((el, i) => {
+          el.classList.toggle('active', i === activeIdx);
+        });
+      });
+      btn.addEventListener('click', () => runCommand(cmd));
+      listEl.appendChild(btn);
+    });
+  }
+
+  function runCommand(cmd) {
+    closeSpotlight();
+    cmd.action(navigate);
+    trackEvent('spotlight_launch', { cmd: cmd.id });
+  }
+
+  if (triggerBtn) triggerBtn.addEventListener('click', openSpotlight);
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeSpotlight();
+  });
+
+  input.addEventListener('input', () => {
+    activeIdx = 0;
+    renderCommands(input.value);
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeSpotlight();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (filtered.length) {
+        activeIdx = (activeIdx + 1) % filtered.length;
+        renderCommands(input.value);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (filtered.length) {
+        activeIdx = (activeIdx - 1 + filtered.length) % filtered.length;
+        renderCommands(input.value);
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (filtered[activeIdx]) runCommand(filtered[activeIdx]);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (modal.classList.contains('hidden')) openSpotlight();
+      else closeSpotlight();
+    } else if (e.key === 'Escape') {
+      if (!modal.classList.contains('hidden')) closeSpotlight();
+      closeQuickPick();
+    }
+  });
+
+  // =========================================================================
+  // 2. Smart "Drop Anything Anywhere" + Quick Action Picker + Clipboard Paste
+  // =========================================================================
+  const universalZone = document.getElementById('universal-dropzone');
+  const universalInput = document.getElementById('universal-input');
+  const globalOverlay = document.getElementById('global-drop-overlay');
+  const pickModal = document.getElementById('quickpick-modal');
+  const pickTitle = document.getElementById('quickpick-title');
+  const pickSub = document.getElementById('quickpick-sub');
+  const pickActions = document.getElementById('quickpick-actions');
+  const pickCancel = document.getElementById('quickpick-cancel');
+
+  function closeQuickPick() {
+    if (pickModal) pickModal.classList.add('hidden');
+  }
+
+  if (pickCancel) pickCancel.addEventListener('click', closeQuickPick);
+  if (pickModal) {
+    pickModal.addEventListener('click', (e) => {
+      if (e.target === pickModal) closeQuickPick();
+    });
+  }
+
+  function showQuickPick(title, subtitle, choices) {
+    pickTitle.textContent = title;
+    pickSub.textContent = subtitle;
+    pickActions.innerHTML = '';
+    choices.forEach((choice) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quickpick-choice';
+      btn.innerHTML = `
+        <div>
+          <div class="spotlight-item-title">${choice.label}</div>
+          <div class="spotlight-item-desc">${choice.desc}</div>
+        </div>
+        <span style="color:var(--accent);font-weight:600;">→</span>
+      `;
+      btn.addEventListener('click', () => {
+        closeQuickPick();
+        choice.onSelect();
+      });
+      pickActions.appendChild(btn);
+    });
+    pickModal.classList.remove('hidden');
+  }
+
+  function handleSmartFiles(fileList, source = 'universal-drop') {
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
+
+    const allPdf = files.every((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+    const allImg = files.every((f) => f.type.startsWith('image/'));
+    const singleMedia =
+      files.length === 1 && (files[0].type.startsWith('audio/') || files[0].type.startsWith('video/'));
+    const singleZip =
+      files.length === 1 && (files[0].name.toLowerCase().endsWith('.zip') || files[0].type.includes('zip'));
+
+    if (allPdf && files.length > 1) {
+      handoffFiles('pdf-studio', files, source);
+      return;
+    }
+
+    if (singleMedia) {
+      handoffFiles('audio-studio', files, source);
+      return;
+    }
+
+    if (singleZip) {
+      handoffFiles('compress-studio', files, source, { tab: 'unzip' });
+      return;
+    }
+
+    if (allPdf && files.length === 1) {
+      const f = files[0];
+      showQuickPick(f.name, `PDF · ${formatBytes(f.size)} — choose what to do with it`, [
+        {
+          label: 'Compress PDF (Fit Under Target MB / KB)',
+          desc: 'Shrink to exact portal size or run lossless cleanup',
+          onSelect: () => handoffFiles('compress-studio', [f], source, { tab: 'pdf' }),
+        },
+        {
+          label: 'Redact Permanently',
+          desc: 'Black out sensitive info and flatten pages so text cannot be uncovered',
+          onSelect: () => handoffFiles('redact-studio', [f], source),
+        },
+        {
+          label: 'Sign, Watermark & Page Numbers',
+          desc: 'Draw or type a signature, add date stamps & watermarks',
+          onSelect: () => handoffFiles('pdf-sign', [f], source),
+        },
+        {
+          label: 'Read PDF',
+          desc: 'Open in high-DPI reader with thumbnails and Night Mode',
+          onSelect: () => handoffFiles('pdf-reader', [f], source),
+        },
+        {
+          label: 'Merge, Split or Reorder Pages',
+          desc: 'Open in PDF Studio to pick ranges, rotate, or split pages',
+          onSelect: () => handoffFiles('pdf-studio', [f], source),
+        },
+      ]);
+      return;
+    }
+
+    if (allImg) {
+      const total = files.reduce((s, f) => s + f.size, 0);
+      const label = files.length === 1 ? files[0].name : `${files.length} images`;
+      const choices = [
+        {
+          label: 'Images to PDF',
+          desc: 'Arrange order, rotate, choose A4/Letter/Fit & export PDF',
+          onSelect: () => handoffFiles('images-to-pdf', files, source),
+        },
+        {
+          label: 'Image Optimizer & EXIF Stripper',
+          desc: 'Convert WebP/JPG/PNG, fit under KB cap & strip GPS metadata',
+          onSelect: () => handoffFiles('image-optimizer', files, source),
+        },
+      ];
+      if (files.length === 1) {
+        choices.push({
+          label: 'Redact / Blur Image',
+          desc: 'Permanently black out or pixelate private areas & strip EXIF',
+          onSelect: () => handoffFiles('redact-studio', files, source),
+        });
+      }
+      showQuickPick(label, `${formatBytes(total)} — choose a workspace`, choices);
+      return;
+    }
+
+    // Any other files (CSV, JSON, TXT, DOCX, mixed bundle) -> Lossless ZIP Level 9
+    handoffFiles('compress-studio', files, source, { tab: 'zip' });
+  }
+
+  // Overview inline universal drop bar
+  if (universalZone && universalInput) {
+    universalZone.addEventListener('click', () => universalInput.click());
+    universalZone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        universalInput.click();
+      }
+    });
+    universalInput.addEventListener('change', () => {
+      if (universalInput.files?.length) handleSmartFiles(universalInput.files, 'overview-drop');
+      universalInput.value = '';
+    });
+    ['dragenter', 'dragover'].forEach((evt) => {
+      universalZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        universalZone.classList.add('drag-over');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      universalZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        universalZone.classList.remove('drag-over');
+      });
+    });
+    universalZone.addEventListener('drop', (e) => {
+      if (e.dataTransfer?.files?.length) handleSmartFiles(e.dataTransfer.files, 'overview-drop');
+    });
+  }
+
+  // Global window drag-and-drop overlay when dragging files outside a tool dropzone
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (e.target?.closest?.('.dropzone, .page-card')) return;
+    dragDepth++;
+    if (globalOverlay) globalOverlay.classList.remove('hidden');
+  });
+
+  window.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (!globalOverlay?.classList.contains('hidden')) e.preventDefault();
+  });
+
+  window.addEventListener('dragleave', (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0 && globalOverlay) globalOverlay.classList.add('hidden');
+  });
+
+  window.addEventListener('drop', (e) => {
+    dragDepth = 0;
+    const overlayVisible = globalOverlay && !globalOverlay.classList.contains('hidden');
+    if (globalOverlay) globalOverlay.classList.add('hidden');
+    if (!overlayVisible) return;
+    if (e.target?.closest?.('.dropzone')) return;
+    e.preventDefault();
+    if (e.dataTransfer?.files?.length) handleSmartFiles(e.dataTransfer.files, 'global-drop');
+  });
+
+  // Global Clipboard Paste (Ctrl+V / Cmd+V) for screenshots & copied images
+  document.addEventListener('paste', (e) => {
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
+
+    const items = Array.from(e.clipboardData?.items || []);
+    const imageFiles = items
+      .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+      .map((it, i) => {
+        const raw = it.getAsFile();
+        if (!raw) return null;
+        const ext = (raw.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+        return new File([raw], `pasted-image-${i + 1}.${ext}`, { type: raw.type });
+      })
+      .filter(Boolean);
+
+    if (!imageFiles.length) return;
+    e.preventDefault();
+
+    const activeView = document.querySelector('.view.active')?.id;
+    if (activeView === 'view-images-to-pdf') {
+      handoffFiles('images-to-pdf', imageFiles, 'clipboard-paste');
+    } else if (activeView === 'view-image-optimizer') {
+      handoffFiles('image-optimizer', imageFiles, 'clipboard-paste');
+    } else if (activeView === 'view-redact-studio') {
+      handoffFiles('redact-studio', [imageFiles[0]], 'clipboard-paste');
+    } else {
+      handleSmartFiles(imageFiles, 'clipboard-paste');
+    }
+  });
+
+  // Expose helper for programmatic tests
+  window.__SAC_NORAD_SMART_DROP__ = (files) => handleSmartFiles(files, 'test');
+}

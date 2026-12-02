@@ -582,7 +582,9 @@ export function initPdfSign() {
   if (chainCompressBtn) chainCompressBtn.addEventListener('click', () => sendToTool('compress-studio', chainCompressBtn));
   if (chainReaderBtn) chainReaderBtn.addEventListener('click', () => sendToTool('pdf-reader', chainReaderBtn));
 
-  registerToolLoader('pdf-sign', (file) => loadPdf(file));
+  registerToolLoader('pdf-sign', (files) => {
+    if (files[0]) return loadPdf(files[0]);
+  });
 
   initDrawPad();
   updateTypePreview();

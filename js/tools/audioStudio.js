@@ -8,6 +8,7 @@ import {
   bindDropzone,
   trackEvent,
 } from '../utils.js';
+import { registerToolLoader } from '../handoff.js';
 
 export function initAudioStudio() {
   const dropzone = document.getElementById('audio-dropzone');
@@ -489,5 +490,9 @@ export function initAudioStudio() {
         progressFill.style.width = '0%';
       }, 600);
     }
+  });
+
+  registerToolLoader('audio-studio', (files) => {
+    if (files[0]) return loadMediaFile(files[0]);
   });
 }

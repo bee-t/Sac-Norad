@@ -598,7 +598,9 @@ img, canvas, svg {
 
 .bento-icon.purple { color: #7c3aed; }
 .bento-icon.teal { color: #0d9488; }
+.bento-icon.slate { color: #1d1d1f; }
 .bento-icon.indigo { color: #4f46e5; }
+[data-theme="dark"] .bento-icon.slate { color: #f5f5f7; }
 .bento-icon.emerald { color: #16a34a; }
 .bento-icon.amber { color: #ea580c; }
 .bento-icon.rose { color: #e11d48; }
@@ -712,6 +714,7 @@ img, canvas, svg {
 
 .tool-eyebrow.purple { color: #7c3aed; background: rgba(124, 58, 237, 0.1); }
 .tool-eyebrow.teal { color: #0d9488; background: rgba(13, 148, 136, 0.11); }
+.tool-eyebrow.slate { color: #1d1d1f; background: rgba(29, 29, 31, 0.09); }
 .tool-eyebrow.indigo { color: #4f46e5; background: rgba(79, 70, 229, 0.11); }
 .tool-eyebrow.emerald { color: #16a34a; background: rgba(22, 163, 74, 0.11); }
 .tool-eyebrow.amber { color: #ea580c; background: rgba(234, 88, 12, 0.11); }
@@ -720,6 +723,7 @@ img, canvas, svg {
 
 [data-theme="dark"] .tool-eyebrow.purple { color: #a78bfa; background: rgba(167, 139, 250, 0.16); }
 [data-theme="dark"] .tool-eyebrow.teal { color: #2dd4bf; background: rgba(45, 212, 191, 0.15); }
+[data-theme="dark"] .tool-eyebrow.slate { color: #f5f5f7; background: rgba(255, 255, 255, 0.14); }
 [data-theme="dark"] .tool-eyebrow.indigo { color: #818cf8; background: rgba(129, 140, 248, 0.16); }
 [data-theme="dark"] .tool-eyebrow.emerald { color: #4ade80; background: rgba(74, 222, 128, 0.15); }
 [data-theme="dark"] .tool-eyebrow.amber { color: #fb923c; background: rgba(251, 146, 60, 0.16); }
@@ -842,7 +846,9 @@ img, canvas, svg {
 
 .dropzone-icon.purple { color: #7c3aed; }
 .dropzone-icon.teal { color: #0d9488; }
+.dropzone-icon.slate { color: #1d1d1f; }
 .dropzone-icon.indigo { color: #4f46e5; }
+[data-theme="dark"] .dropzone-icon.slate { color: #f5f5f7; }
 .dropzone-icon.emerald { color: #16a34a; }
 .dropzone-icon.amber { color: #ea580c; }
 .dropzone-icon.rose { color: #e11d48; }
@@ -2002,6 +2008,271 @@ img, canvas, svg {
 .chain-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
+}
+
+/* ==========================================================================
+   Redact Studio (Permanent Blackout & Pixelate)
+   ========================================================================== */
+.redact-boxes {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.redact-box {
+  position: absolute;
+  border-radius: 3px;
+}
+
+.redact-box.style-black {
+  background: #000000;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.redact-box.style-white {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.25);
+}
+
+.redact-box.style-blur {
+  background: rgba(29, 29, 31, 0.25);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1.5px rgba(0, 113, 227, 0.7);
+}
+
+.redact-box.draft {
+  opacity: 0.72;
+  outline: 1.5px dashed var(--accent);
+}
+
+.redact-box .sign-overlay-del {
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+.redact-box:hover .sign-overlay-del {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   Spotlight Launcher (Cmd/Ctrl+K) & Universal Drop Anywhere
+   ========================================================================== */
+.spotlight-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: border-color 0.16s, color 0.16s, background-color 0.16s;
+}
+
+.spotlight-trigger:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-pill);
+}
+
+.kbd-hint {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-pill);
+  color: var(--text-tertiary);
+}
+
+.universal-drop {
+  max-width: 720px;
+  margin: 34px auto 0;
+  padding: 16px 22px;
+  border-radius: var(--radius-xl);
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.2s var(--ease-apple), background-color 0.2s var(--ease-apple), transform 0.2s var(--ease-spring), box-shadow 0.2s;
+}
+
+.universal-drop:hover,
+.universal-drop.drag-over {
+  border-color: var(--accent);
+  background: var(--bg-dropzone-active);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.universal-drop-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.universal-drop-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  background: rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 18px 24px;
+  animation: fadeUp 0.18s var(--ease-spring) both;
+}
+
+.spotlight-card {
+  width: 100%;
+  max-width: 600px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.spotlight-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.spotlight-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.spotlight-list {
+  max-height: 54vh;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.spotlight-item,
+.quickpick-choice {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: background-color 0.14s;
+}
+
+.spotlight-item:hover,
+.spotlight-item.active,
+.quickpick-choice:hover {
+  background: var(--bg-pill);
+}
+
+.spotlight-item-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.spotlight-item-desc {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.spotlight-empty {
+  padding: 28px 18px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.spotlight-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--border-hairline);
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.quickpick-header {
+  padding: 20px 22px 12px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.quickpick-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.global-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 550;
+  background: rgba(0, 113, 227, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.global-drop-box {
+  background: var(--bg-elevated);
+  border: 2px dashed var(--accent);
+  border-radius: 28px;
+  padding: 44px 56px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+}
+
+@media (max-width: 980px) {
+  .spotlight-trigger .spotlight-label,
+  .spotlight-trigger .kbd-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .universal-drop {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 /* ==========================================================================

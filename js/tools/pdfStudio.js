@@ -316,7 +316,7 @@ export function initPdfStudio() {
   if (chainSignBtn) chainSignBtn.addEventListener('click', () => sendToTool('pdf-sign', chainSignBtn));
   if (chainReaderBtn) chainReaderBtn.addEventListener('click', () => sendToTool('pdf-reader', chainReaderBtn));
 
-  registerToolLoader('pdf-studio', (file) => addPdfFiles([file]));
+  registerToolLoader('pdf-studio', (files) => addPdfFiles(files));
 
   exportSplitBtn.addEventListener('click', async () => {
     const selected = pages.filter((p) => p.selected);

@@ -1,9 +1,11 @@
 import { showToast, trackEvent } from './utils.js';
 import { registerRouter } from './handoff.js';
+import { initSpotlightAndUniversalDrop } from './spotlight.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';
 import { initCompressStudio } from './tools/compressStudio.js';
+import { initRedactStudio } from './tools/redactStudio.js';
 import { initPdfReader } from './tools/pdfReader.js';
 import { initImageOptimizer } from './tools/imageOptimizer.js';
 import { initAudioStudio } from './tools/audioStudio.js';
@@ -14,6 +16,7 @@ const ROUTES = new Set([
   'images-to-pdf',
   'pdf-studio',
   'compress-studio',
+  'redact-studio',
   'pdf-sign',
   'pdf-reader',
   'image-optimizer',
@@ -205,9 +208,11 @@ document.addEventListener('DOMContentLoaded', () => {
   initImagesToPdf();
   initPdfStudio();
   initCompressStudio();
+  initRedactStudio();
   initPdfSign();
   initPdfReader();
   initImageOptimizer();
   initAudioStudio();
   initQrStudio();
+  initSpotlightAndUniversalDrop(navigate);
 });

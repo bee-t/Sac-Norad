@@ -1,5 +1,5 @@
-// In-memory Tool Chaining bus for Sac-Norad — Local File Studio
-// Lets users pass generated PDFs directly between tools without downloading & re-uploading.
+// In-memory Tool Chaining & Universal Drop bus for Sac-Norad — Local File Studio
+// Lets users pass single or multiple files directly between tools with zero re-uploading.
 
 import { showToast, trackEvent } from './utils.js';
 
@@ -7,10 +7,14 @@ const loaders = new Map();
 let routerNavigate = null;
 
 const TOOL_LABELS = {
+  'images-to-pdf': 'Images to PDF',
   'pdf-studio': 'PDF Studio',
   'compress-studio': 'Compress Studio',
+  'redact-studio': 'Redact Studio',
   'pdf-sign': 'PDF Sign & Watermark',
   'pdf-reader': 'PDF Reader',
+  'image-optimizer': 'Image Optimizer',
+  'audio-studio': 'Audio Studio',
 };
 
 export function registerRouter(fn) {
@@ -21,8 +25,9 @@ export function registerToolLoader(route, loaderFn) {
   loaders.set(route, loaderFn);
 }
 
-export async function handoffFile(targetRoute, file, sourceTool = '') {
-  if (!file) return false;
+export async function handoffFiles(targetRoute, files, sourceTool = '', opts = {}) {
+  const list = Array.isArray(files) ? files.filter(Boolean) : files ? [files] : [];
+  if (!list.length) return false;
   const loader = loaders.get(targetRoute);
   if (!loader) return false;
 
@@ -30,12 +35,16 @@ export async function handoffFile(targetRoute, file, sourceTool = '') {
     routerNavigate(targetRoute, true);
   }
 
-  // Wait one animation frame so the destination view is visible & measured before rendering
+  // Wait two animation frames so the destination view is visible & measured before rendering
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  await loader(file);
+  await loader(list, opts);
 
   const label = TOOL_LABELS[targetRoute] || targetRoute;
-  trackEvent('tool_chain', { from: sourceTool, to: targetRoute });
+  trackEvent('tool_chain', { from: sourceTool || 'universal', to: targetRoute });
   showToast(`Opened in ${label}`);
   return true;
+}
+
+export async function handoffFile(targetRoute, file, sourceTool = '', opts = {}) {
+  return handoffFiles(targetRoute, file ? [file] : [], sourceTool, opts);
 }
