@@ -69,7 +69,10 @@ async function run() {
     for (const r of report.results) {
       const icon = r.status === 'pass' ? 'PASS' : 'FAIL';
       console.log(`  [${icon}] ${r.suite} > ${r.name} (${r.ms}ms)`);
-      if (r.error) console.error(`         Error: ${r.error}`);
+      if (r.error) {
+        console.error(`         Error: ${r.error}`);
+        console.log(`::error::${r.suite} > ${r.name}: ${r.error}`);
+      }
     }
 
     console.log(`\nSuite summary: ${report.passed}/${report.total} passed in ${report.durationMs}ms`);

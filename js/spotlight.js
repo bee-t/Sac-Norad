@@ -23,7 +23,7 @@ const COMMANDS = [
     title: 'Compress PDF (Fit Under 2 MB / 500 KB)',
     desc: 'Target-size MB/KB solver for government portals, Lossless & Custom DPI',
     kicker: 'Compression',
-    keywords: 'shrink reduce size mb kb government portal visa email limit grayscale',
+    keywords: 'shrink reduce size mb kb 2mb 1mb 5mb 500kb target government portal visa email limit grayscale',
     action: (nav) => {
       nav('compress-studio');
       document.getElementById('comp-tab-pdf')?.click();
@@ -138,7 +138,8 @@ export function initSpotlightAndUniversalDrop(navigate) {
     filtered = q
       ? COMMANDS.filter((c) => {
           const hay = `${c.title} ${c.desc} ${c.kicker} ${c.keywords}`.toLowerCase();
-          return q.split(/\s+/).every((tok) => hay.includes(tok));
+          const compact = hay.replace(/\s+/g, '');
+          return q.split(/\s+/).every((tok) => hay.includes(tok) || compact.includes(tok));
         })
       : [...COMMANDS];
 
