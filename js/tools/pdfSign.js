@@ -9,6 +9,7 @@ import {
   loadPdfJs,
   trackEvent,
 } from '../utils.js';
+import { registerToolLoader, handoffFile } from '../handoff.js';
 
 export function initPdfSign() {
   const dropzone = document.getElementById('sign-dropzone');
@@ -55,6 +56,8 @@ export function initPdfSign() {
 
   const filenameInput = document.getElementById('sign-filename');
   const exportBtn = document.getElementById('sign-export-btn');
+  const chainCompressBtn = document.getElementById('sign-chain-compress');
+  const chainReaderBtn = document.getElementById('sign-chain-reader');
 
   let rawPdfBytes = null;
   let pdfDoc = null;
@@ -325,6 +328,9 @@ export function initPdfSign() {
       dropzone.classList.add('compact');
       workspace.classList.remove('hidden');
       exportBtn.disabled = false;
+      [chainCompressBtn, chainReaderBtn].forEach((b) => {
+        if (b) b.disabled = false;
+      });
 
       await renderPage();
       syncWatermarkPreview();
@@ -440,6 +446,97 @@ export function initPdfSign() {
     }
   }
 
+  async function buildSignedPdfFile() {
+    const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib;
+    const outDoc = await PDFDocument.load(rawPdfBytes);
+    outDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
+    const font = await outDoc.embedFont(StandardFonts.Helvetica);
+    const boldFont = await outDoc.embedFont(StandardFonts.HelveticaBold);
+    const pdfPages = outDoc.getPages();
+    const totalPages = pdfPages.length;
+
+    // 1. Embed & draw placed signatures
+    for (const item of placements) {
+      const page = pdfPages[item.pageNum - 1];
+      if (!page) continue;
+      const pngBytes = await fetch(item.dataUrl).then((r) => r.arrayBuffer());
+      const embedded = await outDoc.embedPng(pngBytes);
+      const { width: pageW, height: pageH } = page.getSize();
+      const drawW = item.wFrac * pageW;
+      const drawH = drawW * item.aspect;
+      const drawX = item.xFrac * pageW;
+      const drawY = Math.max(0, pageH - item.yFrac * pageH - drawH);
+
+      page.drawImage(embedded, {
+        x: drawX,
+        y: drawY,
+        width: drawW,
+        height: drawH,
+      });
+    }
+
+    // 2. Optional watermark across all pages
+    if (wmToggle.checked) {
+      const text = wmText.value.trim() || 'CONFIDENTIAL';
+      const opacity = Math.max(0.05, Math.min(0.8, Number(wmOpacity.value) / 100));
+      for (const page of pdfPages) {
+        const { width: pageW, height: pageH } = page.getSize();
+        const fontSize = Math.max(24, Math.min(72, Math.round(pageW * 0.085)));
+        const tw = boldFont.widthOfTextAtSize(text, fontSize);
+        const angleRad = Math.PI / 4;
+        const x = pageW / 2 - (tw / 2) * Math.cos(angleRad);
+        const y = pageH / 2 - (tw / 2) * Math.sin(angleRad);
+        page.drawText(text, {
+          x,
+          y,
+          size: fontSize,
+          font: boldFont,
+          color: rgb(0.42, 0.42, 0.45),
+          opacity,
+          rotate: degrees(45),
+        });
+      }
+    }
+
+    // 3. Optional page numbers across all pages
+    if (pgToggle.checked) {
+      const fmt = pgFormat.value;
+      const pos = pgPos.value;
+      const fontSize = 11;
+      const margin = 28;
+      pdfPages.forEach((page, i) => {
+        const n = i + 1;
+        const label =
+          fmt === 'of' ? `${n} / ${totalPages}` : fmt === 'page' ? `Page ${n}` : `${n}`;
+        const { width: pageW, height: pageH } = page.getSize();
+        const tw = font.widthOfTextAtSize(label, fontSize);
+
+        let x = (pageW - tw) / 2;
+        let y = margin;
+        if (pos === 'bottom-right') x = pageW - tw - margin;
+        else if (pos === 'bottom-left') x = margin;
+        else if (pos === 'top-right') {
+          x = pageW - tw - margin;
+          y = pageH - margin - fontSize;
+        }
+
+        page.drawText(label, {
+          x,
+          y,
+          size: fontSize,
+          font,
+          color: rgb(0.38, 0.38, 0.42),
+        });
+      });
+    }
+
+    const bytes = await outDoc.save();
+    const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-signed').replace(/\.pdf$/i, '');
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const file = new File([blob], `${baseName}.pdf`, { type: 'application/pdf' });
+    return { blob, file, filename: `${baseName}.pdf` };
+  }
+
   exportBtn.addEventListener('click', async () => {
     if (!rawPdfBytes || !window.PDFLib) return;
 
@@ -448,98 +545,14 @@ export function initPdfSign() {
     exportBtn.textContent = 'Applying & Exporting…';
 
     try {
-      const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib;
-      const outDoc = await PDFDocument.load(rawPdfBytes);
-      outDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
-      const font = await outDoc.embedFont(StandardFonts.Helvetica);
-      const boldFont = await outDoc.embedFont(StandardFonts.HelveticaBold);
-      const pdfPages = outDoc.getPages();
-      const totalPages = pdfPages.length;
-
-      // 1. Embed & draw placed signatures
-      for (const item of placements) {
-        const page = pdfPages[item.pageNum - 1];
-        if (!page) continue;
-        const pngBytes = await fetch(item.dataUrl).then((r) => r.arrayBuffer());
-        const embedded = await outDoc.embedPng(pngBytes);
-        const { width: pageW, height: pageH } = page.getSize();
-        const drawW = item.wFrac * pageW;
-        const drawH = drawW * item.aspect;
-        const drawX = item.xFrac * pageW;
-        const drawY = Math.max(0, pageH - item.yFrac * pageH - drawH);
-
-        page.drawImage(embedded, {
-          x: drawX,
-          y: drawY,
-          width: drawW,
-          height: drawH,
-        });
-      }
-
-      // 2. Optional watermark across all pages
-      if (wmToggle.checked) {
-        const text = wmText.value.trim() || 'CONFIDENTIAL';
-        const opacity = Math.max(0.05, Math.min(0.8, Number(wmOpacity.value) / 100));
-        for (const page of pdfPages) {
-          const { width: pageW, height: pageH } = page.getSize();
-          const fontSize = Math.max(24, Math.min(72, Math.round(pageW * 0.085)));
-          const tw = boldFont.widthOfTextAtSize(text, fontSize);
-          const angleRad = Math.PI / 4;
-          const x = pageW / 2 - (tw / 2) * Math.cos(angleRad);
-          const y = pageH / 2 - (tw / 2) * Math.sin(angleRad);
-          page.drawText(text, {
-            x,
-            y,
-            size: fontSize,
-            font: boldFont,
-            color: rgb(0.42, 0.42, 0.45),
-            opacity,
-            rotate: degrees(45),
-          });
-        }
-      }
-
-      // 3. Optional page numbers across all pages
-      if (pgToggle.checked) {
-        const fmt = pgFormat.value;
-        const pos = pgPos.value;
-        const fontSize = 11;
-        const margin = 28;
-        pdfPages.forEach((page, i) => {
-          const n = i + 1;
-          const label =
-            fmt === 'of' ? `${n} / ${totalPages}` : fmt === 'page' ? `Page ${n}` : `${n}`;
-          const { width: pageW, height: pageH } = page.getSize();
-          const tw = font.widthOfTextAtSize(label, fontSize);
-
-          let x = (pageW - tw) / 2;
-          let y = margin;
-          if (pos === 'bottom-right') x = pageW - tw - margin;
-          else if (pos === 'bottom-left') x = margin;
-          else if (pos === 'top-right') {
-            x = pageW - tw - margin;
-            y = pageH - margin - fontSize;
-          }
-
-          page.drawText(label, {
-            x,
-            y,
-            size: fontSize,
-            font,
-            color: rgb(0.38, 0.38, 0.42),
-          });
-        });
-      }
-
-      const bytes = await outDoc.save();
-      const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-signed').replace(/\.pdf$/i, '');
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
+      const { blob, filename } = await buildSignedPdfFile();
+      downloadBlob(blob, filename);
       trackEvent('export_pdf_signed', {
         signatures: placements.length,
         watermark: wmToggle.checked,
         pageNumbers: pgToggle.checked,
       });
-      showToast(`Exported ${baseName}.pdf (${formatBytes(bytes.byteLength)})`);
+      showToast(`Exported ${filename} (${formatBytes(blob.size)})`);
     } catch (err) {
       console.error(err);
       showToast('Could not export signed PDF.');
@@ -548,6 +561,28 @@ export function initPdfSign() {
       exportBtn.textContent = prevText;
     }
   });
+
+  async function sendToTool(targetRoute, btn) {
+    if (!rawPdfBytes || !window.PDFLib) return;
+    const prev = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Preparing…';
+    try {
+      const { file } = await buildSignedPdfFile();
+      await handoffFile(targetRoute, file, 'pdf-sign');
+    } catch (err) {
+      console.error(err);
+      showToast('Could not prepare signed PDF for handoff.');
+    } finally {
+      btn.textContent = prev;
+      btn.disabled = false;
+    }
+  }
+
+  if (chainCompressBtn) chainCompressBtn.addEventListener('click', () => sendToTool('compress-studio', chainCompressBtn));
+  if (chainReaderBtn) chainReaderBtn.addEventListener('click', () => sendToTool('pdf-reader', chainReaderBtn));
+
+  registerToolLoader('pdf-sign', (file) => loadPdf(file));
 
   initDrawPad();
   updateTypePreview();

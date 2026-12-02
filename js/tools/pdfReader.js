@@ -1,4 +1,5 @@
 import { formatBytes, showToast, bindDropzone, loadPdfJs, trackEvent } from '../utils.js';
+import { registerToolLoader, handoffFile } from '../handoff.js';
 
 export function initPdfReader() {
   const dropzone = document.getElementById('reader-dropzone');
@@ -23,7 +24,10 @@ export function initPdfReader() {
   const rotateBtn = document.getElementById('reader-rotate');
   const invertBtn = document.getElementById('reader-invert');
   const openNewBtn = document.getElementById('reader-open-new');
+  const chainSignBtn = document.getElementById('reader-chain-sign');
+  const chainCompressBtn = document.getElementById('reader-chain-compress');
 
+  let currentFile = null;
   let pdfDoc = null;
   let currentPage = 1;
   let scale = 1.25;
@@ -99,6 +103,7 @@ export function initPdfReader() {
   });
 
   async function openPdf(file) {
+    currentFile = file;
     showToast(`Opening ${file.name}…`);
     try {
       const pdfjsLib = await loadPdfJs();
@@ -211,4 +216,17 @@ export function initPdfReader() {
       }
     }
   }
+
+  if (chainSignBtn) {
+    chainSignBtn.addEventListener('click', () => {
+      if (currentFile) handoffFile('pdf-sign', currentFile, 'pdf-reader');
+    });
+  }
+  if (chainCompressBtn) {
+    chainCompressBtn.addEventListener('click', () => {
+      if (currentFile) handoffFile('compress-studio', currentFile, 'pdf-reader');
+    });
+  }
+
+  registerToolLoader('pdf-reader', (file) => openPdf(file));
 }

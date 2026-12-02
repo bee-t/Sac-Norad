@@ -1,4 +1,5 @@
 import { showToast, trackEvent } from './utils.js';
+import { registerRouter } from './handoff.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';
@@ -49,6 +50,8 @@ function navigate(route, pushHash = true) {
 }
 
 function initRouting() {
+  registerRouter(navigate);
+
   document.addEventListener('click', (e) => {
     const trigger = e.target.closest('[data-route]');
     if (!trigger) return;

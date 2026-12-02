@@ -8,6 +8,7 @@ import {
   loadImageElement,
   trackEvent,
 } from '../utils.js';
+import { handoffFile } from '../handoff.js';
 
 const PAGE_SIZES = {
   a4: [595.28, 841.89],
@@ -24,6 +25,9 @@ export function initImagesToPdf() {
   const addMoreBtn = document.getElementById('imgpdf-add-more');
   const clearBtn = document.getElementById('imgpdf-clear');
   const exportBtn = document.getElementById('imgpdf-export');
+  const chainCompressBtn = document.getElementById('imgpdf-chain-compress');
+  const chainSignBtn = document.getElementById('imgpdf-chain-sign');
+  const chainReaderBtn = document.getElementById('imgpdf-chain-reader');
   const filenameInput = document.getElementById('imgpdf-filename');
   const pageSizeSelect = document.getElementById('imgpdf-size');
   const orientationSelect = document.getElementById('imgpdf-orientation');
@@ -91,6 +95,9 @@ export function initImagesToPdf() {
     workspace.classList.toggle('hidden', !hasItems);
     dropzone.classList.toggle('compact', hasItems);
     exportBtn.disabled = !hasItems;
+    [chainCompressBtn, chainSignBtn, chainReaderBtn].forEach((b) => {
+      if (b) b.disabled = !hasItems;
+    });
     countEl.textContent = `${items.length} page${items.length === 1 ? '' : 's'} · Drag cards to reorder`;
 
     grid.innerHTML = '';
@@ -202,6 +209,57 @@ export function initImagesToPdf() {
     };
   }
 
+  async function buildPdfFile() {
+    const { PDFDocument } = window.PDFLib;
+    const pdfDoc = await PDFDocument.create();
+    pdfDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
+
+    const sizeKey = pageSizeSelect.value;
+    const orient = orientationSelect.value;
+    const margin = Number(marginSelect.value) || 0;
+    const quality = Math.max(0.4, Math.min(1, Number(qualityInput.value) / 100));
+
+    for (const item of items) {
+      const { bytes, width, height } = await renderRotatedBytes(item, quality);
+      const embedded = await pdfDoc.embedJpg(bytes);
+
+      let pageW;
+      let pageH;
+
+      if (sizeKey === 'fit') {
+        const pxToPt = 0.75;
+        pageW = width * pxToPt + margin * 2;
+        pageH = height * pxToPt + margin * 2;
+      } else {
+        const [baseW, baseH] = PAGE_SIZES[sizeKey] || PAGE_SIZES.a4;
+        const isLandscape =
+          orient === 'landscape' || (orient === 'auto' && width > height);
+        pageW = isLandscape ? baseH : baseW;
+        pageH = isLandscape ? baseW : baseH;
+      }
+
+      const page = pdfDoc.addPage([pageW, pageH]);
+      const availW = Math.max(10, pageW - margin * 2);
+      const availH = Math.max(10, pageH - margin * 2);
+      const scale = Math.min(availW / width, availH / height);
+      const drawW = width * scale;
+      const drawH = height * scale;
+
+      page.drawImage(embedded, {
+        x: (pageW - drawW) / 2,
+        y: (pageH - drawH) / 2,
+        width: drawW,
+        height: drawH,
+      });
+    }
+
+    const pdfBytes = await pdfDoc.save();
+    const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-images').replace(/\.pdf$/i, '');
+    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+    const file = new File([blob], `${baseName}.pdf`, { type: 'application/pdf' });
+    return { blob, file, filename: `${baseName}.pdf`, sizeKey };
+  }
+
   exportBtn.addEventListener('click', async () => {
     if (!items.length) return;
     if (!window.PDFLib) {
@@ -214,54 +272,10 @@ export function initImagesToPdf() {
     exportBtn.textContent = 'Building PDF…';
 
     try {
-      const { PDFDocument } = window.PDFLib;
-      const pdfDoc = await PDFDocument.create();
-      pdfDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
-
-      const sizeKey = pageSizeSelect.value;
-      const orient = orientationSelect.value;
-      const margin = Number(marginSelect.value) || 0;
-      const quality = Math.max(0.4, Math.min(1, Number(qualityInput.value) / 100));
-
-      for (const item of items) {
-        const { bytes, width, height } = await renderRotatedBytes(item, quality);
-        const embedded = await pdfDoc.embedJpg(bytes);
-
-        let pageW;
-        let pageH;
-
-        if (sizeKey === 'fit') {
-          const pxToPt = 0.75;
-          pageW = width * pxToPt + margin * 2;
-          pageH = height * pxToPt + margin * 2;
-        } else {
-          const [baseW, baseH] = PAGE_SIZES[sizeKey] || PAGE_SIZES.a4;
-          const isLandscape =
-            orient === 'landscape' || (orient === 'auto' && width > height);
-          pageW = isLandscape ? baseH : baseW;
-          pageH = isLandscape ? baseW : baseH;
-        }
-
-        const page = pdfDoc.addPage([pageW, pageH]);
-        const availW = Math.max(10, pageW - margin * 2);
-        const availH = Math.max(10, pageH - margin * 2);
-        const scale = Math.min(availW / width, availH / height);
-        const drawW = width * scale;
-        const drawH = height * scale;
-
-        page.drawImage(embedded, {
-          x: (pageW - drawW) / 2,
-          y: (pageH - drawH) / 2,
-          width: drawW,
-          height: drawH,
-        });
-      }
-
-      const pdfBytes = await pdfDoc.save();
-      const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-images').replace(/\.pdf$/i, '');
-      downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `${baseName}.pdf`);
+      const { blob, filename, sizeKey } = await buildPdfFile();
+      downloadBlob(blob, filename);
       trackEvent('export_images_to_pdf', { pages: items.length, pageSize: sizeKey });
-      showToast(`Downloaded ${baseName}.pdf (${formatBytes(pdfBytes.byteLength)})`);
+      showToast(`Downloaded ${filename} (${formatBytes(blob.size)})`);
     } catch (err) {
       console.error(err);
       showToast('Failed to build PDF. Please check your images and try again.');
@@ -270,4 +284,25 @@ export function initImagesToPdf() {
       exportBtn.textContent = originalText;
     }
   });
+
+  async function sendToTool(targetRoute, btn) {
+    if (!items.length || !window.PDFLib) return;
+    const prev = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Preparing…';
+    try {
+      const { file } = await buildPdfFile();
+      await handoffFile(targetRoute, file, 'images-to-pdf');
+    } catch (err) {
+      console.error(err);
+      showToast('Could not prepare PDF for handoff.');
+    } finally {
+      btn.textContent = prev;
+      btn.disabled = !items.length;
+    }
+  }
+
+  if (chainCompressBtn) chainCompressBtn.addEventListener('click', () => sendToTool('compress-studio', chainCompressBtn));
+  if (chainSignBtn) chainSignBtn.addEventListener('click', () => sendToTool('pdf-sign', chainSignBtn));
+  if (chainReaderBtn) chainReaderBtn.addEventListener('click', () => sendToTool('pdf-reader', chainReaderBtn));
 }

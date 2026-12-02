@@ -9,6 +9,7 @@ import {
   loadPdfJs,
   trackEvent,
 } from '../utils.js';
+import { registerToolLoader, handoffFile } from '../handoff.js';
 
 const PDF_PRESETS = {
   lossless: { label: 'Lossless Structure Clean', dpi: null, quality: null },
@@ -70,6 +71,8 @@ export function initCompressStudio() {
   const pdfFilename = document.getElementById('comp-pdf-filename');
   const pdfRunBtn = document.getElementById('comp-pdf-run');
   const pdfDownloadBtn = document.getElementById('comp-pdf-download');
+  const pdfChainSignBtn = document.getElementById('comp-pdf-chain-sign');
+  const pdfChainReaderBtn = document.getElementById('comp-pdf-chain-reader');
   const pdfProgressWrap = document.getElementById('comp-pdf-progress-wrap');
   const pdfProgressFill = document.getElementById('comp-pdf-progress-fill');
   const pdfStatusEl = document.getElementById('comp-pdf-status');
@@ -124,6 +127,9 @@ export function initCompressStudio() {
   async function loadPdfForCompression(file) {
     compressedPdfBlob = null;
     pdfDownloadBtn.disabled = true;
+    [pdfChainSignBtn, pdfChainReaderBtn].forEach((b) => {
+      if (b) b.disabled = true;
+    });
     pdfResultCard.classList.add('hidden');
     pdfStatusEl.textContent = 'Reading PDF…';
 
@@ -397,6 +403,9 @@ export function initCompressStudio() {
       pdfStatusEl.textContent = `Output ready: ${formatMbDetail(finalBytes.byteLength)}`;
       pdfResultCard.classList.remove('hidden');
       pdfDownloadBtn.disabled = false;
+      [pdfChainSignBtn, pdfChainReaderBtn].forEach((b) => {
+        if (b) b.disabled = false;
+      });
 
       trackEvent('compress_pdf', { mode, savedPct: Math.max(0, savedPct) });
       showToast(`Output ready: ${formatMbDetail(finalBytes.byteLength)}`);
@@ -419,6 +428,31 @@ export function initCompressStudio() {
     const base = sanitizeFilename(pdfFilename.value, 'sac-norad-compressed').replace(/\.pdf$/i, '');
     downloadBlob(compressedPdfBlob, `${base}.pdf`);
     trackEvent('export_compressed_pdf', { mode: pdfModeSelect.value });
+  });
+
+  function makeCompressedFile() {
+    if (!compressedPdfBlob) return null;
+    const base = sanitizeFilename(pdfFilename.value, 'sac-norad-compressed').replace(/\.pdf$/i, '');
+    return new File([compressedPdfBlob], `${base}.pdf`, { type: 'application/pdf' });
+  }
+
+  if (pdfChainSignBtn) {
+    pdfChainSignBtn.addEventListener('click', () => {
+      const f = makeCompressedFile();
+      if (f) handoffFile('pdf-sign', f, 'compress-studio');
+    });
+  }
+
+  if (pdfChainReaderBtn) {
+    pdfChainReaderBtn.addEventListener('click', () => {
+      const f = makeCompressedFile();
+      if (f) handoffFile('pdf-reader', f, 'compress-studio');
+    });
+  }
+
+  registerToolLoader('compress-studio', (file) => {
+    setTab('pdf');
+    return loadPdfForCompression(file);
   });
 
   // =========================================================================

@@ -837,8 +837,65 @@ function buildSuites(ctx) {
             assertEqual(extractedText, sampleText, 'Bit-for-bit lossless round-trip content');
           },
         },
+      ],
+    },
+    {
+      name: '11. One-Click Tool Chaining & SEO Entry Pages (End-to-End)',
+      tests: [
         {
-          name: 'Zero uncaught runtime errors after running all 8 tools',
+          name: 'Chains Images → PDF straight into PDF Sign and then Compress Studio without re-upload',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="images-to-pdf"]').click();
+            ctx.doc.getElementById('imgpdf-clear').click();
+            const img = await makePngFile(ctx.win, 'chain-scan.png', 300, 400, '#0071e3', '#34c759');
+            dispatchFiles(ctx.win, ctx.doc.getElementById('imgpdf-input'), [img]);
+
+            await waitFor(
+              () => ctx.doc.querySelectorAll('#imgpdf-grid .page-card').length === 1,
+              6000,
+              40,
+              '1 image loaded for chaining'
+            );
+
+            ctx.doc.getElementById('imgpdf-filename').value = 'chain-demo';
+            ctx.doc.getElementById('imgpdf-chain-sign').click();
+
+            await waitFor(
+              () => ctx.doc.getElementById('view-pdf-sign').classList.contains('active') &&
+                ctx.doc.getElementById('sign-doc-meta').textContent.includes('chain-demo.pdf'),
+              12000,
+              60,
+              'PDF handed off to PDF Sign'
+            );
+
+            ctx.doc.getElementById('sign-chain-compress').click();
+
+            await waitFor(
+              () => ctx.doc.getElementById('view-compress-studio').classList.contains('active') &&
+                ctx.doc.getElementById('comp-pdf-name').textContent === 'chain-demo-signed.pdf',
+              12000,
+              60,
+              'Signed PDF handed off to Compress Studio'
+            );
+          },
+        },
+        {
+          name: 'Dedicated SEO landing pages and 9-URL sitemap.xml are valid',
+          fn: async () => {
+            const compRes = await fetch('./compress-pdf/index.html');
+            assertEqual(compRes.status, 200, 'compress-pdf page status');
+            const compHtml = await compRes.text();
+            assert(compHtml.includes('Compress PDF Under 2 MB'), 'Tailored SEO title missing');
+
+            const mapRes = await fetch('./sitemap.xml');
+            assertEqual(mapRes.status, 200, 'sitemap.xml status');
+            const mapXml = await mapRes.text();
+            const urlCount = (mapXml.match(/<loc>/g) || []).length;
+            assertEqual(urlCount, 9, 'sitemap.xml URL count');
+          },
+        },
+        {
+          name: 'Zero uncaught runtime errors after running all 8 tools & tool chaining',
           fn: () => {
             assertEqual(
               ctx.errors.length,

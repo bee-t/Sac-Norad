@@ -8,6 +8,7 @@ import {
   loadPdfJs,
   trackEvent,
 } from '../utils.js';
+import { registerToolLoader, handoffFile } from '../handoff.js';
 
 export function initPdfStudio() {
   const dropzone = document.getElementById('pdfstudio-dropzone');
@@ -21,6 +22,9 @@ export function initPdfStudio() {
   const selectNoneBtn = document.getElementById('pdfstudio-select-none');
   const exportMergeBtn = document.getElementById('pdfstudio-export-merge');
   const exportSplitBtn = document.getElementById('pdfstudio-export-split');
+  const chainCompressBtn = document.getElementById('pdfstudio-chain-compress');
+  const chainSignBtn = document.getElementById('pdfstudio-chain-sign');
+  const chainReaderBtn = document.getElementById('pdfstudio-chain-reader');
   const filenameInput = document.getElementById('pdfstudio-filename');
   const rangeInput = document.getElementById('pdfstudio-range');
   const applyRangeBtn = document.getElementById('pdfstudio-apply-range');
@@ -143,6 +147,9 @@ export function initPdfStudio() {
     dropzone.classList.toggle('compact', hasPages);
     exportMergeBtn.disabled = selectedCount === 0;
     exportSplitBtn.disabled = selectedCount === 0;
+    [chainCompressBtn, chainSignBtn, chainReaderBtn].forEach((b) => {
+      if (b) b.disabled = selectedCount === 0;
+    });
 
     countEl.textContent = `${selectedCount} of ${pages.length} page${pages.length === 1 ? '' : 's'} selected · Drag to reorder`;
     grid.innerHTML = '';
@@ -242,6 +249,29 @@ export function initPdfStudio() {
     return loaded;
   }
 
+  async function buildMergedPdfFile(selected) {
+    const { PDFDocument, degrees } = window.PDFLib;
+    const loadedDocs = await loadPdfLibDocs(selected);
+    const outDoc = await PDFDocument.create();
+    outDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
+
+    for (const p of selected) {
+      const srcDoc = loadedDocs.get(p.docId);
+      const [copied] = await outDoc.copyPages(srcDoc, [p.pageIndex]);
+      if (p.rotation) {
+        const current = copied.getRotation().angle || 0;
+        copied.setRotation(degrees((current + p.rotation) % 360));
+      }
+      outDoc.addPage(copied);
+    }
+
+    const bytes = await outDoc.save();
+    const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-merged').replace(/\.pdf$/i, '');
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const file = new File([blob], `${baseName}.pdf`, { type: 'application/pdf' });
+    return { blob, file, filename: `${baseName}.pdf` };
+  }
+
   exportMergeBtn.addEventListener('click', async () => {
     const selected = pages.filter((p) => p.selected);
     if (!selected.length || !window.PDFLib) return;
@@ -251,26 +281,10 @@ export function initPdfStudio() {
     exportMergeBtn.textContent = 'Exporting…';
 
     try {
-      const { PDFDocument, degrees } = window.PDFLib;
-      const loadedDocs = await loadPdfLibDocs(selected);
-      const outDoc = await PDFDocument.create();
-      outDoc.setCreator('Sac-Norad — Local File Studio (sac-norad.net)');
-
-      for (const p of selected) {
-        const srcDoc = loadedDocs.get(p.docId);
-        const [copied] = await outDoc.copyPages(srcDoc, [p.pageIndex]);
-        if (p.rotation) {
-          const current = copied.getRotation().angle || 0;
-          copied.setRotation(degrees((current + p.rotation) % 360));
-        }
-        outDoc.addPage(copied);
-      }
-
-      const bytes = await outDoc.save();
-      const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-merged').replace(/\.pdf$/i, '');
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${baseName}.pdf`);
+      const { blob, filename } = await buildMergedPdfFile(selected);
+      downloadBlob(blob, filename);
       trackEvent('export_pdf_merge', { pages: selected.length });
-      showToast(`Exported ${baseName}.pdf (${formatBytes(bytes.byteLength)})`);
+      showToast(`Exported ${filename} (${formatBytes(blob.size)})`);
     } catch (err) {
       console.error(err);
       showToast('Could not export PDF. Please try again.');
@@ -279,6 +293,30 @@ export function initPdfStudio() {
       render();
     }
   });
+
+  async function sendToTool(targetRoute, btn) {
+    const selected = pages.filter((p) => p.selected);
+    if (!selected.length || !window.PDFLib) return;
+    const prev = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Preparing…';
+    try {
+      const { file } = await buildMergedPdfFile(selected);
+      await handoffFile(targetRoute, file, 'pdf-studio');
+    } catch (err) {
+      console.error(err);
+      showToast('Could not prepare PDF for handoff.');
+    } finally {
+      btn.textContent = prev;
+      render();
+    }
+  }
+
+  if (chainCompressBtn) chainCompressBtn.addEventListener('click', () => sendToTool('compress-studio', chainCompressBtn));
+  if (chainSignBtn) chainSignBtn.addEventListener('click', () => sendToTool('pdf-sign', chainSignBtn));
+  if (chainReaderBtn) chainReaderBtn.addEventListener('click', () => sendToTool('pdf-reader', chainReaderBtn));
+
+  registerToolLoader('pdf-studio', (file) => addPdfFiles([file]));
 
   exportSplitBtn.addEventListener('click', async () => {
     const selected = pages.filter((p) => p.selected);
