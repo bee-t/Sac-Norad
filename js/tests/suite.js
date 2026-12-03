@@ -284,10 +284,18 @@ function buildSuites(ctx) {
             ctx.doc.getElementById('privacy-close-btn').click();
             assert(ctx.doc.getElementById('privacy-modal').classList.contains('hidden'), 'Privacy modal did not close');
 
-            // 9-language UI switcher + RTL toggle (ES -> AR -> EN)
+            // 10-language UI switcher + Finnish + RTL toggle (FI -> ES -> UR -> EN)
             ctx.doc.getElementById('lang-btn').click();
             const langOpts = ctx.doc.querySelectorAll('#lang-menu .lang-option');
-            assertEqual(langOpts.length, 9, 'Expected 9 languages in switcher');
+            assertEqual(langOpts.length, 10, 'Expected 10 languages in switcher');
+            ctx.doc.querySelector('#lang-menu .lang-option[data-lang="fi"]').click();
+            assertEqual(ctx.doc.documentElement.lang, 'fi', 'HTML lang should switch to fi');
+            assertEqual(ctx.doc.documentElement.dir, 'ltr', 'Finnish should remain LTR');
+            assertEqual(ctx.doc.getElementById('lang-code').textContent, 'FI', 'Lang code badge FI');
+            const fiDropTitle = ctx.doc.querySelector('#imgpdf-dropzone .dropzone-title')?.textContent || '';
+            assert(fiDropTitle.includes('Pudota'), `Expected Finnish dropzone translation, got "${fiDropTitle}"`);
+
+            ctx.doc.getElementById('lang-btn').click();
             ctx.doc.querySelector('#lang-menu .lang-option[data-lang="es"]').click();
             assertEqual(ctx.doc.documentElement.lang, 'es', 'HTML lang should switch to es');
             assertEqual(ctx.doc.documentElement.dir, 'ltr', 'Spanish should remain LTR');
