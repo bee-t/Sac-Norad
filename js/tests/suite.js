@@ -302,6 +302,21 @@ function buildSuites(ctx) {
             ctx.doc.querySelector('#lang-menu .lang-option[data-lang="en"]').click();
             assertEqual(ctx.doc.documentElement.lang, 'en', 'HTML lang restored to en');
             assertEqual(ctx.doc.documentElement.dir, 'ltr', 'English restored to LTR');
+
+            // Collapsible left Studio Rail: hidden on Overview, visible & expandable inside studios
+            const rail = ctx.doc.getElementById('studio-rail');
+            assert(rail.classList.contains('hidden'), 'Studio rail should be hidden on Overview');
+            ctx.doc.querySelector('.nav-link[data-route="pdf-studio"]').click();
+            assert(!rail.classList.contains('hidden'), 'Studio rail should appear inside studios');
+            assertEqual(rail.querySelectorAll('.rail-item').length, 15, 'Studio rail should list all 15 studios');
+            ctx.doc.getElementById('rail-toggle-btn').click();
+            assert(rail.classList.contains('expanded'), 'Studio rail should expand on toggle');
+            rail.querySelector('.rail-item[data-route="file-vault"]').click();
+            assert(ctx.doc.getElementById('view-file-vault').classList.contains('active'), 'Studio rail should switch to File Vault');
+            if (rail.classList.contains('expanded')) ctx.doc.getElementById('rail-toggle-btn').click();
+            assert(!rail.classList.contains('expanded'), 'Studio rail should collapse cleanly');
+            ctx.doc.querySelector('.nav-link[data-route="overview"]').click();
+            assert(rail.classList.contains('hidden'), 'Studio rail should hide again on Overview');
           },
         },
         {

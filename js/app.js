@@ -1,5 +1,6 @@
 import { showToast, trackEvent, preloadForRoute } from './utils.js';
 import { initI18n, getLocalizedTitle, t } from './i18n.js';
+import { initStudioRail } from './studioRail.js';
 import { registerRouter } from './handoff.js';
 import { initSpotlightAndUniversalDrop } from './spotlight.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
@@ -306,6 +307,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initPwa();
   initPlatformShortcuts();
   initNavMenus();
+  initStudioRail(navigate);
   initPrivacyModal();
   initRouting();
   initImagesToPdf();

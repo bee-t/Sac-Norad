@@ -678,6 +678,13 @@ export function applyLanguage(code, persist = true) {
       if (h1) h1.textContent = name;
       if (p) p.textContent = longDesc;
     }
+
+    const railItem = document.querySelector(`#studio-rail .rail-item[data-route="${route}"]`);
+    if (railItem) {
+      railItem.title = name;
+      const rl = railItem.querySelector('.rail-label');
+      if (rl) rl.textContent = name;
+    }
   });
 
   // 5. Sync language button & menu checkmarks
@@ -690,6 +697,7 @@ export function applyLanguage(code, persist = true) {
   // Update active route document.title
   const currentRoute = window.location.hash.replace(/^#/, '') || 'overview';
   document.title = getLocalizedTitle(currentRoute);
+  window.dispatchEvent(new CustomEvent('sac-norad:lang', { detail: { lang: meta.code } }));
 }
 
 export function initI18n() {
