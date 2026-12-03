@@ -28,6 +28,7 @@ const ROUTE_TITLES = {
   'data-studio': 'Data Studio (JSON, CSV & Diff) — Sac-Norad',
   'dev-studio': 'Dev Studio (JWT, Regex, Base64 & SHA-256) — Sac-Norad',
   'qr-studio': 'QR & Wi-Fi Card Studio — Sac-Norad',
+  contact: 'Contact — Sac-Norad',
 };
 
 const ROUTES = new Set(Object.keys(ROUTE_TITLES));
@@ -184,6 +185,8 @@ function initPrivacyModal() {
   }
 
   pill.addEventListener('click', open);
+  document.getElementById('footer-privacy-btn')?.addEventListener('click', open);
+  document.getElementById('contact-open-privacy')?.addEventListener('click', open);
   if (closeBtn) closeBtn.addEventListener('click', close);
   modal.addEventListener('click', (e) => {
     if (e.target === modal) close();
@@ -191,6 +194,18 @@ function initPrivacyModal() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
   });
+
+  const copyEmailBtn = document.getElementById('contact-copy-email');
+  if (copyEmailBtn) {
+    copyEmailBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('abtcr7@gmail.com');
+        showToast('Copied abtcr7@gmail.com to clipboard');
+      } catch {
+        showToast('Email: abtcr7@gmail.com');
+      }
+    });
+  }
 }
 
 function initTheme() {

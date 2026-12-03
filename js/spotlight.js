@@ -124,6 +124,14 @@ const COMMANDS = [
     },
   },
   {
+    id: 'contact',
+    title: 'Contact & Request a Studio',
+    desc: 'Report a bug, request a local tool, or reach @eaybee_tahir on X / email',
+    kicker: 'Contact',
+    keywords: 'contact email bug report feedback feature request twitter x github help support',
+    action: (nav) => nav('contact'),
+  },
+  {
     id: 'toggle-theme',
     title: 'Toggle Dark / Light Appearance',
     desc: 'Switch Sac-Norad between Apple Light and Dark mode',

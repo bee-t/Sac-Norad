@@ -2645,6 +2645,123 @@ img, canvas, svg {
   color: #1d1d1f;
 }
 
+/* Contact View & Footer Links */
+.contact-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.contact-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 26px;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+}
+
+.contact-card-title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.contact-card-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.contact-card-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.contact-link,
+.contact-link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.contact-link:hover,
+.contact-link-btn:hover {
+  text-decoration: underline;
+}
+
+.contact-link.muted {
+  color: var(--text-secondary);
+}
+
+.contact-note {
+  margin-top: 28px;
+  padding: 18px 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.footer-link,
+.footer-link-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.16s var(--ease-apple);
+}
+
+.footer-link:hover,
+.footer-link-btn:hover {
+  color: var(--text-primary);
+}
+
+.footer-sep {
+  color: var(--text-tertiary);
+}
+
 .site-footer {
   border-top: 1px solid var(--border-hairline);
   background: var(--bg-subtle);
@@ -2672,7 +2789,8 @@ img, canvas, svg {
    Responsive
    ========================================================================== */
 @media (max-width: 960px) {
-  .whats-new-grid {
+  .whats-new-grid,
+  .contact-grid {
     grid-template-columns: 1fr;
   }
 

@@ -269,6 +269,12 @@ function buildSuites(ctx) {
               }
             }
 
+            // Contact view reachable from footer
+            ctx.doc.querySelector('.footer-link-btn[data-route="contact"]').click();
+            assert(ctx.doc.getElementById('view-contact').classList.contains('active'), 'Contact view did not open');
+            assert(ctx.doc.title.includes('Contact'), 'Contact tab title missing');
+            ctx.doc.querySelector('.nav-link[data-route="overview"]').click();
+
             // Interactive 100% Local Privacy Proof modal
             ctx.doc.getElementById('privacy-pill').click();
             assert(!ctx.doc.getElementById('privacy-modal').classList.contains('hidden'), 'Privacy modal did not open');
@@ -922,14 +928,14 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Dedicated SEO landing pages and 14-URL sitemap.xml are valid',
+          name: 'Dedicated SEO landing pages and 15-URL sitemap.xml are valid',
           fn: async () => {
             const compRes = await fetch('./compress-pdf/index.html');
             assertEqual(compRes.status, 200, 'compress-pdf page status');
             const compHtml = await compRes.text();
             assert(compHtml.includes('Compress PDF Under 2 MB'), 'Tailored SEO title missing');
 
-            for (const slug of ['redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools']) {
+            for (const slug of ['redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools', 'contact']) {
               const r = await fetch(`./${slug}/index.html`);
               assertEqual(r.status, 200, `${slug} page status`);
               const txt = await r.text();
@@ -941,7 +947,7 @@ function buildSuites(ctx) {
             assertEqual(mapRes.status, 200, 'sitemap.xml status');
             const mapXml = await mapRes.text();
             const urlCount = (mapXml.match(/<loc>/g) || []).length;
-            assertEqual(urlCount, 14, 'sitemap.xml URL count');
+            assertEqual(urlCount, 15, 'sitemap.xml URL count');
           },
         },
       ],
