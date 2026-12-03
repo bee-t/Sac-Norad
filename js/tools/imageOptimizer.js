@@ -28,6 +28,7 @@ export function initImageOptimizer() {
   const qualityVal = document.getElementById('opt-quality-val');
   const qualityField = document.getElementById('opt-quality-field');
   const maxWidthInput = document.getElementById('opt-max-width');
+  const cropPresetSelect = document.getElementById('opt-crop-preset');
   const targetKbInput = document.getElementById('opt-target-kb');
   const addMoreBtn = document.getElementById('opt-add-more');
   const clearBtn = document.getElementById('opt-clear');
@@ -80,6 +81,7 @@ export function initImageOptimizer() {
   formatSelect.addEventListener('change', scheduleReprocess);
   qualityInput.addEventListener('input', scheduleReprocess);
   maxWidthInput.addEventListener('input', scheduleReprocess);
+  if (cropPresetSelect) cropPresetSelect.addEventListener('change', scheduleReprocess);
   if (targetKbInput) targetKbInput.addEventListener('input', scheduleReprocess);
 
   async function addFiles(fileList) {
@@ -118,7 +120,33 @@ export function initImageOptimizer() {
     showToast(`Optimized ${valid.length} image${valid.length > 1 ? 's' : ''}`);
   }
 
-  function encodeCanvas(img, w, h, mime, quality, lossy) {
+  function computeCropRect(origW, origH, preset) {
+    const ratios = {
+      '16:9': 16 / 9,
+      '1:1': 1,
+      '4:5': 4 / 5,
+      passport: 35 / 45,
+      avatar: 1,
+    };
+    const r = ratios[preset];
+    if (!r) return { sx: 0, sy: 0, sw: origW, sh: origH, fixedW: null, fixedH: null };
+
+    const cur = origW / origH;
+    let sw = origW;
+    let sh = origH;
+    if (cur > r) {
+      sw = Math.round(origH * r);
+    } else {
+      sh = Math.round(origW / r);
+    }
+    const sx = Math.floor((origW - sw) / 2);
+    const sy = Math.floor((origH - sh) / 2);
+    const fixedW = preset === 'avatar' ? 400 : preset === 'passport' ? 413 : null;
+    const fixedH = preset === 'avatar' ? 400 : preset === 'passport' ? 531 : null;
+    return { sx, sy, sw, sh, fixedW, fixedH };
+  }
+
+  function encodeCanvas(img, crop, w, h, mime, quality, lossy) {
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -127,7 +155,7 @@ export function initImageOptimizer() {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, w, h);
     }
-    ctx.drawImage(img, 0, 0, w, h);
+    ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, w, h);
     // Re-encoding via Canvas automatically strips EXIF GPS & camera metadata
     return new Promise((resolve) => canvas.toBlob(resolve, mime, lossy ? quality : undefined));
   }
@@ -137,18 +165,20 @@ export function initImageOptimizer() {
     const meta = FORMAT_META[mime] || FORMAT_META['image/webp'];
     const quality = Math.max(0.1, Math.min(1, Number(qualityInput.value) / 100));
     const maxW = parseInt(maxWidthInput.value, 10);
+    const cropPreset = cropPresetSelect?.value || 'original';
+    const crop = computeCropRect(item.origW, item.origH, cropPreset);
     const targetKb = targetKbInput ? parseFloat(targetKbInput.value) : NaN;
     const targetBytes = Number.isFinite(targetKb) && targetKb >= 5 ? Math.round(targetKb * 1024) : null;
 
-    let targetW = item.origW;
-    let targetH = item.origH;
+    let targetW = crop.fixedW || crop.sw;
+    let targetH = crop.fixedH || crop.sh;
     if (Number.isFinite(maxW) && maxW >= 64 && targetW > maxW) {
       const ratio = maxW / targetW;
       targetW = maxW;
       targetH = Math.max(1, Math.round(targetH * ratio));
     }
 
-    let blob = await encodeCanvas(item.img, targetW, targetH, mime, quality, meta.lossy);
+    let blob = await encodeCanvas(item.img, crop, targetW, targetH, mime, quality, meta.lossy);
 
     // Optional Target Max Size (KB) binary-search solver
     if (targetBytes && blob && blob.size > targetBytes) {
@@ -157,14 +187,14 @@ export function initImageOptimizer() {
 
       for (let scaleStep = 0; scaleStep < 5; scaleStep++) {
         if (meta.lossy) {
-          const minBlob = await encodeCanvas(item.img, curW, curH, mime, 0.14, true);
+          const minBlob = await encodeCanvas(item.img, crop, curW, curH, mime, 0.14, true);
           if (minBlob && minBlob.size <= targetBytes) {
             let lo = 0.14;
             let hi = scaleStep === 0 ? quality : 0.9;
             let best = minBlob;
             for (let iter = 0; iter < 5; iter++) {
               const mid = (lo + hi) / 2;
-              const probe = await encodeCanvas(item.img, curW, curH, mime, mid, true);
+              const probe = await encodeCanvas(item.img, crop, curW, curH, mime, mid, true);
               if (probe && probe.size <= targetBytes) {
                 best = probe;
                 lo = mid;
@@ -179,7 +209,7 @@ export function initImageOptimizer() {
           }
           blob = minBlob || blob;
         } else {
-          const pngProbe = await encodeCanvas(item.img, curW, curH, mime, undefined, false);
+          const pngProbe = await encodeCanvas(item.img, crop, curW, curH, mime, undefined, false);
           if (pngProbe) {
             blob = pngProbe;
             targetW = curW;

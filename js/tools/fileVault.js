@@ -4,6 +4,7 @@ import {
   downloadBlob,
   showToast,
   bindDropzone,
+  ensureJsZip,
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader } from '../handoff.js';
@@ -183,19 +184,28 @@ export function initFileVault() {
   const lockOutName = document.getElementById('vault-lock-outname');
   const lockRunBtn = document.getElementById('vault-lock-run');
 
-  let lockFile = null;
+  let lockFiles = [];
 
   bindDropzone(lockDropzone, lockInput, (files) => {
-    if (files[0]) selectLockFile(files[0]);
+    if (files.length) selectLockFiles(files);
   });
 
   lockChangeBtn.addEventListener('click', () => lockInput.click());
 
-  function selectLockFile(file) {
-    lockFile = file;
-    lockNameEl.textContent = file.name;
-    lockMetaEl.textContent = `${formatBytes(file.size)} · Original filename & bytes will be encrypted`;
-    lockOutName.value = `${sanitizeFilename(file.name, 'protected')}.sacvault`;
+  function selectLockFiles(files) {
+    lockFiles = Array.from(files || []).filter(Boolean);
+    if (!lockFiles.length) return;
+    if (lockFiles.length === 1) {
+      const f = lockFiles[0];
+      lockNameEl.textContent = f.name;
+      lockMetaEl.textContent = `${formatBytes(f.size)} · Original filename & bytes will be encrypted`;
+      lockOutName.value = `${sanitizeFilename(f.name, 'protected')}.sacvault`;
+    } else {
+      const total = lockFiles.reduce((s, f) => s + f.size, 0);
+      lockNameEl.textContent = `${lockFiles.length} files selected (Batch Vault)`;
+      lockMetaEl.textContent = `${formatBytes(total)} · Auto-packed losslessly to ZIP, then encrypted with AES-256-GCM`;
+      lockOutName.value = 'sac-norad-bundle.zip.sacvault';
+    }
     lockDropzone.classList.add('compact');
     lockWorkspace.classList.remove('hidden');
     syncLockBtn();
@@ -206,7 +216,7 @@ export function initFileVault() {
     const st = evaluateStrength(pw);
     lockStrengthEl.textContent = st.label;
     lockStrengthEl.className = `badge ${st.cls}`;
-    lockRunBtn.disabled = !lockFile || pw.length < 4;
+    lockRunBtn.disabled = !lockFiles.length || pw.length < 4;
   }
 
   lockPassInput.addEventListener('input', syncLockBtn);
@@ -236,7 +246,7 @@ export function initFileVault() {
   });
 
   lockRunBtn.addEventListener('click', async () => {
-    if (!lockFile || lockPassInput.value.length < 4) return;
+    if (!lockFiles.length || lockPassInput.value.length < 4) return;
     if (!window.crypto?.subtle) {
       showToast('Web Crypto API requires HTTPS or localhost.');
       return;
@@ -244,14 +254,29 @@ export function initFileVault() {
 
     const prevText = lockRunBtn.textContent;
     lockRunBtn.disabled = true;
-    lockRunBtn.textContent = 'Encrypting (AES-256)…';
+    lockRunBtn.textContent = lockFiles.length > 1 ? 'Packing & Encrypting…' : 'Encrypting (AES-256)…';
 
     try {
-      const blob = await encryptFileAesGcm(lockFile, lockPassInput.value);
+      let targetFile = lockFiles[0];
+      if (lockFiles.length > 1) {
+        const JSZip = await ensureJsZip();
+        const zip = new JSZip();
+        const used = new Map();
+        for (const f of lockFiles) {
+          const count = (used.get(f.name) || 0) + 1;
+          used.set(f.name, count);
+          const name = count > 1 ? `${count}-${f.name}` : f.name;
+          zip.file(name, f);
+        }
+        const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+        targetFile = new File([zipBlob], 'sac-norad-bundle.zip', { type: 'application/zip' });
+      }
+
+      const blob = await encryptFileAesGcm(targetFile, lockPassInput.value);
       const outName = sanitizeFilename(lockOutName.value, 'protected.sacvault');
       const finalName = outName.endsWith('.sacvault') ? outName : `${outName}.sacvault`;
       downloadBlob(blob, finalName);
-      trackEvent('vault_encrypt');
+      trackEvent('vault_encrypt', { files: lockFiles.length });
       showToast(`Encrypted ${finalName} (${formatBytes(blob.size)})`);
     } catch (err) {
       console.error(err);
@@ -328,12 +353,12 @@ export function initFileVault() {
   registerToolLoader('file-vault', (files, opts = {}) => {
     const f = files[0];
     if (!f) return;
-    if (opts.tab === 'unlock' || f.name.toLowerCase().endsWith('.sacvault')) {
+    if (files.length === 1 && (opts.tab === 'unlock' || f.name.toLowerCase().endsWith('.sacvault'))) {
       setTab('unlock');
       selectUnlockFile(f);
     } else {
       setTab('lock');
-      selectLockFile(f);
+      selectLockFiles(files);
     }
   });
 }

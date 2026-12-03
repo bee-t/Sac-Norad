@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=16" />
+  <link rel="stylesheet" href="./css/styles.css?v=17" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -82,7 +82,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=16"></script>
+  <script type="module" src="./js/app.js?v=17"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -122,6 +122,10 @@
               <span class="nav-drop-title">PDF Reader</span>
               <span class="nav-drop-sub">High-DPI viewer &amp; Night Mode</span>
             </button>
+            <button type="button" class="nav-link nav-drop-item" data-route="invoice-studio" role="menuitem">
+              <span class="nav-drop-title">Invoice Studio</span>
+              <span class="nav-drop-sub">Clean A4/Letter invoices &amp; receipts PDF</span>
+            </button>
           </div>
         </div>
 
@@ -155,6 +159,14 @@
             <button type="button" class="nav-link nav-drop-item" data-route="audio-studio" role="menuitem">
               <span class="nav-drop-title">Audio Studio</span>
               <span class="nav-drop-sub">Extract video audio, trim, WAV &amp; MP3</span>
+            </button>
+            <button type="button" class="nav-link nav-drop-item" data-route="screen-recorder" role="menuitem">
+              <span class="nav-drop-title">Screen Recorder</span>
+              <span class="nav-drop-sub">Capture screen, tab or mic locally</span>
+            </button>
+            <button type="button" class="nav-link nav-drop-item" data-route="ocr-studio" role="menuitem">
+              <span class="nav-drop-title">OCR Studio</span>
+              <span class="nav-drop-sub">Extract text from images &amp; scanned PDFs</span>
             </button>
             <button type="button" class="nav-link nav-drop-item" data-route="qr-studio" role="menuitem">
               <span class="nav-drop-title">QR &amp; Wi-Fi Studio</span>
@@ -219,12 +231,12 @@
           <div class="hero-eyebrow">Private by Design · Zero Uploads</div>
           <h1 class="hero-title">Your files.<br />Processed right here.</h1>
           <p class="hero-subtitle">
-            Twelve browser-native studios for PDFs, redaction, AES-256 encryption, images, audio, data &amp; dev tools.
+            Fifteen browser-native studios for PDFs, OCR, invoices, screen capture, redaction, AES-256 encryption, images, audio, data &amp; dev tools.
             Fast, offline-ready, free forever — your files never leave your device.
           </p>
           <div class="hero-cta">
             <button type="button" class="btn btn-primary" data-route="images-to-pdf">Start with Images to PDF</button>
-            <a href="#studio-tools" class="btn btn-secondary">Explore all 12 tools</a>
+            <a href="#studio-tools" class="btn btn-secondary">Explore all 15 tools</a>
           </div>
 
           <div id="universal-dropzone" class="universal-drop" tabindex="0" role="button" aria-label="Drop any file to auto-open the right tool">
@@ -252,45 +264,41 @@
             <span class="whats-new-sub">3 new local studios</span>
           </div>
           <div class="whats-new-grid">
-            <button type="button" class="whats-new-card" data-route="file-vault">
-              <span class="whats-new-icon emerald">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                </svg>
-              </span>
-              <span class="whats-new-body">
-                <span class="whats-new-title">File Vault</span>
-                <span class="whats-new-desc">AES-256 file encryption</span>
-              </span>
-              <span class="whats-new-arrow">→</span>
-            </button>
-
-            <button type="button" class="whats-new-card" data-route="data-studio">
+            <button type="button" class="whats-new-card" data-route="ocr-studio">
               <span class="whats-new-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <ellipse cx="12" cy="5" rx="9" ry="3"/>
-                  <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
-                  <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                  <path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="16" x2="15" y2="16"/>
                 </svg>
               </span>
               <span class="whats-new-body">
-                <span class="whats-new-title">Data Studio</span>
-                <span class="whats-new-desc">JSON, CSV &amp; Diff</span>
+                <span class="whats-new-title">OCR Studio</span>
+                <span class="whats-new-desc">Image &amp; scanned PDF to text</span>
               </span>
               <span class="whats-new-arrow">→</span>
             </button>
 
-            <button type="button" class="whats-new-card" data-route="dev-studio">
-              <span class="whats-new-icon purple">
+            <button type="button" class="whats-new-card" data-route="invoice-studio">
+              <span class="whats-new-icon emerald">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="16 18 22 12 16 6"/>
-                  <polyline points="8 6 2 12 8 18"/>
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 2-1.3V8z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>
                 </svg>
               </span>
               <span class="whats-new-body">
-                <span class="whats-new-title">Dev Studio</span>
-                <span class="whats-new-desc">JWT, Regex, Base64 &amp; SHA</span>
+                <span class="whats-new-title">Invoice Studio</span>
+                <span class="whats-new-desc">Clean A4 invoices &amp; receipts PDF</span>
+              </span>
+              <span class="whats-new-arrow">→</span>
+            </button>
+
+            <button type="button" class="whats-new-card" data-route="screen-recorder">
+              <span class="whats-new-icon purple">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="4" width="20" height="14" rx="2"/><circle cx="12" cy="11" r="3"/><line x1="8" y1="21" x2="16" y2="21"/>
+                </svg>
+              </span>
+              <span class="whats-new-body">
+                <span class="whats-new-title">Screen Recorder</span>
+                <span class="whats-new-desc">Local screen, tab &amp; mic capture</span>
               </span>
               <span class="whats-new-arrow">→</span>
             </button>
@@ -299,7 +307,7 @@
 
         <div id="studio-tools" class="bento-section">
           <div class="section-heading">
-            <h2>Twelve studios. One calm workspace.</h2>
+            <h2>Fifteen studios. One calm workspace.</h2>
             <p id="bento-shortcut-hint">Click any studio or press Ctrl+K to jump anywhere.</p>
           </div>
 
@@ -548,6 +556,63 @@
               </div>
               <div class="bento-footer">
                 <span>Open QR Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="ocr-studio">
+              <div>
+                <div class="bento-icon">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="16" x2="15" y2="16"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Recognition</div>
+                <h3 class="bento-title">OCR Studio</h3>
+                <p class="bento-desc">
+                  Extract copyable text from screenshots, receipts, and scanned PDFs 100% locally via WebAssembly OCR.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open OCR Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="invoice-studio">
+              <div>
+                <div class="bento-icon emerald">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 2-1.3V8z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Documents</div>
+                <h3 class="bento-title">Invoice Studio</h3>
+                <p class="bento-desc">
+                  Build clean freelancer invoices &amp; receipts with logo, tax/discount math, local draft auto-save, and crisp A4 PDF export.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Invoice Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="screen-recorder">
+              <div>
+                <div class="bento-icon rose">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="14" rx="2"/><circle cx="12" cy="11" r="3"/><line x1="8" y1="21" x2="16" y2="21"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Capture</div>
+                <h3 class="bento-title">Screen &amp; Mic Recorder</h3>
+                <p class="bento-desc">
+                  Record a screen, browser tab, or voice memo locally with zero installs, then save `.webm` or send straight to Audio Studio.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Recorder</span>
                 <span class="bento-arrow">→</span>
               </div>
             </button>
@@ -833,6 +898,9 @@
               <button type="button" id="pdfstudio-export-images" class="btn btn-secondary" style="width:100%;" disabled>
                 Export Selected as Images
               </button>
+              <button type="button" id="pdfstudio-extract-text" class="btn btn-ghost" style="width:100%;margin-top:8px;" disabled>
+                Extract Text (.txt)
+              </button>
             </div>
 
             <div class="chain-box">
@@ -1030,6 +1098,18 @@
                 <span id="opt-quality-val" class="field-value">82%</span>
               </label>
               <input id="opt-quality" class="range" type="range" min="10" max="100" value="82" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="opt-crop-preset">Crop &amp; Aspect Ratio</label>
+              <select id="opt-crop-preset" class="select">
+                <option value="original" selected>Original aspect ratio</option>
+                <option value="16:9">16:9 Widescreen (X / YouTube)</option>
+                <option value="1:1">1:1 Square (Instagram)</option>
+                <option value="4:5">4:5 Portrait</option>
+                <option value="passport">Passport (35×45 mm · 413×531)</option>
+                <option value="avatar">Avatar (400×400)</option>
+              </select>
             </div>
 
             <div class="field">
@@ -2002,17 +2082,17 @@
               </div>
               <div>
                 <p class="dropzone-title">Drop any file here to lock with AES-256</p>
-                <p class="dropzone-hint">Both the file contents and original filename are encrypted locally (PBKDF2 310k + AES-256-GCM).</p>
+                <p class="dropzone-hint">Drop 1 file or multiple files (auto-bundled to ZIP) — both filenames and bytes are encrypted locally with AES-256-GCM.</p>
               </div>
             </div>
-            <span class="btn btn-primary dropzone-cta">Choose File to Lock</span>
+            <span class="btn btn-primary dropzone-cta">Choose File(s) to Lock</span>
             <div class="dropzone-formats">
               <span class="format-chip">AES-256-GCM</span>
               <span class="format-chip">PBKDF2-SHA256</span>
-              <span class="format-chip">Hidden Filename</span>
+              <span class="format-chip">Batch Vault</span>
               <span class="format-chip">100% Offline</span>
             </div>
-            <input id="vault-lock-input" type="file" />
+            <input id="vault-lock-input" type="file" multiple />
           </div>
 
           <div class="tool-highlights">
@@ -2139,27 +2219,30 @@
           <p class="tool-subtitle">Format &amp; validate JSON, convert CSV ↔ JSON with live table previews, and compare text or config diffs locally.</p>
         </div>
 
-        <div class="comp-tabs-wrap">
+        <div class="comp-tabs-wrap" style="max-width:600px;">
           <div class="segmented">
-            <button type="button" id="data-tab-json" class="active">JSON Studio</button>
+            <button type="button" id="data-tab-json" class="active">JSON &amp; YAML</button>
             <button type="button" id="data-tab-csv">CSV ↔ JSON</button>
             <button type="button" id="data-tab-diff">Diff Checker</button>
+            <button type="button" id="data-tab-md">Markdown Studio</button>
           </div>
         </div>
 
-        <!-- TAB 1: JSON -->
+        <!-- TAB 1: JSON & YAML -->
         <div id="data-pane-json" class="panel-elevated">
           <div class="toolbar-row">
-            <span id="data-json-status" class="badge badge-neutral">Paste or drop JSON to validate</span>
+            <span id="data-json-status" class="badge badge-neutral">Paste or drop JSON or YAML</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" id="data-json-format" class="btn btn-primary btn-sm">Format (Pretty)</button>
+              <button type="button" id="data-json-format" class="btn btn-primary btn-sm">Format JSON</button>
               <button type="button" id="data-json-minify" class="btn btn-secondary btn-sm">Minify</button>
               <button type="button" id="data-json-sort" class="btn btn-secondary btn-sm">Sort Keys</button>
+              <button type="button" id="data-json-to-yaml" class="btn btn-secondary btn-sm">→ YAML</button>
+              <button type="button" id="data-yaml-to-json" class="btn btn-secondary btn-sm">YAML → JSON</button>
               <button type="button" id="data-json-copy" class="btn btn-ghost btn-sm">Copy</button>
-              <button type="button" id="data-json-download" class="btn btn-ghost btn-sm">Download .json</button>
+              <button type="button" id="data-json-download" class="btn btn-ghost btn-sm">Download</button>
             </div>
           </div>
-          <textarea id="data-json-input" class="code-area" style="min-height:320px;" spellcheck="false" placeholder='{"studio": "Sac-Norad", "local": true, "tools": 12}'></textarea>
+          <textarea id="data-json-input" class="code-area" style="min-height:320px;" spellcheck="false" placeholder='{"studio": "Sac-Norad", "local": true, "tools": 15}'></textarea>
         </div>
 
         <!-- TAB 2: CSV <-> JSON -->
@@ -2169,6 +2252,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" id="data-csv-to-json" class="btn btn-primary btn-sm">CSV → JSON</button>
               <button type="button" id="data-json-to-csv" class="btn btn-secondary btn-sm">JSON → CSV</button>
+              <button type="button" id="data-csv-to-md" class="btn btn-secondary btn-sm">→ Markdown Table</button>
               <button type="button" id="data-csv-copy" class="btn btn-ghost btn-sm">Copy Output</button>
               <button type="button" id="data-csv-download" class="btn btn-ghost btn-sm">Download</button>
             </div>
@@ -2204,6 +2288,36 @@
           </div>
           <div id="data-diff-output" class="diff-output hidden"></div>
         </div>
+
+        <!-- TAB 4: Live Markdown Studio -->
+        <div id="data-pane-md" class="panel-elevated hidden">
+          <div class="toolbar-row">
+            <span id="data-md-stats" class="grid-meta tabular">0 words · ~1 min read</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="data-md-copy-html" class="btn btn-ghost btn-sm">Copy HTML</button>
+              <button type="button" id="data-md-dl-html" class="btn btn-secondary btn-sm">Download .html</button>
+              <button type="button" id="data-md-print-pdf" class="btn btn-primary btn-sm">Print / Save PDF</button>
+            </div>
+          </div>
+          <div class="two-col-io">
+            <div>
+              <label class="field-label" for="data-md-input">Markdown</label>
+              <textarea id="data-md-input" class="code-area" style="min-height:320px;" spellcheck="true"># Sac-Norad Notes
+
+Write **clean Markdown** with zero cloud accounts.
+
+- Live preview &amp; reading time
+- Tables, `inline code`, and blockquotes
+- One-click **HTML** or **Print PDF** export
+
+> Everything stays 100% inside your browser.</textarea>
+            </div>
+            <div>
+              <span class="field-label">Live Document Preview</span>
+              <div id="data-md-preview" class="md-preview"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -2218,12 +2332,13 @@
           <p class="tool-subtitle">Inspect private JWTs, test regexes, encode Base64/URLs, hash files (SHA-256/512), and generate UUIDs—100% offline.</p>
         </div>
 
-        <div class="comp-tabs-wrap" style="max-width:620px;">
+        <div class="comp-tabs-wrap" style="max-width:740px;">
           <div class="segmented">
             <button type="button" id="dev-tab-codec" class="active">Base64 &amp; URL</button>
             <button type="button" id="dev-tab-jwt">JWT Inspector</button>
             <button type="button" id="dev-tab-regex">Regex Tester</button>
             <button type="button" id="dev-tab-hash">Hash · UUID · Time</button>
+            <button type="button" id="dev-tab-color">Color &amp; Cron</button>
           </div>
         </div>
 
@@ -2354,6 +2469,302 @@
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: WCAG Color Contrast & Cron Explainer -->
+        <div id="dev-pane-color" class="hidden">
+          <div class="two-col-io">
+            <div class="panel-elevated">
+              <div class="toolbar-row">
+                <h2 class="panel-title" style="margin:0;">WCAG Color Contrast</h2>
+                <strong id="dev-contrast-ratio" class="tabular" style="font-size:18px;">—</strong>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="field">
+                  <label class="field-label" for="dev-color-fg-hex">Text Color</label>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <input id="dev-color-fg" type="color" value="#1d1d1f" style="width:40px;height:36px;border:none;background:none;cursor:pointer;" />
+                    <input id="dev-color-fg-hex" class="input" style="font-family:var(--font-mono);" type="text" value="#1d1d1f" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="dev-color-bg-hex">Background</label>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <input id="dev-color-bg" type="color" value="#ffffff" style="width:40px;height:36px;border:none;background:none;cursor:pointer;" />
+                    <input id="dev-color-bg-hex" class="input" style="font-family:var(--font-mono);" type="text" value="#ffffff" />
+                  </div>
+                </div>
+              </div>
+              <div id="dev-color-preview" class="color-preview-box">
+                <div style="font-size:20px;font-weight:700;margin-bottom:4px;">The quick brown fox jumps</div>
+                <div style="font-size:14px;">Normal body text sample (14px) evaluated against WCAG 2.1 contrast ratios.</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <span id="dev-wcag-aa" class="badge badge-success">✓ WCAG AA Pass</span>
+                <span id="dev-wcag-aaa" class="badge badge-success">✓ WCAG AAA Pass</span>
+              </div>
+              <div id="dev-color-formats" class="hash-box">—</div>
+            </div>
+
+            <div class="panel-elevated">
+              <h2 class="panel-title">Cron Expression Explainer</h2>
+              <div class="field">
+                <label class="field-label" for="dev-cron-input">5-Field Cron (min · hour · day · month · weekday)</label>
+                <input id="dev-cron-input" class="input" style="font-family:var(--font-mono);" type="text" value="*/15 9-17 * * 1-5" />
+              </div>
+              <div style="margin-bottom:14px;">
+                <span id="dev-cron-desc" class="badge badge-success">—</span>
+              </div>
+              <div class="field">
+                <span class="field-label">Next 5 Upcoming Runs (Local Time)</span>
+                <pre id="dev-cron-next" class="code-pre" style="min-height:150px;">—</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: OCR Studio (Image & Scanned PDF -> Text)
+         ==================================================================== -->
+    <section id="view-ocr-studio" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-kicker">Recognition</div>
+          <h1>OCR Studio</h1>
+          <p>Extract copyable text from screenshots, receipts, photos, and scanned PDFs — powered by local WebAssembly OCR with zero uploads.</p>
+        </div>
+
+        <div id="ocr-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload image or PDF for OCR">
+          <div class="dropzone-main">
+            <div class="dropzone-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="16" x2="15" y2="16"/>
+              </svg>
+            </div>
+            <div>
+              <div class="dropzone-title">Drop an image or scanned PDF</div>
+              <p class="dropzone-hint">Runs locally in your browser via Tesseract WebAssembly. Nothing is sent to a server.</p>
+            </div>
+          </div>
+          <span class="btn btn-primary dropzone-cta">Choose Image or PDF</span>
+          <div class="dropzone-formats">
+            <span class="format-chip">PNG / JPG / WebP</span>
+            <span class="format-chip">Scanned PDFs</span>
+            <span class="format-chip">10 Languages</span>
+          </div>
+          <input id="ocr-input" type="file" accept="image/*,application/pdf,.pdf" />
+        </div>
+
+        <div id="ocr-workspace" class="hidden" style="margin-top:20px;">
+          <div class="two-col-io">
+            <div class="panel-elevated">
+              <div class="toolbar-row">
+                <div>
+                  <strong id="ocr-file-name">document.png</strong>
+                  <div id="ocr-file-meta" class="grid-meta">Ready</div>
+                </div>
+                <button type="button" id="ocr-change-btn" class="btn btn-ghost btn-sm">Change File</button>
+              </div>
+              <img id="ocr-preview-img" class="ocr-preview-img hidden" alt="OCR source preview" />
+              <div class="field" style="margin-top:14px;">
+                <label class="field-label" for="ocr-lang">Document Language</label>
+                <select id="ocr-lang" class="select">
+                  <option value="eng" selected>English (eng)</option>
+                  <option value="spa">Spanish (spa)</option>
+                  <option value="fra">French (fra)</option>
+                  <option value="deu">German (deu)</option>
+                  <option value="por">Portuguese (por)</option>
+                  <option value="ara">Arabic (ara)</option>
+                  <option value="urd">Urdu (urd)</option>
+                  <option value="hin">Hindi (hin)</option>
+                  <option value="chi_sim">Chinese Simplified (chi_sim)</option>
+                  <option value="jpn">Japanese (jpn)</option>
+                </select>
+              </div>
+              <button type="button" id="ocr-run-btn" class="btn btn-primary" style="width:100%;">Extract Text Locally</button>
+              <div id="ocr-progress-wrap" class="progress-bar hidden" style="margin-top:12px;">
+                <div id="ocr-progress-fill" class="progress-fill"></div>
+              </div>
+              <div id="ocr-status" class="grid-meta" style="margin-top:8px;">Ready</div>
+            </div>
+
+            <div class="panel-elevated">
+              <div class="toolbar-row">
+                <span id="ocr-stats" class="grid-meta tabular">0 words · 0 chars</span>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" id="ocr-copy-btn" class="btn btn-secondary btn-sm" disabled>Copy Text</button>
+                  <button type="button" id="ocr-download-btn" class="btn btn-primary btn-sm" disabled>Download .txt</button>
+                </div>
+              </div>
+              <textarea id="ocr-output" class="code-area" style="min-height:360px;" placeholder="Extracted text will appear here — fully editable before copying or downloading…"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: Invoice & Receipt PDF Studio
+         ==================================================================== -->
+    <section id="view-invoice-studio" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-kicker">Documents</div>
+          <h1>Invoice &amp; Receipt Studio</h1>
+          <p>Create minimalist, watermark-free A4 invoices and receipts locally. Your draft stays only in your browser’s localStorage.</p>
+        </div>
+
+        <div class="inv-split">
+          <div class="panel-elevated">
+            <div class="toolbar-row">
+              <h2 class="panel-title" style="margin:0;">Details &amp; Line Items</h2>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="inv-logo-btn" class="btn btn-secondary btn-sm">Add Logo</button>
+                <button type="button" id="inv-logo-clear" class="btn btn-ghost btn-sm hidden">Remove Logo</button>
+                <button type="button" id="inv-reset-btn" class="btn btn-ghost btn-sm">Reset</button>
+                <input id="inv-logo-input" type="file" accept="image/png,image/jpeg" style="display:none;" />
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+              <div class="field">
+                <label class="field-label" for="inv-type">Type</label>
+                <select id="inv-type" class="select">
+                  <option value="invoice" selected>Invoice</option>
+                  <option value="receipt">Receipt</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="inv-currency">Currency</label>
+                <select id="inv-currency" class="select">
+                  <option value="USD" selected>USD ($)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="GBP">GBP (£)</option>
+                  <option value="PKR">PKR (Rs)</option>
+                  <option value="AED">AED</option>
+                  <option value="CAD">CAD ($)</option>
+                  <option value="AUD">AUD ($)</option>
+                  <option value="INR">INR (₹)</option>
+                  <option value="JPY">JPY (¥)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="inv-number">Number</label>
+                <input id="inv-number" class="input" type="text" value="INV-001" />
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label class="field-label" for="inv-issue-date">Issue Date</label>
+                <input id="inv-issue-date" class="input" type="date" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="inv-due-date">Due / Paid Date</label>
+                <input id="inv-due-date" class="input" type="date" />
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label class="field-label" for="inv-from-name">From (Your Name / Studio)</label>
+                <input id="inv-from-name" class="input" type="text" value="Northstar Design Studio" />
+                <textarea id="inv-from-details" class="input" rows="2" style="margin-top:6px;resize:vertical;">hello@northstar.example&#10;San Francisco, CA</textarea>
+              </div>
+              <div class="field">
+                <label class="field-label" for="inv-to-name">Bill To (Client)</label>
+                <input id="inv-to-name" class="input" type="text" value="Acme Corporation" />
+                <textarea id="inv-to-details" class="input" rows="2" style="margin-top:6px;resize:vertical;">accounts@acme.example</textarea>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="toolbar-row" style="margin-bottom:8px;">
+                <span class="field-label" style="margin:0;">Line Items (Description · Qty · Rate)</span>
+                <button type="button" id="inv-add-item" class="btn btn-secondary btn-sm">+ Add Item</button>
+              </div>
+              <div id="inv-items-host"></div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label class="field-label" for="inv-tax">Tax (%)</label>
+                <input id="inv-tax" class="input tabular" type="number" min="0" max="100" step="0.1" value="0" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="inv-discount">Discount (%)</label>
+                <input id="inv-discount" class="input tabular" type="number" min="0" max="100" step="0.1" value="0" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="inv-notes">Payment Terms / Notes</label>
+              <textarea id="inv-notes" class="input" rows="2" style="resize:vertical;">Thank you for your business. Payment due within 14 days.</textarea>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div id="inv-paper-preview" class="inv-paper"></div>
+
+            <div class="panel-elevated">
+              <button type="button" id="inv-export-pdf" class="btn btn-primary" style="width:100%;">Download Crisp A4 PDF</button>
+              <div class="chain-box" style="margin-top:12px;">
+                <div class="chain-label">Continue in Studio</div>
+                <div class="chain-actions">
+                  <button type="button" id="inv-chain-sign" class="chain-btn">Sign &amp; Stamp →</button>
+                  <button type="button" id="inv-chain-vault" class="chain-btn">Lock in File Vault →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: Screen & Mic Recorder (Zero Libraries)
+         ==================================================================== -->
+    <section id="view-screen-recorder" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-kicker">Capture</div>
+          <h1>Screen &amp; Mic Recorder</h1>
+          <p>Record a browser tab, window, full screen, or voice memo directly into browser memory — zero installs, zero cloud uploads.</p>
+        </div>
+
+        <div class="panel-elevated" style="max-width:860px;margin:0 auto;">
+          <div class="toolbar-row">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <select id="rec-mode" class="select" style="width:auto;" aria-label="Recording mode">
+                <option value="screen-mic" selected>Screen + Microphone</option>
+                <option value="screen-only">Screen Only (with tab audio)</option>
+                <option value="mic-only">Microphone Audio Only</option>
+              </select>
+              <span id="rec-status-badge" class="badge badge-neutral">Ready</span>
+            </div>
+            <div id="rec-timer" class="rec-clock">00:00</div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px;">
+            <button type="button" id="rec-start-btn" class="btn btn-primary">Start Recording</button>
+            <button type="button" id="rec-pause-btn" class="btn btn-secondary" disabled>Pause</button>
+            <button type="button" id="rec-stop-btn" class="btn btn-danger" disabled>Stop &amp; Save</button>
+          </div>
+
+          <video id="rec-live-video" class="rec-video hidden" autoplay muted playsinline></video>
+
+          <div id="rec-result-wrap" class="hidden" style="margin-top:16px;">
+            <div class="toolbar-row">
+              <span id="rec-result-meta" class="grid-meta tabular">—</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="rec-download-btn" class="btn btn-primary btn-sm">Download .webm</button>
+                <button type="button" id="rec-send-audio-btn" class="btn btn-secondary btn-sm">Trim / Export MP3 in Audio Studio →</button>
+              </div>
+            </div>
+            <video id="rec-result-video" class="rec-video" controls playsinline></video>
           </div>
         </div>
       </div>

@@ -153,6 +153,8 @@ export function initPdfStudio() {
     exportMergeBtn.disabled = selectedCount === 0;
     exportSplitBtn.disabled = selectedCount === 0;
     if (exportImgBtn) exportImgBtn.disabled = selectedCount === 0;
+    const extBtn = document.getElementById('pdfstudio-extract-text');
+    if (extBtn) extBtn.disabled = selectedCount === 0;
     [chainCompressBtn, chainSignBtn, chainReaderBtn].forEach((b) => {
       if (b) b.disabled = selectedCount === 0;
     });
@@ -431,6 +433,44 @@ export function initPdfStudio() {
       } finally {
         exportImgBtn.textContent = prevText;
         render();
+      }
+    });
+  }
+
+  const extractTextBtn = document.getElementById('pdfstudio-extract-text');
+  if (extractTextBtn) {
+    extractTextBtn.addEventListener('click', async () => {
+      const selected = pages.filter((p) => p.selected);
+      if (!selected.length) return;
+      const prev = extractTextBtn.textContent;
+      extractTextBtn.disabled = true;
+      extractTextBtn.textContent = 'Extracting Text…';
+      try {
+        const pdfjsLib = await loadPdfJs();
+        const loadedPdfJs = new Map();
+        for (const id of new Set(selected.map((p) => p.docId))) {
+          const src = sourceDocs.get(id);
+          loadedPdfJs.set(id, await pdfjsLib.getDocument({ data: src.bytes.slice() }).promise);
+        }
+        const parts = [];
+        for (let i = 0; i < selected.length; i++) {
+          const p = selected[i];
+          const page = await loadedPdfJs.get(p.docId).getPage(p.pageIndex + 1);
+          const content = await page.getTextContent();
+          const txt = content.items.map((it) => it.str || '').join(' ').replace(/\s+/g, ' ').trim();
+          parts.push(`--- Page ${i + 1} ---\n${txt}`);
+        }
+        const fullText = parts.join('\n\n');
+        const baseName = sanitizeFilename(filenameInput.value, 'sac-norad-document').replace(/\.pdf$/i, '');
+        downloadBlob(new Blob([fullText], { type: 'text/plain;charset=utf-8' }), `${baseName}-text.txt`);
+        trackEvent('export_pdf_text', { pages: selected.length });
+        showToast(`Extracted text from ${selected.length} page${selected.length === 1 ? '' : 's'} (${fullText.length} chars)`);
+      } catch (err) {
+        console.error(err);
+        showToast('Could not extract text from PDF.');
+      } finally {
+        extractTextBtn.textContent = prev;
+        extractTextBtn.disabled = !pages.some((p) => p.selected);
       }
     });
   }

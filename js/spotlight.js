@@ -124,6 +124,52 @@ const COMMANDS = [
     },
   },
   {
+    id: 'ocr-studio',
+    title: 'OCR Studio — Image & Scanned PDF to Text',
+    desc: 'Extract copyable text from screenshots, receipts & scanned PDFs offline',
+    kicker: 'Media',
+    keywords: 'ocr extract text image to text scan pdf receipt tesseract copy text',
+    action: (nav) => nav('ocr-studio'),
+  },
+  {
+    id: 'invoice-studio',
+    title: 'Invoice & Receipt Studio',
+    desc: 'Generate clean A4/Letter freelancer invoices & receipts as PDF',
+    kicker: 'Documents',
+    keywords: 'invoice receipt billing pdf generator quote freelancer',
+    action: (nav) => nav('invoice-studio'),
+  },
+  {
+    id: 'screen-recorder',
+    title: 'Screen & Mic Recorder',
+    desc: 'Record screen, tab, window, or voice memo locally with zero uploads',
+    kicker: 'Media',
+    keywords: 'screen record recorder video capture mic voice memo loom webm',
+    action: (nav) => nav('screen-recorder'),
+  },
+  {
+    id: 'markdown-studio',
+    title: 'Markdown Studio → HTML / PDF',
+    desc: 'Live split-pane Markdown writer with HTML & Print PDF export',
+    kicker: 'Data',
+    keywords: 'markdown md preview editor html pdf writer readme',
+    action: (nav) => {
+      nav('data-studio');
+      document.getElementById('data-tab-md')?.click();
+    },
+  },
+  {
+    id: 'color-cron',
+    title: 'Color Contrast (WCAG) & Cron Explainer',
+    desc: 'Check WCAG AA/AAA color contrast, HEX/RGB/HSL, and decode cron schedules',
+    kicker: 'Developer',
+    keywords: 'color contrast wcag hex rgb hsl cron schedule explainer',
+    action: (nav) => {
+      nav('dev-studio');
+      document.getElementById('dev-tab-color')?.click();
+    },
+  },
+  {
     id: 'contact',
     title: 'Contact & Request a Studio',
     desc: 'Report a bug, request a local tool, or reach @eaybee_tahir on X / email',
@@ -315,7 +361,7 @@ export function initSpotlightAndUniversalDrop(navigate) {
     const singleVault =
       files.length === 1 && files[0].name.toLowerCase().endsWith('.sacvault');
     const singleData =
-      files.length === 1 && /\.(json|csv)$/i.test(files[0].name);
+      files.length === 1 && /\.(json|csv|md|markdown|yaml|yml)$/i.test(files[0].name);
 
     if (singleVault) {
       handoffFiles('file-vault', files, source, { tab: 'unlock' });

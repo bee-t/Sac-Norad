@@ -32,6 +32,7 @@ export function initDevStudio() {
     jwt: [document.getElementById('dev-tab-jwt'), document.getElementById('dev-pane-jwt')],
     regex: [document.getElementById('dev-tab-regex'), document.getElementById('dev-pane-regex')],
     hash: [document.getElementById('dev-tab-hash'), document.getElementById('dev-pane-hash')],
+    color: [document.getElementById('dev-tab-color'), document.getElementById('dev-pane-color')],
   };
 
   function setTab(key) {
@@ -307,4 +308,201 @@ export function initDevStudio() {
   makeUuids(5);
   tsInput.value = String(Math.floor(Date.now() / 1000));
   updateTimestamp();
+
+  // =========================================================================
+  // TAB 5: WCAG Color Contrast / HEX-RGB-HSL Converter & Cron Explainer
+  // =========================================================================
+  const fgPicker = document.getElementById('dev-color-fg');
+  const bgPicker = document.getElementById('dev-color-bg');
+  const fgHexIn = document.getElementById('dev-color-fg-hex');
+  const bgHexIn = document.getElementById('dev-color-bg-hex');
+  const colorPreview = document.getElementById('dev-color-preview');
+  const contrastRatioEl = document.getElementById('dev-contrast-ratio');
+  const wcagAaEl = document.getElementById('dev-wcag-aa');
+  const wcagAaaEl = document.getElementById('dev-wcag-aaa');
+  const colorFormatsEl = document.getElementById('dev-color-formats');
+
+  function hexToRgb(hex) {
+    const clean = (hex || '').trim().replace(/^#/, '');
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+    if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+    return [parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16)];
+  }
+
+  function rgbToHsl(r, g, b) {
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    const l = (max + min) / 2;
+    let h = 0;
+    let s = 0;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6;
+      else if (max === gn) h = ((bn - rn) / d + 2) / 6;
+      else h = ((rn - gn) / d + 4) / 6;
+    }
+    return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+  }
+
+  function relativeLuminance([r, g, b]) {
+    const lin = [r, g, b].map((c) => {
+      const v = c / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  }
+
+  function syncColorContrast() {
+    if (!fgHexIn || !bgHexIn) return;
+    const fgRgb = hexToRgb(fgHexIn.value);
+    const bgRgb = hexToRgb(bgHexIn.value);
+    if (!fgRgb || !bgRgb) return;
+
+    const fgHex = `#${fgRgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    const bgHex = `#${bgRgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    if (fgPicker) fgPicker.value = fgHex;
+    if (bgPicker) bgPicker.value = bgHex;
+
+    const l1 = relativeLuminance(fgRgb);
+    const l2 = relativeLuminance(bgRgb);
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+
+    if (colorPreview) {
+      colorPreview.style.color = fgHex;
+      colorPreview.style.background = bgHex;
+    }
+    if (contrastRatioEl) contrastRatioEl.textContent = `${ratio.toFixed(2)}:1`;
+
+    if (wcagAaEl) {
+      const passAa = ratio >= 4.5;
+      wcagAaEl.textContent = passAa ? '✓ WCAG AA Pass' : ratio >= 3 ? 'AA Large Only' : '✕ WCAG AA Fail';
+      wcagAaEl.className = `badge ${passAa ? 'badge-success' : 'badge-danger'}`;
+    }
+    if (wcagAaaEl) {
+      const passAaa = ratio >= 7.0;
+      wcagAaaEl.textContent = passAaa ? '✓ WCAG AAA Pass' : 'AAA < 7:1';
+      wcagAaaEl.className = `badge ${passAaa ? 'badge-success' : 'badge-neutral'}`;
+    }
+    if (colorFormatsEl) {
+      const [h, s, l] = rgbToHsl(...fgRgb);
+      colorFormatsEl.textContent = `Text: ${fgHex.toUpperCase()} · rgb(${fgRgb.join(', ')}) · hsl(${h}°, ${s}%, ${l}%)`;
+    }
+  }
+
+  if (fgPicker) {
+    fgPicker.addEventListener('input', () => {
+      fgHexIn.value = fgPicker.value;
+      syncColorContrast();
+    });
+  }
+  if (bgPicker) {
+    bgPicker.addEventListener('input', () => {
+      bgHexIn.value = bgPicker.value;
+      syncColorContrast();
+    });
+  }
+  if (fgHexIn) fgHexIn.addEventListener('input', syncColorContrast);
+  if (bgHexIn) bgHexIn.addEventListener('input', syncColorContrast);
+  syncColorContrast();
+
+  // Cron Expression Explainer + Next 5 Runs
+  const cronIn = document.getElementById('dev-cron-input');
+  const cronDesc = document.getElementById('dev-cron-desc');
+  const cronNext = document.getElementById('dev-cron-next');
+
+  function parseCronField(field, min, max) {
+    const out = new Set();
+    for (const part of field.split(',')) {
+      const [rangePart, stepStr] = part.split('/');
+      const step = stepStr ? parseInt(stepStr, 10) : 1;
+      if (!Number.isFinite(step) || step < 1) return null;
+      let start = min;
+      let end = max;
+      if (rangePart !== '*') {
+        if (rangePart.includes('-')) {
+          const [a, b] = rangePart.split('-').map((n) => parseInt(n, 10));
+          if (!Number.isFinite(a) || !Number.isFinite(b) || a < min || b > max || a > b) return null;
+          start = a;
+          end = b;
+        } else {
+          const v = parseInt(rangePart, 10);
+          if (!Number.isFinite(v) || v < min || v > max) return null;
+          start = v;
+          end = stepStr ? max : v;
+        }
+      }
+      for (let v = start; v <= end; v += step) out.add(v);
+    }
+    return out.size ? out : null;
+  }
+
+  function describeCron(expr) {
+    const parts = expr.trim().split(/\s+/);
+    if (parts.length !== 5) return null;
+    const [minS, hrS, domS, monS, dowS] = parts;
+    const mins = parseCronField(minS, 0, 59);
+    const hrs = parseCronField(hrS, 0, 23);
+    const doms = parseCronField(domS, 1, 31);
+    const mons = parseCronField(monS, 1, 12);
+    const dows = parseCronField(dowS, 0, 6);
+    if (!mins || !hrs || !doms || !mons || !dows) return null;
+
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const summaryParts = [];
+    if (minS.startsWith('*/')) summaryParts.push(`Every ${minS.slice(2)} minutes`);
+    else if (minS === '*' && hrS === '*') summaryParts.push('Every minute');
+    else summaryParts.push(`At minute ${minS}${hrS !== '*' ? ` past hour ${hrS}` : ' of every hour'}`);
+
+    if (domS !== '*') summaryParts.push(`on day-of-month ${domS}`);
+    if (monS !== '*') summaryParts.push(`in month ${monS}`);
+    if (dowS !== '*') {
+      const named = Array.from(dows)
+        .map((d) => days[d])
+        .join(', ');
+      summaryParts.push(`on ${named}`);
+    }
+
+    // Compute next 5 matching dates locally (fast minute scan, bounded)
+    const runs = [];
+    const cur = new Date();
+    cur.setSeconds(0, 0);
+    cur.setMinutes(cur.getMinutes() + 1);
+    const maxSteps = 525600; // 1 year max scan
+    for (let step = 0; step < maxSteps && runs.length < 5; step++) {
+      if (
+        mons.has(cur.getMonth() + 1) &&
+        doms.has(cur.getDate()) &&
+        dows.has(cur.getDay()) &&
+        hrs.has(cur.getHours()) &&
+        mins.has(cur.getMinutes())
+      ) {
+        runs.push(cur.toLocaleString());
+      }
+      cur.setMinutes(cur.getMinutes() + 1);
+    }
+    return { summary: summaryParts.join(' · '), runs };
+  }
+
+  function syncCron() {
+    if (!cronIn || !cronDesc || !cronNext) return;
+    const parsed = describeCron(cronIn.value);
+    if (!parsed) {
+      cronDesc.textContent = '✕ Invalid 5-field cron expression (min hour day month weekday)';
+      cronDesc.className = 'badge badge-danger';
+      cronNext.textContent = '—';
+      return;
+    }
+    cronDesc.textContent = `✓ ${parsed.summary}`;
+    cronDesc.className = 'badge badge-success';
+    cronNext.textContent = parsed.runs.length ? parsed.runs.join('\n') : 'No upcoming runs in next 12 months';
+  }
+
+  if (cronIn) {
+    cronIn.addEventListener('input', syncCron);
+    syncCron();
+  }
 }

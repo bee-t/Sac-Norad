@@ -16,6 +16,9 @@ const TOOL_LABELS = {
   'pdf-reader': 'PDF Reader',
   'image-optimizer': 'Image Optimizer',
   'audio-studio': 'Audio Studio',
+  'screen-recorder': 'Screen & Mic Recorder',
+  'ocr-studio': 'OCR Studio',
+  'invoice-studio': 'Invoice Studio',
   'data-studio': 'Data Studio',
   'dev-studio': 'Dev Studio',
 };

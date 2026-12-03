@@ -24,6 +24,11 @@ export const CDN_LIBS = {
     integrity: 'sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz',
     ready: () => typeof window.qrcode === 'function',
   },
+  tesseract: {
+    url: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+    integrity: 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F',
+    ready: () => Boolean(window.Tesseract?.createWorker),
+  },
 };
 
 function loadScriptVerified(lib) {
@@ -68,15 +73,18 @@ export async function ensureQrCode() {
   return window.qrcode;
 }
 
+export async function ensureTesseract() {
+  await loadScriptVerified(CDN_LIBS.tesseract);
+  return window.Tesseract;
+}
+
 export function preloadForRoute(route) {
   switch (route) {
     case 'images-to-pdf':
+    case 'invoice-studio':
       ensurePdfLib().catch(() => {});
       break;
     case 'pdf-studio':
-      ensurePdfLib().catch(() => {});
-      ensureJsZip().catch(() => {});
-      break;
     case 'compress-studio':
       ensurePdfLib().catch(() => {});
       ensureJsZip().catch(() => {});
@@ -86,6 +94,7 @@ export function preloadForRoute(route) {
       ensurePdfLib().catch(() => {});
       break;
     case 'image-optimizer':
+    case 'file-vault':
       ensureJsZip().catch(() => {});
       break;
     case 'audio-studio':

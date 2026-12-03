@@ -149,26 +149,275 @@ export function computeLineDiff(leftText, rightText) {
   return ops;
 }
 
+// Lightweight zero-dependency YAML serializer & parser for common config objects/arrays
+export function jsonToYaml(val, indent = 0) {
+  const pad = '  '.repeat(indent);
+  if (val === null || val === undefined) return 'null';
+  if (typeof val === 'boolean' || typeof val === 'number') return String(val);
+  if (typeof val === 'string') {
+    if (val === '' || /[:#\n\r\t]|^\s|\s$|^(true|false|null|~|-|\d+(\.\d+)?)$/i.test(val)) {
+      return JSON.stringify(val);
+    }
+    return val;
+  }
+  if (Array.isArray(val)) {
+    if (!val.length) return '[]';
+    return val
+      .map((item) => {
+        if (item && typeof item === 'object') {
+          const nested = jsonToYaml(item, indent + 1);
+          return `${pad}-\n${nested}`;
+        }
+        return `${pad}- ${jsonToYaml(item, indent + 1)}`;
+      })
+      .join('\n');
+  }
+  const keys = Object.keys(val);
+  if (!keys.length) return '{}';
+  return keys
+    .map((k) => {
+      const v = val[k];
+      const safeKey = /^[a-zA-Z0-9_-]+$/.test(k) ? k : JSON.stringify(k);
+      if (v && typeof v === 'object' && (!Array.isArray(v) ? Object.keys(v).length : v.length)) {
+        return `${pad}${safeKey}:\n${jsonToYaml(v, indent + 1)}`;
+      }
+      return `${pad}${safeKey}: ${jsonToYaml(v, indent + 1)}`;
+    })
+    .join('\n');
+}
+
+function parseYamlScalar(raw) {
+  const s = raw.trim();
+  if (s === '' || s === 'null' || s === '~') return null;
+  if (s === 'true') return true;
+  if (s === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    try {
+      return s.startsWith('"') ? JSON.parse(s) : s.slice(1, -1).replace(/''/g, "'");
+    } catch {
+      return s.slice(1, -1);
+    }
+  }
+  if (s === '[]') return [];
+  if (s === '{}') return {};
+  return s;
+}
+
+export function yamlToJson(yamlText) {
+  const lines = yamlText
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+#.*$/, ''))
+    .filter((l) => l.trim() && !l.trim().startsWith('#'));
+
+  let idx = 0;
+  function parseBlock(minIndent) {
+    if (idx >= lines.length) return null;
+    const isSeq = lines[idx].trim().startsWith('-');
+    if (isSeq) {
+      const arr = [];
+      while (idx < lines.length) {
+        const line = lines[idx];
+        const ind = line.search(/\S/);
+        if (ind < minIndent || !line.trim().startsWith('-')) break;
+        const rest = line.trim().slice(1).trim();
+        idx++;
+        if (!rest) {
+          arr.push(parseBlock(ind + 1));
+        } else if (rest.includes(': ') || rest.endsWith(':')) {
+          // Inline object start inside sequence item
+          const colon = rest.indexOf(':');
+          const k = rest.slice(0, colon).trim().replace(/^["']|["']$/g, '');
+          const vRaw = rest.slice(colon + 1).trim();
+          const obj = {};
+          obj[k] = vRaw ? parseYamlScalar(vRaw) : parseBlock(ind + 2);
+          while (idx < lines.length) {
+            const sub = lines[idx];
+            const subInd = sub.search(/\S/);
+            if (subInd <= ind || sub.trim().startsWith('-')) break;
+            const c = sub.indexOf(':');
+            if (c < 0) break;
+            const sk = sub.slice(0, c).trim().replace(/^["']|["']$/g, '');
+            const sv = sub.slice(c + 1).trim();
+            idx++;
+            obj[sk] = sv ? parseYamlScalar(sv) : parseBlock(subInd + 1);
+          }
+          arr.push(obj);
+        } else {
+          arr.push(parseYamlScalar(rest));
+        }
+      }
+      return arr;
+    }
+
+    const obj = {};
+    while (idx < lines.length) {
+      const line = lines[idx];
+      const ind = line.search(/\S/);
+      if (ind < minIndent) break;
+      const colon = line.indexOf(':');
+      if (colon < 0) {
+        idx++;
+        continue;
+      }
+      const key = line.slice(0, colon).trim().replace(/^["']|["']$/g, '');
+      const valStr = line.slice(colon + 1).trim();
+      idx++;
+      if (!valStr) {
+        obj[key] = idx < lines.length && lines[idx].search(/\S/) > ind ? parseBlock(ind + 1) : null;
+      } else {
+        obj[key] = parseYamlScalar(valStr);
+      }
+    }
+    return obj;
+  }
+
+  return parseBlock(0);
+}
+
+export function rowsToMarkdownTable(rows) {
+  if (!rows.length) return '';
+  const headers = rows[0];
+  const esc = (c) => String(c ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  const head = `| ${headers.map(esc).join(' | ')} |`;
+  const sep = `| ${headers.map(() => '---').join(' | ')} |`;
+  const body = rows.slice(1).map((r) => `| ${headers.map((_, i) => esc(r[i] ?? '')).join(' | ')} |`);
+  return [head, sep, ...body].join('\n');
+}
+
+export function renderMarkdownHtml(md) {
+  const esc = (s) =>
+    String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+  const inline = (s) =>
+    esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+
+  const lines = String(md || '').split(/\r?\n/);
+  const out = [];
+  let inCode = false;
+  let codeBuf = [];
+  let inList = false;
+
+  const flushList = () => {
+    if (inList) {
+      out.push('</ul>');
+      inList = false;
+    }
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim().startsWith('```')) {
+      flushList();
+      if (inCode) {
+        out.push(`<pre><code>${esc(codeBuf.join('\n'))}</code></pre>`);
+        codeBuf = [];
+        inCode = false;
+      } else {
+        inCode = true;
+      }
+      continue;
+    }
+    if (inCode) {
+      codeBuf.push(line);
+      continue;
+    }
+
+    const trim = line.trim();
+    if (!trim) {
+      flushList();
+      continue;
+    }
+    if (/^---+$/.test(trim)) {
+      flushList();
+      out.push('<hr />');
+      continue;
+    }
+    const hMatch = trim.match(/^(#{1,4})\s+(.*)$/);
+    if (hMatch) {
+      flushList();
+      const lvl = hMatch[1].length;
+      out.push(`<h${lvl}>${inline(hMatch[2])}</h${lvl}>`);
+      continue;
+    }
+    if (trim.startsWith('> ')) {
+      flushList();
+      out.push(`<blockquote>${inline(trim.slice(2))}</blockquote>`);
+      continue;
+    }
+    if (/^[-*]\s+/.test(trim)) {
+      if (!inList) {
+        out.push('<ul>');
+        inList = true;
+      }
+      out.push(`<li>${inline(trim.replace(/^[-*]\s+/, ''))}</li>`);
+      continue;
+    }
+    // Markdown table detection
+    if (trim.startsWith('|') && i + 1 < lines.length && /^\|[\s:-]+\|/.test(lines[i + 1].trim())) {
+      flushList();
+      const splitRow = (r) =>
+        r
+          .trim()
+          .replace(/^\||\|$/g, '')
+          .split('|')
+          .map((c) => inline(c.trim()));
+      const headers = splitRow(trim);
+      i += 2;
+      const bodyRows = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        bodyRows.push(splitRow(lines[i]));
+        i++;
+      }
+      i--;
+      out.push(
+        `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${bodyRows
+          .map((r) => `<tr>${headers.map((_, ci) => `<td>${r[ci] || ''}</td>`).join('')}</tr>`)
+          .join('')}</tbody></table>`
+      );
+      continue;
+    }
+
+    flushList();
+    out.push(`<p>${inline(trim)}</p>`);
+  }
+  flushList();
+  if (inCode) out.push(`<pre><code>${esc(codeBuf.join('\n'))}</code></pre>`);
+  return out.join('\n');
+}
+
 export function initDataStudio() {
   const tabJson = document.getElementById('data-tab-json');
   const tabCsv = document.getElementById('data-tab-csv');
   const tabDiff = document.getElementById('data-tab-diff');
+  const tabMd = document.getElementById('data-tab-md');
   const paneJson = document.getElementById('data-pane-json');
   const paneCsv = document.getElementById('data-pane-csv');
   const paneDiff = document.getElementById('data-pane-diff');
+  const paneMd = document.getElementById('data-pane-md');
 
   function setTab(name) {
     tabJson.classList.toggle('active', name === 'json');
     tabCsv.classList.toggle('active', name === 'csv');
     tabDiff.classList.toggle('active', name === 'diff');
+    if (tabMd) tabMd.classList.toggle('active', name === 'md');
     paneJson.classList.toggle('hidden', name !== 'json');
     paneCsv.classList.toggle('hidden', name !== 'csv');
     paneDiff.classList.toggle('hidden', name !== 'diff');
+    if (paneMd) paneMd.classList.toggle('hidden', name !== 'md');
   }
 
   tabJson.addEventListener('click', () => setTab('json'));
   tabCsv.addEventListener('click', () => setTab('csv'));
   tabDiff.addEventListener('click', () => setTab('diff'));
+  if (tabMd) tabMd.addEventListener('click', () => setTab('md'));
 
   // =========================================================================
   // TAB 1: JSON Formatter & Validator
@@ -243,6 +492,31 @@ export function initDataStudio() {
     if (!jsonInput.value.trim()) return;
     downloadBlob(new Blob([jsonInput.value], { type: 'application/json;charset=utf-8' }), 'sac-norad-data.json');
   });
+
+  const jsonToYamlBtn = document.getElementById('data-json-to-yaml');
+  const yamlToJsonBtn = document.getElementById('data-yaml-to-json');
+  if (jsonToYamlBtn) {
+    jsonToYamlBtn.addEventListener('click', () => {
+      const parsed = validateJson(false);
+      if (parsed === null && jsonInput.value.trim() !== 'null') return;
+      jsonInput.value = jsonToYaml(parsed);
+      jsonStatus.textContent = '✓ Converted JSON → YAML';
+      jsonStatus.className = 'badge badge-success';
+      trackEvent('data_json_to_yaml');
+    });
+  }
+  if (yamlToJsonBtn) {
+    yamlToJsonBtn.addEventListener('click', () => {
+      try {
+        const parsed = yamlToJson(jsonInput.value);
+        jsonInput.value = JSON.stringify(parsed, null, 2);
+        validateJson(true);
+        trackEvent('data_yaml_to_json');
+      } catch (err) {
+        showToast(`Could not parse YAML: ${err.message}`);
+      }
+    });
+  }
 
   // =========================================================================
   // TAB 2: CSV <-> JSON Converter & Live Table Preview
@@ -327,6 +601,28 @@ export function initDataStudio() {
     );
   });
 
+  const csvToMdBtn = document.getElementById('data-csv-to-md');
+  if (csvToMdBtn) {
+    csvToMdBtn.addEventListener('click', () => {
+      const raw = csvInput.value.trim();
+      if (!raw) return;
+      let rows;
+      if (raw.startsWith('[') || raw.startsWith('{')) {
+        try {
+          rows = parseCsv(jsonToCsv(JSON.parse(raw)));
+        } catch {
+          showToast('Invalid JSON input');
+          return;
+        }
+      } else {
+        rows = parseCsv(raw);
+      }
+      csvOutput.value = rowsToMarkdownTable(rows);
+      renderCsvTable(rows);
+      showToast('Generated Markdown table');
+    });
+  }
+
   // =========================================================================
   // TAB 3: Line-by-Line Diff Checker
   // =========================================================================
@@ -361,15 +657,80 @@ export function initDataStudio() {
 
   diffRunBtn.addEventListener('click', runDiff);
 
-  // Support dropping .json or .csv straight into Data Studio via Universal Drop
+  // =========================================================================
+  // TAB 4: Live Markdown Studio -> HTML / Print PDF
+  // =========================================================================
+  const mdInput = document.getElementById('data-md-input');
+  const mdPreview = document.getElementById('data-md-preview');
+  const mdStats = document.getElementById('data-md-stats');
+  const mdCopyHtml = document.getElementById('data-md-copy-html');
+  const mdDlHtml = document.getElementById('data-md-dl-html');
+  const mdPrintPdf = document.getElementById('data-md-print-pdf');
+
+  function syncMarkdown() {
+    if (!mdInput || !mdPreview) return;
+    const text = mdInput.value;
+    mdPreview.innerHTML = renderMarkdownHtml(text);
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const mins = Math.max(1, Math.round(words / 200));
+    if (mdStats) mdStats.textContent = `${words} word${words === 1 ? '' : 's'} · ~${mins} min read`;
+  }
+
+  function buildStandaloneHtml(innerHtml) {
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Document — Sac-Norad</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",sans-serif;max-width:740px;margin:48px auto;padding:0 24px;color:#1d1d1f;line-height:1.65;}h1,h2,h3{letter-spacing:-0.025em;}pre{background:#f5f5f7;padding:14px;border-radius:10px;overflow:auto;}code{font-family:ui-monospace,Consolas,monospace;background:#f5f5f7;padding:2px 5px;border-radius:4px;}pre code{background:none;padding:0;}blockquote{border-left:3px solid #0071e3;margin:16px 0;padding:4px 16px;color:#6e6e73;}table{border-collapse:collapse;width:100%;margin:16px 0;}th,td{border:1px solid #e5e5ea;padding:8px 10px;text-align:left;}th{background:#f5f5f7;}</style></head><body>${innerHtml}</body></html>`;
+  }
+
+  if (mdInput) {
+    mdInput.addEventListener('input', syncMarkdown);
+    syncMarkdown();
+  }
+  if (mdCopyHtml) {
+    mdCopyHtml.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(mdPreview.innerHTML);
+        showToast('Copied rendered HTML');
+      } catch {
+        showToast('Select and copy manually');
+      }
+    });
+  }
+  if (mdDlHtml) {
+    mdDlHtml.addEventListener('click', () => {
+      const full = buildStandaloneHtml(mdPreview.innerHTML);
+      downloadBlob(new Blob([full], { type: 'text/html;charset=utf-8' }), 'sac-norad-document.html');
+      trackEvent('data_md_export_html');
+    });
+  }
+  if (mdPrintPdf) {
+    mdPrintPdf.addEventListener('click', () => {
+      const w = window.open('', '_blank', 'width=860,height=740');
+      if (!w) {
+        showToast('Allow pop-ups to print/save Markdown as PDF');
+        return;
+      }
+      w.document.write(buildStandaloneHtml(mdPreview.innerHTML));
+      w.document.close();
+      w.focus();
+      setTimeout(() => w.print(), 250);
+    });
+  }
+
+  // Support dropping .json, .csv, .yaml, or .md straight into Data Studio via Universal Drop
   registerToolLoader('data-studio', async (files) => {
     const f = files[0];
     if (!f) return;
     const text = await f.text();
-    if (f.name.toLowerCase().endsWith('.csv')) {
+    const lower = f.name.toLowerCase();
+    if (lower.endsWith('.csv')) {
       setTab('csv');
       csvInput.value = text;
       csvToJsonBtn.click();
+    } else if (lower.endsWith('.md') || lower.endsWith('.markdown')) {
+      setTab('md');
+      if (mdInput) {
+        mdInput.value = text;
+        syncMarkdown();
+      }
     } else {
       setTab('json');
       jsonInput.value = text;

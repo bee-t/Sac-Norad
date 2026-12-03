@@ -240,7 +240,7 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'All 13 routes switch views, update tab titles, and Privacy Proof modal opens cleanly',
+          name: 'All 16 routes switch views, update tab titles, and Privacy Proof modal opens cleanly',
           fn: () => {
             const routes = [
               'images-to-pdf',
@@ -249,8 +249,11 @@ function buildSuites(ctx) {
               'redact-studio',
               'pdf-sign',
               'pdf-reader',
+              'invoice-studio',
               'image-optimizer',
               'audio-studio',
+              'screen-recorder',
+              'ocr-studio',
               'qr-studio',
               'file-vault',
               'data-studio',
@@ -436,6 +439,14 @@ function buildSuites(ctx) {
             const imgZip = await ctx.win.JSZip.loadAsync(await imgZipOut.blob.arrayBuffer());
             const pngEntries = Object.keys(imgZip.files).filter((k) => k.endsWith('.png'));
             assertEqual(pngEntries.length, 2, 'PNG files inside PDF->Images ZIP');
+
+            // Extract text (.txt) from selected PDF pages
+            ctx.dl.clear();
+            ctx.doc.getElementById('pdfstudio-extract-text').click();
+            const txtOut = await ctx.dl.waitForDownload(10000);
+            assertEqual(txtOut.filename, 'sac-norad-document-text.txt');
+            const extractedTxt = await txtOut.blob.text();
+            assert(extractedTxt.includes('--- Page 1 ---'), 'Extracted PDF text header missing');
           },
         },
       ],
@@ -536,6 +547,19 @@ function buildSuites(ctx) {
             const capped = await ctx.dl.waitForDownload(6000);
             assert(capped.blob.size <= 12 * 1024, `Expected image <= 12 KB, got ${capped.blob.size} bytes`);
             targetKb.value = '';
+
+            // Verify Avatar (400x400) aspect-ratio crop preset
+            maxW.value = '';
+            const cropSel = ctx.doc.getElementById('opt-crop-preset');
+            cropSel.value = 'avatar';
+            cropSel.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            await waitFor(
+              () => ctx.doc.querySelector('#opt-list .opt-stats')?.textContent.includes('400 × 400'),
+              5000,
+              60,
+              'Avatar 400x400 crop preset'
+            );
+            cropSel.value = 'original';
           },
         },
       ],
@@ -928,14 +952,14 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Dedicated SEO landing pages and 15-URL sitemap.xml are valid',
+          name: 'Dedicated SEO landing pages and 18-URL sitemap.xml are valid',
           fn: async () => {
             const compRes = await fetch('./compress-pdf/index.html');
             assertEqual(compRes.status, 200, 'compress-pdf page status');
             const compHtml = await compRes.text();
             assert(compHtml.includes('Compress PDF Under 2 MB'), 'Tailored SEO title missing');
 
-            for (const slug of ['redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools', 'contact']) {
+            for (const slug of ['redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools', 'ocr', 'invoice-generator', 'screen-recorder', 'contact']) {
               const r = await fetch(`./${slug}/index.html`);
               assertEqual(r.status, 200, `${slug} page status`);
               const txt = await r.text();
@@ -947,7 +971,7 @@ function buildSuites(ctx) {
             assertEqual(mapRes.status, 200, 'sitemap.xml status');
             const mapXml = await mapRes.text();
             const urlCount = (mapXml.match(/<loc>/g) || []).length;
-            assertEqual(urlCount, 15, 'sitemap.xml URL count');
+            assertEqual(urlCount, 18, 'sitemap.xml URL count');
           },
         },
       ],
@@ -1100,6 +1124,22 @@ function buildSuites(ctx) {
             assertEqual(restored.filename, 'secret-notes.txt', 'Restored original filename');
             const restoredText = await restored.blob.text();
             assertEqual(restoredText, secretPayload, 'Restored bit-for-bit plaintext');
+
+            // Batch Vault: 2 dropped files -> auto-ZIPs & encrypts into one .sacvault bundle
+            ctx.doc.getElementById('vault-tab-lock').click();
+            const b1 = new ctx.win.File(['alpha-content'], 'a.txt', { type: 'text/plain' });
+            const b2 = new ctx.win.File(['beta-content'], 'b.txt', { type: 'text/plain' });
+            dispatchFiles(ctx.win, ctx.doc.getElementById('vault-lock-input'), [b1, b2]);
+            await waitFor(
+              () => ctx.doc.getElementById('vault-lock-name').textContent.includes('2 files'),
+              4000,
+              40,
+              'Batch vault 2 files'
+            );
+            ctx.dl.clear();
+            ctx.doc.getElementById('vault-lock-run').click();
+            const batchOut = await ctx.dl.waitForDownload(15000);
+            assertEqual(batchOut.filename, 'sac-norad-bundle.zip.sacvault');
           },
         },
       ],
@@ -1112,7 +1152,7 @@ function buildSuites(ctx) {
           fn: () => {
             ctx.doc.querySelector('.nav-link[data-route="data-studio"]').click();
 
-            // JSON Sort & Format
+            // JSON Sort, JSON -> YAML -> JSON round-trip
             ctx.doc.getElementById('data-tab-json').click();
             const jsonIn = ctx.doc.getElementById('data-json-input');
             jsonIn.value = '{"z":1,"a":2}';
@@ -1120,8 +1160,12 @@ function buildSuites(ctx) {
             assert(ctx.doc.getElementById('data-json-status').textContent.includes('Valid JSON'), 'JSON validation failed');
             ctx.doc.getElementById('data-json-sort').click();
             assert(jsonIn.value.indexOf('"a"') < jsonIn.value.indexOf('"z"'), 'JSON keys not sorted');
+            ctx.doc.getElementById('data-json-to-yaml').click();
+            assert(jsonIn.value.includes('a: 2'), 'JSON->YAML conversion failed');
+            ctx.doc.getElementById('data-yaml-to-json').click();
+            assertEqual(JSON.parse(jsonIn.value).a, 2, 'YAML->JSON round-trip');
 
-            // CSV -> JSON + live table preview
+            // CSV -> JSON + live table preview + Markdown Table
             ctx.doc.getElementById('data-tab-csv').click();
             ctx.doc.getElementById('data-csv-input').value = 'name,role\nAlice,Engineer\nBob,"Lead, QA"';
             ctx.doc.getElementById('data-csv-to-json').click();
@@ -1129,6 +1173,8 @@ function buildSuites(ctx) {
             assertEqual(parsedCsv.length, 2, 'CSV->JSON row count');
             assertEqual(parsedCsv[1].role, 'Lead, QA', 'Quoted CSV field');
             assertEqual(ctx.doc.querySelectorAll('#data-csv-table-wrap tbody tr').length, 2, 'Live table rows');
+            ctx.doc.getElementById('data-csv-to-md').click();
+            assert(ctx.doc.getElementById('data-csv-output').value.includes('| name | role |'), 'Markdown table missing');
 
             // Diff Checker
             ctx.doc.getElementById('data-tab-diff').click();
@@ -1140,6 +1186,14 @@ function buildSuites(ctx) {
               '+1 added · −1 removed',
               'Diff summary'
             );
+
+            // Live Markdown Studio
+            ctx.doc.getElementById('data-tab-md').click();
+            const mdIn = ctx.doc.getElementById('data-md-input');
+            mdIn.value = '# Hello\n\n**Bold** item';
+            mdIn.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(ctx.doc.getElementById('data-md-preview').innerHTML.includes('<h1>Hello</h1>'), 'Markdown H1 missing');
+            assert(ctx.doc.getElementById('data-md-preview').innerHTML.includes('<strong>Bold</strong>'), 'Markdown bold missing');
           },
         },
         {
@@ -1203,10 +1257,70 @@ function buildSuites(ctx) {
               ctx.doc.getElementById('dev-ts-utc').textContent.includes('2023-11-14T22:13:20.000Z'),
               'Unix timestamp UTC conversion'
             );
+
+            // WCAG Color Contrast & Cron Explainer
+            ctx.doc.getElementById('dev-tab-color').click();
+            assert(ctx.doc.getElementById('dev-wcag-aa').textContent.includes('Pass'), 'WCAG AA pass missing');
+            assert(ctx.doc.getElementById('dev-color-formats').textContent.includes('hsl('), 'HSL format missing');
+            assert(ctx.doc.getElementById('dev-cron-desc').textContent.includes('Every 15 minutes'), 'Cron summary missing');
+            assertEqual(ctx.doc.getElementById('dev-cron-next').textContent.trim().split('\n').length, 5, 'Cron next 5 runs');
+          },
+        },
+      ],
+    },
+    {
+      name: '15. Invoice Studio, OCR Studio & Screen Recorder (End-to-End)',
+      tests: [
+        {
+          name: 'Invoice Studio computes tax/totals, exports valid A4 PDF, and chains into PDF Sign',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="invoice-studio"]').click();
+            const tax = ctx.doc.getElementById('inv-tax');
+            tax.value = '10';
+            tax.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(ctx.doc.getElementById('inv-paper-preview').textContent.includes('Tax (10%)'), 'Invoice live tax preview missing');
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('inv-export-pdf').click();
+            const pdfOut = await ctx.dl.waitForDownload(10000);
+            assert(pdfOut.filename.endsWith('.pdf'), `Expected PDF filename, got ${pdfOut.filename}`);
+            const parsed = await ctx.win.PDFLib.PDFDocument.load(await pdfOut.blob.arrayBuffer());
+            assertEqual(parsed.getPageCount(), 1, 'Invoice A4 PDF page count');
+
+            // Chain straight into PDF Sign
+            ctx.doc.getElementById('inv-chain-sign').click();
+            await waitFor(
+              () => ctx.doc.getElementById('view-pdf-sign').classList.contains('active') &&
+                !ctx.doc.getElementById('sign-workspace').classList.contains('hidden'),
+              12000,
+              60,
+              'Invoice chained into PDF Sign'
+            );
           },
         },
         {
-          name: 'Zero uncaught runtime errors after running all 12 tools, chaining & Spotlight',
+          name: 'OCR Studio loads image preview & Screen Recorder switches modes cleanly',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="ocr-studio"]').click();
+            const scan = await makePngFile(ctx.win, 'receipt.png', 320, 200, '#ffffff', '#e5e5ea');
+            dispatchFiles(ctx.win, ctx.doc.getElementById('ocr-input'), [scan]);
+            await waitFor(
+              () => !ctx.doc.getElementById('ocr-workspace').classList.contains('hidden') &&
+                ctx.doc.getElementById('ocr-file-name').textContent === 'receipt.png',
+              6000,
+              40,
+              'OCR workspace image loaded'
+            );
+
+            ctx.doc.querySelector('.nav-link[data-route="screen-recorder"]').click();
+            const recMode = ctx.doc.getElementById('rec-mode');
+            recMode.value = 'mic-only';
+            assertEqual(recMode.value, 'mic-only', 'Recorder mode switch');
+            assert(!ctx.doc.getElementById('rec-start-btn').disabled, 'Recorder start button should be enabled');
+          },
+        },
+        {
+          name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(
               ctx.errors.length,

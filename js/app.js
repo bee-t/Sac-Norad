@@ -13,20 +13,26 @@ import { initPdfReader } from './tools/pdfReader.js';
 import { initImageOptimizer } from './tools/imageOptimizer.js';
 import { initAudioStudio } from './tools/audioStudio.js';
 import { initQrStudio } from './tools/qrStudio.js';
+import { initOcrStudio } from './tools/ocrStudio.js';
+import { initInvoiceStudio } from './tools/invoiceStudio.js';
+import { initScreenRecorder } from './tools/screenRecorder.js';
 
 const ROUTE_TITLES = {
   overview: 'Sac-Norad — Local File Studio',
   'images-to-pdf': 'Images to PDF — Sac-Norad',
-  'pdf-studio': 'PDF Studio (Merge, Split & PDF to Images) — Sac-Norad',
+  'pdf-studio': 'PDF Studio (Merge, Split, Text & Images) — Sac-Norad',
   'compress-studio': 'Compress Studio (PDF & Lossless ZIP) — Sac-Norad',
   'redact-studio': 'Redact Studio (Permanent PDF & Photo Redaction) — Sac-Norad',
   'file-vault': 'File Vault (AES-256 Encryption) — Sac-Norad',
   'pdf-sign': 'PDF Sign, Watermark & Page Numbers — Sac-Norad',
   'pdf-reader': 'PDF Reader — Sac-Norad',
-  'image-optimizer': 'Image Optimizer & EXIF Stripper — Sac-Norad',
+  'invoice-studio': 'Invoice & Receipt PDF Studio — Sac-Norad',
+  'image-optimizer': 'Image Optimizer, Crop & EXIF Stripper — Sac-Norad',
   'audio-studio': 'Audio Studio (Extract, Trim, WAV & MP3) — Sac-Norad',
-  'data-studio': 'Data Studio (JSON, CSV & Diff) — Sac-Norad',
-  'dev-studio': 'Dev Studio (JWT, Regex, Base64 & SHA-256) — Sac-Norad',
+  'screen-recorder': 'Screen & Mic Recorder — Sac-Norad',
+  'ocr-studio': 'OCR Studio (Image & PDF to Text) — Sac-Norad',
+  'data-studio': 'Data Studio (JSON, YAML, CSV, Diff & Markdown) — Sac-Norad',
+  'dev-studio': 'Dev Studio (JWT, Regex, Base64, SHA, Color & Cron) — Sac-Norad',
   'qr-studio': 'QR & Wi-Fi Card Studio — Sac-Norad',
   contact: 'Contact — Sac-Norad',
 };
@@ -312,5 +318,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initDataStudio();
   initDevStudio();
   initQrStudio();
+  initOcrStudio();
+  initInvoiceStudio();
+  initScreenRecorder();
   initSpotlightAndUniversalDrop(navigate);
 });
