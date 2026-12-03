@@ -1,4 +1,5 @@
 import { showToast, trackEvent, preloadForRoute } from './utils.js';
+import { initI18n, getLocalizedTitle, t } from './i18n.js';
 import { registerRouter } from './handoff.js';
 import { initSpotlightAndUniversalDrop } from './spotlight.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
@@ -65,7 +66,7 @@ function navigate(route, pushHash = true) {
     group.classList.toggle('has-active', hasActive);
   });
 
-  document.title = ROUTE_TITLES[target] || ROUTE_TITLES.overview;
+  document.title = getLocalizedTitle(target);
   preloadForRoute(target);
   window.dispatchEvent(new CustomEvent('sac-norad:route', { detail: { route: target } }));
 
@@ -249,7 +250,7 @@ function initPwa() {
   function syncOnlineState() {
     const offline = !navigator.onLine;
     if (privacyLabel) {
-      privacyLabel.textContent = offline ? 'Offline Ready' : '100% Local';
+      privacyLabel.textContent = offline ? t('nav_offline') : t('nav_local');
     }
     if (privacyPill) {
       privacyPill.title = offline
@@ -301,6 +302,7 @@ function initPwa() {
 
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
+  initI18n();
   initPwa();
   initPlatformShortcuts();
   initNavMenus();

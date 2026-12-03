@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=17" />
+  <link rel="stylesheet" href="./css/styles.css?v=18" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -82,7 +82,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=17"></script>
+  <script type="module" src="./js/app.js?v=18"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -94,11 +94,11 @@
       </a>
 
       <nav class="nav-groups" id="nav-links" aria-label="Studio categories">
-        <button type="button" class="nav-link active" data-route="overview">Overview</button>
+        <button type="button" class="nav-link active" data-route="overview" data-i18n="nav_overview">Overview</button>
 
         <div class="nav-group" data-group="documents">
           <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true">
-            <span>Documents</span>
+            <span data-i18n="nav_documents">Documents</span>
             <svg class="nav-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
           </button>
           <div class="nav-popover" role="menu">
@@ -131,7 +131,7 @@
 
         <div class="nav-group" data-group="privacy">
           <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true">
-            <span>Privacy</span>
+            <span data-i18n="nav_privacy">Privacy</span>
             <svg class="nav-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
           </button>
           <div class="nav-popover" role="menu">
@@ -148,7 +148,7 @@
 
         <div class="nav-group" data-group="media">
           <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true">
-            <span>Media</span>
+            <span data-i18n="nav_media">Media</span>
             <svg class="nav-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
           </button>
           <div class="nav-popover" role="menu">
@@ -177,7 +177,7 @@
 
         <div class="nav-group nav-group-right" data-group="data-dev">
           <button type="button" class="nav-group-btn" aria-expanded="false" aria-haspopup="true">
-            <span>Data &amp; Dev</span>
+            <span data-i18n="nav_datadev">Data &amp; Dev</span>
             <svg class="nav-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
           </button>
           <div class="nav-popover" role="menu">
@@ -198,10 +198,19 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
-          <span class="spotlight-label">Search</span>
+          <span class="spotlight-label" data-i18n="nav_search">Search</span>
           <span class="kbd-hint" id="spotlight-kbd">Ctrl K</span>
         </button>
-        <button type="button" id="install-app-btn" class="btn btn-secondary btn-sm hidden" title="Install Sac-Norad for offline use">
+        <div class="lang-switcher" id="lang-switcher">
+          <button type="button" id="lang-btn" class="lang-btn" aria-label="Change language" aria-expanded="false" aria-haspopup="true" title="Language">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+            <span id="lang-code">EN</span>
+          </button>
+          <div id="lang-menu" class="lang-menu" role="menu" aria-label="Select language"></div>
+        </div>
+        <button type="button" id="install-app-btn" class="btn btn-secondary btn-sm hidden" title="Install Sac-Norad for offline use" data-i18n="nav_install">
           Install App
         </button>
         <button type="button" class="privacy-pill" id="privacy-pill" aria-label="View local privacy and offline proof" title="Verify zero uploads & offline status">
@@ -228,15 +237,15 @@
     <section id="view-overview" class="view active">
       <div class="container">
         <div class="hero">
-          <div class="hero-eyebrow">Private by Design · Zero Uploads</div>
-          <h1 class="hero-title">Your files.<br />Processed right here.</h1>
-          <p class="hero-subtitle">
+          <div class="hero-eyebrow" data-i18n="hero_eyebrow">Private by Design · Zero Uploads</div>
+          <h1 class="hero-title"><span data-i18n="hero_title_1">Your files.</span><br /><span data-i18n="hero_title_2">Processed right here.</span></h1>
+          <p class="hero-subtitle" data-i18n="hero_sub">
             Fifteen browser-native studios for PDFs, OCR, invoices, screen capture, redaction, AES-256 encryption, images, audio, data &amp; dev tools.
             Fast, offline-ready, free forever — your files never leave your device.
           </p>
           <div class="hero-cta">
-            <button type="button" class="btn btn-primary" data-route="images-to-pdf">Start with Images to PDF</button>
-            <a href="#studio-tools" class="btn btn-secondary">Explore all 15 tools</a>
+            <button type="button" class="btn btn-primary" data-route="images-to-pdf" data-i18n="hero_cta_primary">Start with Images to PDF</button>
+            <a href="#studio-tools" class="btn btn-secondary" data-i18n="hero_cta_secondary">Explore all 15 tools</a>
           </div>
 
           <div id="universal-dropzone" class="universal-drop" tabindex="0" role="button" aria-label="Drop any file to auto-open the right tool">
@@ -249,19 +258,19 @@
                 </svg>
               </div>
               <div>
-                <div class="universal-drop-title" id="universal-drop-title">Drop any file here — or paste with Ctrl+V</div>
-                <div class="universal-drop-sub">PDF, photos, video, audio, JSON/CSV, ZIP or .sacvault · Auto-opens locally</div>
+                <div class="universal-drop-title" id="universal-drop-title" data-i18n="drop_title">Drop any file here — or paste with Ctrl+V</div>
+                <div class="universal-drop-sub" data-i18n="drop_sub">PDF, photos, video, audio, JSON/CSV, ZIP or .sacvault · Auto-opens locally</div>
               </div>
             </div>
-            <span class="btn btn-secondary btn-sm" style="pointer-events:none;flex-shrink:0;">Choose File</span>
+            <span class="btn btn-secondary btn-sm" style="pointer-events:none;flex-shrink:0;" data-i18n="drop_btn">Choose File</span>
             <input id="universal-input" type="file" multiple style="display:none;" />
           </div>
         </div>
 
         <div id="whats-new" class="whats-new" aria-label="What's new in Sac-Norad">
           <div class="whats-new-head">
-            <span class="whats-new-pill">What’s New</span>
-            <span class="whats-new-sub">3 new local studios</span>
+            <span class="whats-new-pill" data-i18n="whats_new_pill">What’s New</span>
+            <span class="whats-new-sub" data-i18n="whats_new_sub">3 new local studios</span>
           </div>
           <div class="whats-new-grid">
             <button type="button" class="whats-new-card" data-route="ocr-studio">
@@ -307,8 +316,8 @@
 
         <div id="studio-tools" class="bento-section">
           <div class="section-heading">
-            <h2>Fifteen studios. One calm workspace.</h2>
-            <p id="bento-shortcut-hint">Click any studio or press Ctrl+K to jump anywhere.</p>
+            <h2 data-i18n="bento_title">Fifteen studios. One calm workspace.</h2>
+            <p id="bento-shortcut-hint" data-i18n="bento_sub">Click any studio or press Ctrl+K to jump anywhere.</p>
           </div>
 
           <div class="bento-grid">
@@ -630,8 +639,8 @@
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                 </svg>
               </div>
-              <h3>Zero server uploads.</h3>
-              <p>Bank statements, IDs, and personal videos stay strictly inside your browser memory. Nothing is sent to the cloud.</p>
+              <h3 data-i18n="p1_t">Zero server uploads.</h3>
+              <p data-i18n="p1_d">Bank statements, IDs, and personal videos stay strictly inside your browser memory. Nothing is sent to the cloud.</p>
             </div>
 
             <div class="principle">
@@ -641,8 +650,8 @@
                   <polyline points="12 6 12 12 16 14"/>
                 </svg>
               </div>
-              <h3>Instant local speed.</h3>
-              <p>No upload queues, no waiting for remote servers, and no artificial file count caps or paywalls.</p>
+              <h3 data-i18n="p2_t">Instant local speed.</h3>
+              <p data-i18n="p2_d">No upload queues, no waiting for remote servers, and no artificial file count caps or paywalls.</p>
             </div>
 
             <div class="principle">
@@ -653,8 +662,8 @@
                   <path d="M2 12l10 5 10-5"/>
                 </svg>
               </div>
-              <h3>Clean output, always.</h3>
-              <p>No watermarks, no branding stamps, and no sign-up screens between you and your finished files.</p>
+              <h3 data-i18n="p3_t">Works completely offline.</h3>
+              <p data-i18n="p3_d">Install as a lightweight PWA and keep working on flights or offline networks with zero friction.</p>
             </div>
           </div>
         </div>
@@ -2776,9 +2785,9 @@ Write **clean Markdown** with zero cloud accounts.
     <section id="view-contact" class="view">
       <div class="container workspace">
         <div class="tool-header">
-          <div class="tool-kicker">Contact</div>
-          <h1>Get in touch.</h1>
-          <p>
+          <div class="tool-kicker" data-i18n="footer_contact">Contact</div>
+          <h1 data-i18n="contact_title">Get in touch.</h1>
+          <p data-i18n="contact_sub">
             Sac-Norad is built independently and runs 100% locally in your browser.
             The fastest way to reach me is on X, by email, or on GitHub.
           </p>
@@ -2799,8 +2808,8 @@ Write **clean Markdown** with zero cloud accounts.
           <div class="contact-card">
             <div>
               <div class="bento-kicker">Bugs</div>
-              <h2 class="contact-card-title">Report a bug</h2>
-              <p class="contact-card-desc">
+              <h2 class="contact-card-title" data-i18n="contact_bug_t">Report a bug</h2>
+              <p class="contact-card-desc" data-i18n="contact_bug_d">
                 Tell me which studio, what you did, and what happened. Please don’t attach private files — describe them or send a harmless sample instead.
               </p>
             </div>
@@ -2813,8 +2822,8 @@ Write **clean Markdown** with zero cloud accounts.
           <div class="contact-card">
             <div>
               <div class="bento-kicker">Ideas</div>
-              <h2 class="contact-card-title">Request a studio</h2>
-              <p class="contact-card-desc">
+              <h2 class="contact-card-title" data-i18n="contact_req_t">Request a studio</h2>
+              <p class="contact-card-desc" data-i18n="contact_req_d">
                 Missing something you need? Describe the workflow and I’ll see if it can run cleanly and 100% locally in the browser.
               </p>
             </div>
@@ -2827,8 +2836,8 @@ Write **clean Markdown** with zero cloud accounts.
           <div class="contact-card">
             <div>
               <div class="bento-kicker">Feedback</div>
-              <h2 class="contact-card-title">Say hi</h2>
-              <p class="contact-card-desc">
+              <h2 class="contact-card-title" data-i18n="contact_hi_t">Say hi</h2>
+              <p class="contact-card-desc" data-i18n="contact_hi_d">
                 Feedback, ideas, or just letting me know Sac-Norad saved you time — always glad to hear from you.
               </p>
             </div>
@@ -2851,9 +2860,9 @@ Write **clean Markdown** with zero cloud accounts.
     <div class="footer-inner">
       <div><strong>Sac-Norad</strong> — Local File Studio · sac-norad.net</div>
       <div class="footer-links">
-        <button type="button" class="footer-link-btn" data-route="contact">Contact</button>
+        <button type="button" class="footer-link-btn" data-route="contact" data-i18n="footer_contact">Contact</button>
         <span class="footer-sep" aria-hidden="true">·</span>
-        <button type="button" id="footer-privacy-btn" class="footer-link-btn">Privacy Proof</button>
+        <button type="button" id="footer-privacy-btn" class="footer-link-btn" data-i18n="footer_privacy">Privacy Proof</button>
         <span class="footer-sep" aria-hidden="true">·</span>
         <a href="https://x.com/eaybee_tahir" target="_blank" rel="noopener noreferrer" class="footer-link">X (@eaybee_tahir)</a>
         <span class="footer-sep" aria-hidden="true">·</span>
@@ -2901,9 +2910,9 @@ Write **clean Markdown** with zero cloud accounts.
       <div class="quickpick-header">
         <div class="privacy-modal-head">
           <span class="privacy-dot"></span>
-          <h2 class="quickpick-title" style="margin:0;">100% Local Privacy Proof</h2>
+          <h2 class="quickpick-title" style="margin:0;" data-i18n="privacy_title">100% Local Privacy Proof</h2>
         </div>
-        <div class="spotlight-item-desc">Sac-Norad has zero backend servers and zero upload endpoints.</div>
+        <div class="spotlight-item-desc" data-i18n="privacy_sub">Sac-Norad has zero backend servers and zero upload endpoints.</div>
       </div>
 
       <div class="privacy-proof-grid">
@@ -2941,8 +2950,8 @@ Write **clean Markdown** with zero cloud accounts.
       </div>
 
       <div class="spotlight-footer">
-        <span>Tip: Disconnect Wi-Fi and run any studio to verify yourself.</span>
-        <button type="button" id="privacy-close-btn" class="btn btn-secondary btn-sm">Done</button>
+        <span data-i18n="privacy_tip">Tip: Disconnect Wi-Fi and run any studio to verify yourself.</span>
+        <button type="button" id="privacy-close-btn" class="btn btn-secondary btn-sm" data-i18n="privacy_done">Done</button>
       </div>
     </div>
   </div>

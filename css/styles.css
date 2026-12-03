@@ -330,8 +330,117 @@ img, canvas, svg {
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.lang-switcher {
+  position: relative;
+}
+
+.lang-btn {
+  appearance: none;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s var(--ease-apple), border-color 0.16s var(--ease-apple);
+}
+
+.lang-btn:hover,
+.lang-switcher.open .lang-btn {
+  background: var(--bg-pill);
+  border-color: var(--border-strong);
+}
+
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 176px;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  z-index: 95;
+  animation: fadeUp 0.16s var(--ease-spring) both;
+}
+
+[dir="rtl"] .lang-menu {
+  right: auto;
+  left: 0;
+}
+
+.lang-switcher.open .lang-menu {
+  display: flex;
+}
+
+.lang-option {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s var(--ease-apple);
+}
+
+.lang-option:hover {
+  background: var(--bg-pill);
+}
+
+.lang-option.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.lang-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.lang-option.active .lang-tag {
+  color: var(--accent);
+}
+
+[dir="rtl"] .bento-card,
+[dir="rtl"] .whats-new-card,
+[dir="rtl"] .nav-drop-item,
+[dir="rtl"] .contact-card,
+[dir="rtl"] .lang-option {
+  text-align: right;
+}
+
+[dir="rtl"] .bento-arrow,
+[dir="rtl"] .whats-new-arrow {
+  display: inline-block;
+  transform: scaleX(-1);
 }
 
 .privacy-pill {

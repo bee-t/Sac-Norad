@@ -283,6 +283,25 @@ function buildSuites(ctx) {
             assert(!ctx.doc.getElementById('privacy-modal').classList.contains('hidden'), 'Privacy modal did not open');
             ctx.doc.getElementById('privacy-close-btn').click();
             assert(ctx.doc.getElementById('privacy-modal').classList.contains('hidden'), 'Privacy modal did not close');
+
+            // 9-language UI switcher + RTL toggle (ES -> AR -> EN)
+            ctx.doc.getElementById('lang-btn').click();
+            const langOpts = ctx.doc.querySelectorAll('#lang-menu .lang-option');
+            assertEqual(langOpts.length, 9, 'Expected 9 languages in switcher');
+            ctx.doc.querySelector('#lang-menu .lang-option[data-lang="es"]').click();
+            assertEqual(ctx.doc.documentElement.lang, 'es', 'HTML lang should switch to es');
+            assertEqual(ctx.doc.documentElement.dir, 'ltr', 'Spanish should remain LTR');
+            assertEqual(ctx.doc.getElementById('lang-code').textContent, 'ES', 'Lang code badge ES');
+
+            ctx.doc.getElementById('lang-btn').click();
+            ctx.doc.querySelector('#lang-menu .lang-option[data-lang="ar"]').click();
+            assertEqual(ctx.doc.documentElement.lang, 'ar', 'HTML lang should switch to ar');
+            assertEqual(ctx.doc.documentElement.dir, 'rtl', 'Arabic should activate RTL');
+
+            ctx.doc.getElementById('lang-btn').click();
+            ctx.doc.querySelector('#lang-menu .lang-option[data-lang="en"]').click();
+            assertEqual(ctx.doc.documentElement.lang, 'en', 'HTML lang restored to en');
+            assertEqual(ctx.doc.documentElement.dir, 'ltr', 'English restored to LTR');
           },
         },
         {
