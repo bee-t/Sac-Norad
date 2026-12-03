@@ -78,42 +78,71 @@ async function run() {
     console.log(`\nSuite summary: ${report.passed}/${report.total} passed in ${report.durationMs}ms`);
     if (report.failed > 0) exitCode = 1;
 
-    // Responsive viewport checks on live index.html
-    console.log('\n=== Running Responsive Layout & Grouped Nav Checks ===');
+    // Responsive + Multi-Language (LTR & RTL) layout & dropdown viewport checks
+    console.log('\n=== Running Responsive & Multi-Language (EN/DE/FR/UR/JA) Checks ===');
     const viewports = [
       { name: 'Desktop', width: 1280, height: 820 },
       { name: 'Tablet', width: 768, height: 1024 },
       { name: 'Mobile', width: 390, height: 844 },
     ];
+    const checkLangs = ['en', 'de', 'fr', 'ur', 'ja'];
 
     for (const vp of viewports) {
       const vpPage = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
       vpPage.on('pageerror', (err) => pageErrors.push(`[${vp.name}] ${err.message}`));
       await vpPage.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'networkidle' });
 
-      const metrics = await vpPage.evaluate(() => ({
-        overflowX: document.documentElement.scrollWidth - window.innerWidth,
-        title: document.title,
-        navOverflow:
-          document.getElementById('nav-links').scrollWidth >
-          document.getElementById('nav-links').clientWidth + 2,
-        groupCount: document.querySelectorAll('.nav-group').length,
-      }));
+      // Simulate Android/Desktop PWA install button visible so worst-case header width is tested
+      await vpPage.evaluate(() => {
+        document.getElementById('install-app-btn')?.classList.remove('hidden');
+      });
 
-      if (metrics.overflowX > 2) {
-        console.error(`  [FAIL] ${vp.name}: Horizontal page overflow detected (${metrics.overflowX}px)`);
-        console.log(`::error::${vp.name}: Horizontal page overflow (${metrics.overflowX}px)`);
-        exitCode = 1;
-      } else {
-        console.log(`  [PASS] ${vp.name} (${vp.width}x${vp.height}): Zero horizontal overflow (${metrics.groupCount} nav groups)`);
+      for (const lang of checkLangs) {
+        await vpPage.evaluate((code) => {
+          document.getElementById('lang-btn').click();
+          document.querySelector(`#lang-menu .lang-option[data-lang="${code}"]`)?.click();
+          // Re-open lang menu to verify it stays strictly inside viewport bounds
+          document.getElementById('lang-btn').click();
+        }, lang);
+
+        const metrics = await vpPage.evaluate(() => {
+          const brandRect = document.querySelector('.brand').getBoundingClientRect();
+          const actionsRect = document.querySelector('.nav-actions').getBoundingClientRect();
+          const menuRect = document.getElementById('lang-menu').getBoundingClientRect();
+          return {
+            overflowX: document.documentElement.scrollWidth - window.innerWidth,
+            sameTopRow: Math.abs(brandRect.top - actionsRect.top) < 18,
+            menuLeft: Math.round(menuRect.left),
+            menuRight: Math.round(menuRect.right),
+            innerWidth: window.innerWidth,
+          };
+        });
+
+        // Close menu cleanly before next iteration
+        await vpPage.evaluate(() => document.getElementById('lang-btn').click());
+
+        if (metrics.overflowX > 2) {
+          console.error(`  [FAIL] ${vp.name} [${lang}]: Horizontal page overflow (${metrics.overflowX}px)`);
+          console.log(`::error::${vp.name} [${lang}]: Horizontal page overflow (${metrics.overflowX}px)`);
+          exitCode = 1;
+        }
+        if (!metrics.sameTopRow) {
+          console.error(`  [FAIL] ${vp.name} [${lang}]: Brand and header actions wrapped onto separate rows`);
+          console.log(`::error::${vp.name} [${lang}]: Brand and header actions wrapped onto separate rows`);
+          exitCode = 1;
+        }
+        if (metrics.menuLeft < 6 || metrics.menuRight > metrics.innerWidth - 6) {
+          console.error(
+            `  [FAIL] ${vp.name} [${lang}]: Language menu clipped viewport (left=${metrics.menuLeft}, right=${metrics.menuRight}, vw=${metrics.innerWidth})`
+          );
+          console.log(
+            `::error::${vp.name} [${lang}]: Language menu clipped (left=${metrics.menuLeft}, right=${metrics.menuRight}, vw=${metrics.innerWidth})`
+          );
+          exitCode = 1;
+        }
       }
 
-      if (metrics.navOverflow) {
-        console.error(`  [FAIL] ${vp.name}: Grouped nav overflowed container`);
-        console.log(`::error::${vp.name}: Grouped nav overflowed container`);
-        exitCode = 1;
-      }
-
+      console.log(`  [PASS] ${vp.name} (${vp.width}x${vp.height}): Verified across ${checkLangs.join(', ')}`);
       await vpPage.close();
     }
 

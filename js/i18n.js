@@ -723,6 +723,19 @@ export function initI18n() {
     });
   }
 
+  function positionLangMenu() {
+    if (!btn || !menu || !wrap?.classList.contains('open')) return;
+    const rect = btn.getBoundingClientRect();
+    const menuW = menu.offsetWidth || 184;
+    const margin = 12;
+    const isRtl = document.documentElement.dir === 'rtl';
+    let left = isRtl ? rect.left : rect.right - menuW;
+    left = Math.max(margin, Math.min(window.innerWidth - menuW - margin, left));
+    const top = Math.min(window.innerHeight - 240, rect.bottom + 8);
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(Math.max(52, top))}px`;
+  }
+
   if (btn && wrap) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -730,7 +743,11 @@ export function initI18n() {
       document.querySelectorAll('.nav-group.open').forEach((g) => g.classList.remove('open'));
       wrap.classList.toggle('open', willOpen);
       btn.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) positionLangMenu();
     });
+
+    window.addEventListener('resize', positionLangMenu);
+    window.addEventListener('scroll', positionLangMenu, { passive: true });
 
     document.addEventListener('click', (e) => {
       if (!e.target.closest('#lang-switcher')) {

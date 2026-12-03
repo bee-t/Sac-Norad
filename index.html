@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=19" />
+  <link rel="stylesheet" href="./css/styles.css?v=20" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -82,7 +82,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=19"></script>
+  <script type="module" src="./js/app.js?v=20"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -210,8 +210,11 @@
           </button>
           <div id="lang-menu" class="lang-menu" role="menu" aria-label="Select language"></div>
         </div>
-        <button type="button" id="install-app-btn" class="btn btn-secondary btn-sm hidden" title="Install Sac-Norad for offline use" data-i18n="nav_install">
-          Install App
+        <button type="button" id="install-app-btn" class="btn btn-secondary btn-sm install-app-btn hidden" title="Install Sac-Norad for offline use" aria-label="Install App">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span class="install-label" data-i18n="nav_install">Install App</span>
         </button>
         <button type="button" class="privacy-pill" id="privacy-pill" aria-label="View local privacy and offline proof" title="Verify zero uploads & offline status">
           <span class="privacy-dot"></span>
