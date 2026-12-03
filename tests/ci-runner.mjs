@@ -20,13 +20,17 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.xml': 'application/xml; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
 };
 
 function startServer() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
-      const cleanPath = (req.url || '/').split('?')[0].replace(/^\/+/, '') || 'index.html';
-      const filePath = path.join(ROOT, cleanPath);
+      let cleanPath = (req.url || '/').split('?')[0].replace(/^\/+/, '') || 'index.html';
+      let filePath = path.join(ROOT, cleanPath);
+      if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(filePath, 'index.html');
+      }
       if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
         const ext = path.extname(filePath).toLowerCase();
         res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
@@ -79,13 +83,13 @@ async function run() {
     if (report.failed > 0) exitCode = 1;
 
     // Responsive + Multi-Language (LTR & RTL) layout & dropdown viewport checks
-    console.log('\n=== Running Responsive & Multi-Language (EN/DE/FR/UR/JA) Checks ===');
+    console.log('\n=== Running Responsive & Multi-Language (EN/FI/DE/FR/UR/JA) Checks ===');
     const viewports = [
       { name: 'Desktop', width: 1280, height: 820 },
       { name: 'Tablet', width: 768, height: 1024 },
       { name: 'Mobile', width: 390, height: 844 },
     ];
-    const checkLangs = ['en', 'de', 'fr', 'ur', 'ja'];
+    const checkLangs = ['en', 'fi', 'de', 'fr', 'ur', 'ja'];
 
     for (const vp of viewports) {
       const vpPage = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
@@ -215,6 +219,79 @@ async function run() {
     }
 
     await pwaContext.close();
+
+    // Unlisted FTIR Lab 1-to-1 Functional & Bilingual (EN/FI) Verification
+    console.log('\n=== Running FTIR Lab (EN/FI + Math + Deconvolution + Report Export) Test ===');
+    const ftirPage = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+    ftirPage.on('pageerror', (err) => pageErrors.push(`[FTIR] ${err.message}`));
+    await ftirPage.goto(`http://127.0.0.1:${PORT}/ftir/`, { waitUntil: 'networkidle' });
+    await ftirPage.waitForFunction(() => (window.__FTIR_LAB__?.getState()?.recordCount || 0) >= 15, {
+      timeout: 20000,
+    });
+
+    const ftirMetrics = await ftirPage.evaluate(async () => {
+      const st = window.__FTIR_LAB__.getState();
+      // Switch to Finnish and check translation
+      document.querySelector('.ftir-lang-btn[data-lang="fi"]').click();
+      const fiTitle = document.querySelector('.ftir-hero h1')?.textContent?.trim();
+
+      // Run 3-component Pseudo-Voigt deconvolution on Si-O stretching
+      document.querySelector('.ftir-tab[data-tab="deconv"]').click();
+      document.getElementById('fit-peaks-btn').click();
+      await new Promise((r) => setTimeout(r, 400));
+      const st2 = window.__FTIR_LAB__.getState();
+
+      // Test full ZIP export (Excel + PDF + PNG) via reporting module
+      const { buildZipReport } = await import('./js/reporting.js');
+      const { exportOverlayPngBytes } = await import('./js/charts.js');
+      const png = await exportOverlayPngBytes(st2.records, 'processed', 'Processed spectra');
+      const zipBlob = await buildZipReport(st2.records, png, 'CI test interpretation.');
+      const zip = await window.JSZip.loadAsync(await zipBlob.arrayBuffer());
+      const entries = Object.keys(zip.files).sort();
+
+      const firstRec = st.records[0];
+      const sioRow = firstRec.analysis.find((a) => a.Region === 'Si-O stretching');
+
+      return {
+        recordCount: st.recordCount,
+        firstSample: firstRec.name,
+        sioPeak: sioRow?.['Main_peak_cm-1'],
+        sioArea: sioRow?.Area,
+        silicateRatio: firstRec.ratio,
+        fiTitle,
+        deconvR2: st2.lastDeconv?.fit?.r_squared,
+        deconvCompCount: st2.lastDeconv?.fit?.parameters?.length || 0,
+        zipEntries: entries,
+        zipSize: zipBlob.size,
+      };
+    });
+
+    const ftirOk =
+      ftirMetrics.recordCount === 15 &&
+      Number.isFinite(ftirMetrics.sioPeak) &&
+      ftirMetrics.sioPeak >= 1000 &&
+      ftirMetrics.sioPeak <= 1200 &&
+      Number.isFinite(ftirMetrics.sioArea) &&
+      ftirMetrics.sioArea > 0 &&
+      ftirMetrics.fiTitle === 'FTIR-talkkianalyysi' &&
+      Number.isFinite(ftirMetrics.deconvR2) &&
+      ftirMetrics.deconvR2 > 0.9 &&
+      ftirMetrics.deconvCompCount === 3 &&
+      ftirMetrics.zipEntries.includes('Talc_FTIR_Analysis.xlsx') &&
+      ftirMetrics.zipEntries.includes('Talc_FTIR_Report.pdf') &&
+      ftirMetrics.zipEntries.includes('Talc_FTIR_Overlay.png') &&
+      ftirMetrics.zipSize > 5000;
+
+    if (!ftirOk) {
+      console.error('  [FAIL] FTIR Lab verification failed:', ftirMetrics);
+      console.log(`::error::FTIR Lab verification failed: ${JSON.stringify(ftirMetrics)}`);
+      exitCode = 1;
+    } else {
+      console.log(
+        `  [PASS] FTIR Lab verified (15 spectra, Si-O peak=${ftirMetrics.sioPeak.toFixed(1)} cm-1, Deconv R2=${ftirMetrics.deconvR2.toFixed(4)}, FI="${ftirMetrics.fiTitle}", ZIP=${ftirMetrics.zipSize} bytes)`
+      );
+    }
+    await ftirPage.close();
 
     if (pageErrors.length) {
       console.error('\nPage errors detected:', pageErrors);

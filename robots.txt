@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /tests.html
 Disallow: /tests/
+Disallow: /ftir/
 
 Sitemap: https://sac-norad.net/sitemap.xml

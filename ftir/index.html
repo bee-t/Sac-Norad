@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FTIR Talc Analysis Lab — Sac-Norad</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="Browser-local exploratory FTIR spectroscopy analysis lab for synthetic talc materials." />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="stylesheet" href="./ftir.css?v=1" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('sac-norad-theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="ftir-topbar">
+    <div class="ftir-topbar-left">
+      <button type="button" id="ftir-sidebar-toggle" class="ftir-icon-btn ftir-sidebar-toggle" aria-label="Toggle controls">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <a href="../index.html" class="ftir-back-link" data-fi="back_home">← Sac-Norad</a>
+      <span class="ftir-brand-badge">◫ <span data-fi="app_title">FTIR Talc Analysis</span></span>
+    </div>
+
+    <div class="ftir-topbar-right">
+      <span class="ftir-local-pill">
+        <span class="ftir-dot"></span>
+        <span data-fi="local_pill">100% Local · Offline Ready</span>
+      </span>
+
+      <div class="ftir-lang-toggle" role="group" aria-label="Language">
+        <button type="button" class="ftir-lang-btn active" data-lang="en">EN</button>
+        <button type="button" class="ftir-lang-btn" data-lang="fi">FI</button>
+      </div>
+
+      <button type="button" id="ftir-theme-btn" class="ftir-icon-btn" aria-label="Toggle theme" title="Toggle theme">
+        <svg id="ftir-theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="ftir-shell">
+    <!-- Sidebar: 1. Data & 2. Preprocessing (1-to-1 with app.py sidebar) -->
+    <aside id="ftir-sidebar" class="ftir-sidebar">
+      <section class="sb-section">
+        <h2 class="sb-heading" data-fi="sec_data">1 · Data</h2>
+
+        <div class="sb-field">
+          <label class="sb-check">
+            <input type="checkbox" id="use-demo-toggle" checked />
+            <span data-fi="use_demo">Use demonstration dataset</span>
+          </label>
+          <div class="sb-help" data-fi="use_demo_help">Loads the included demo_talc_ftir.csv example.</div>
+        </div>
+
+        <div class="sb-field">
+          <div class="sb-label-row">
+            <span data-fi="upload_label">Upload spectra</span>
+          </div>
+          <div id="upload-dropzone" class="upload-box">
+            <input id="file-upload-input" type="file" accept=".csv,.txt,.xlsx,.xls" multiple class="hidden" />
+            <button type="button" id="file-upload-btn" class="ftir-btn sm" data-fi="upload_btn">Choose spectrum files</button>
+            <div class="sb-help" data-fi="upload_help">Wide tables and ordinary two-column spectra (.csv, .txt, .xlsx, .xls) are accepted.</div>
+          </div>
+          <div id="upload-file-list" class="upload-file-list"></div>
+          <button type="button" id="clear-uploads-btn" class="ftir-btn sm hidden" style="margin-top:6px;width:100%;" data-fi="clear_uploads">Clear uploads</button>
+        </div>
+      </section>
+
+      <section class="sb-section">
+        <h2 class="sb-heading" data-fi="sec_pre">2 · Preprocessing</h2>
+
+        <div class="sb-field">
+          <label class="sb-check">
+            <input type="checkbox" id="opt-baseline" checked />
+            <span data-fi="als_label">ALS baseline correction</span>
+          </label>
+          <div class="sb-help" data-fi="als_help">Estimates a slowly varying background and subtracts it.</div>
+        </div>
+
+        <div class="sb-field" id="wrap-lam">
+          <div class="sb-label-row">
+            <label for="opt-lam" data-fi="als_lam">ALS smoothness λ</label>
+          </div>
+          <input id="opt-lam" class="ftir-input" type="text" value="1.0e+6" inputmode="decimal" />
+        </div>
+
+        <div class="sb-field" id="wrap-asym">
+          <div class="sb-label-row">
+            <label for="opt-asym" data-fi="als_p">ALS asymmetry p</label>
+            <span id="val-asym" class="sb-val">0.010</span>
+          </div>
+          <input id="opt-asym" class="ftir-range" type="range" min="0.001" max="0.200" step="0.001" value="0.010" />
+        </div>
+
+        <div class="sb-field">
+          <label class="sb-check">
+            <input type="checkbox" id="opt-smoothing" checked />
+            <span data-fi="sg_label">Savitzky–Golay smoothing</span>
+          </label>
+        </div>
+
+        <div class="sb-field" id="wrap-window">
+          <div class="sb-label-row">
+            <label for="opt-window" data-fi="sg_win">Smoothing window</label>
+            <span id="val-window" class="sb-val">11</span>
+          </div>
+          <input id="opt-window" class="ftir-range" type="range" min="5" max="51" step="2" value="11" />
+        </div>
+
+        <div class="sb-field" id="wrap-poly">
+          <div class="sb-label-row">
+            <label for="opt-poly" data-fi="sg_poly">Polynomial order</label>
+            <span id="val-poly" class="sb-val">3</span>
+          </div>
+          <input id="opt-poly" class="ftir-range" type="range" min="2" max="5" step="1" value="3" />
+        </div>
+
+        <div class="sb-field">
+          <div class="sb-label-row">
+            <label for="opt-norm" data-fi="norm_label">Normalization</label>
+          </div>
+          <select id="opt-norm" class="ftir-select">
+            <option value="None" data-fi="norm_none">None</option>
+            <option value="Maximum" data-fi="norm_max">Maximum</option>
+            <option value="Vector" data-fi="norm_vec">Vector</option>
+          </select>
+          <div class="sb-help" data-fi="norm_help">Keep None when comparing absolute signal intensity.</div>
+        </div>
+
+        <div class="sb-field">
+          <label class="sb-check">
+            <input type="checkbox" id="opt-atr" />
+            <span data-fi="atr_label">First-order ATR frequency correction</span>
+          </label>
+          <div class="sb-help" data-fi="atr_help">Exploratory only. Instrument-specific optical constants are needed for quantitative ATR correction.</div>
+        </div>
+
+        <div class="sb-field">
+          <div class="sb-label-row">
+            <label for="opt-prom" data-fi="prom_label">Peak detection sensitivity</label>
+            <span id="val-prom" class="sb-val">0.030</span>
+          </div>
+          <input id="opt-prom" class="ftir-range" type="range" min="0.005" max="0.200" step="0.005" value="0.030" />
+          <div class="sb-help" data-fi="prom_help">Relative prominence. Higher values detect fewer peaks.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Main Scientific Workspace -->
+    <main class="ftir-main">
+      <div class="ftir-hero">
+        <h1 data-fi="app_title">FTIR Talc Analysis</h1>
+        <p class="ftir-caption" data-fi="app_caption">Explore spectral indicators of silicate bonding as nominal Mg/Si ratio and additives change.</p>
+        <div class="ftir-callout info" id="scientific-info-banner"></div>
+      </div>
+
+      <div id="global-alert" class="ftir-callout warn hidden"></div>
+
+      <!-- A. Spectra and sample information -->
+      <section class="ftir-section">
+        <div class="ftir-section-head">
+          <h2 data-fi="sec_a">A. Spectra and sample information</h2>
+        </div>
+        <div id="sources-container"></div>
+      </section>
+
+      <!-- B. Editable spectral regions -->
+      <section class="ftir-section">
+        <div class="ftir-section-head">
+          <h2 data-fi="sec_b">B. Editable spectral regions</h2>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="add-region-btn" class="ftir-btn sm" data-fi="add_region">+ Add region</button>
+            <button type="button" id="reset-regions-btn" class="ftir-btn sm" data-fi="reset_regions">Reset defaults</button>
+          </div>
+        </div>
+
+        <div class="meta-table-wrap" style="margin-top:0;margin-bottom:14px;">
+          <table class="meta-table">
+            <thead>
+              <tr>
+                <th data-fi="col_region">Region</th>
+                <th style="width:150px;" data-fi="col_lo">Lower_cm-1</th>
+                <th style="width:150px;" data-fi="col_hi">Upper_cm-1</th>
+                <th style="width:44px;"></th>
+              </tr>
+            </thead>
+            <tbody id="regions-tbody"></tbody>
+          </table>
+        </div>
+
+        <button type="button" id="analyze-btn" class="ftir-btn primary full" data-fi="analyze_btn">Analyze spectra</button>
+      </section>
+
+      <div id="mixed-method-warn" class="ftir-callout warn hidden" data-fi="mixed_methods_warn"></div>
+
+      <!-- C. Results -->
+      <section id="results-section" class="ftir-section hidden">
+        <div class="ftir-section-head">
+          <h2 data-fi="sec_c">C. Results</h2>
+        </div>
+
+        <div id="kpi-grid" class="kpi-grid"></div>
+
+        <div class="ftir-tabs" role="tablist">
+          <button type="button" class="ftir-tab active" data-tab="spectra" role="tab" data-fi="tab_spectra">Spectra</button>
+          <button type="button" class="ftir-tab" data-tab="metrics" role="tab" data-fi="tab_metrics">Peak metrics</button>
+          <button type="button" class="ftir-tab" data-tab="comparison" role="tab" data-fi="tab_comparison">Comparison</button>
+          <button type="button" class="ftir-tab" data-tab="deconv" role="tab" data-fi="tab_deconv">Deconvolution</button>
+          <button type="button" class="ftir-tab" data-tab="interp" role="tab" data-fi="tab_interp">Spectral interpretation</button>
+          <button type="button" class="ftir-tab" data-tab="export" role="tab" data-fi="tab_export">Export</button>
+        </div>
+
+        <!-- Tab 1: Spectra -->
+        <div class="tab-pane active" data-pane="spectra">
+          <div class="plot-toolbar">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              <div class="radio-group" id="spectra-view-group">
+                <button type="button" class="radio-pill" data-view="raw" data-fi="view_raw">Raw</button>
+                <button type="button" class="radio-pill" data-view="corrected" data-fi="view_corr">Baseline-corrected</button>
+                <button type="button" class="radio-pill active" data-view="processed" data-fi="view_proc">Processed / normalized</button>
+              </div>
+              <label class="sb-check">
+                <input type="checkbox" id="highlight-regions-toggle" />
+                <span data-fi="highlight_regions">Highlight regions</span>
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="reset-zoom-btn" class="ftir-btn sm" data-fi="reset_zoom">Reset zoom</button>
+              <button type="button" id="download-png-btn" class="ftir-btn sm" data-fi="download_png">Download graph (PNG)</button>
+            </div>
+          </div>
+          <div id="spectra-plot"></div>
+        </div>
+
+        <!-- Tab 2: Peak metrics -->
+        <div class="tab-pane" data-pane="metrics">
+          <div id="metrics-warn-banner" class="ftir-callout warn hidden"></div>
+          <div class="data-table-wrap">
+            <table class="data-table" id="metrics-table"></table>
+          </div>
+        </div>
+
+        <!-- Tab 3: Comparison -->
+        <div class="tab-pane" data-pane="comparison">
+          <div class="sb-field">
+            <div class="sb-label-row">
+              <span data-fi="samples_compare">Samples to compare</span>
+            </div>
+            <div id="compare-sample-chips" class="col-chips"></div>
+          </div>
+          <div class="control-row-2">
+            <div>
+              <div class="sb-label-row"><label for="cmp-metric" data-fi="metric_label">Metric</label></div>
+              <select id="cmp-metric" class="ftir-select">
+                <option value="Area">Area</option>
+                <option value="Main_peak_cm-1">Main_peak_cm-1</option>
+                <option value="FWHM_cm-1">FWHM_cm-1</option>
+              </select>
+            </div>
+            <div>
+              <div class="sb-label-row"><label for="cmp-region" data-fi="region_label">Region</label></div>
+              <select id="cmp-region" class="ftir-select"></select>
+            </div>
+          </div>
+          <div id="comparison-chart"></div>
+          <div class="data-table-wrap" style="margin-top:12px;">
+            <table class="data-table" id="ratio-table"></table>
+          </div>
+        </div>
+
+        <!-- Tab 4: Deconvolution -->
+        <div class="tab-pane" data-pane="deconv">
+          <div class="control-row-4">
+            <div>
+              <div class="sb-label-row"><label for="dec-sample" data-fi="spectrum_label">Spectrum</label></div>
+              <select id="dec-sample" class="ftir-select"></select>
+            </div>
+            <div>
+              <div class="sb-label-row"><label for="dec-region" data-fi="fit_region_label">Fit region</label></div>
+              <select id="dec-region" class="ftir-select"></select>
+            </div>
+            <div>
+              <div class="sb-label-row"><label for="dec-kind" data-fi="peak_shape">Peak shape</label></div>
+              <select id="dec-kind" class="ftir-select">
+                <option value="Pseudo-Voigt">Pseudo-Voigt</option>
+                <option value="Gaussian">Gaussian</option>
+                <option value="Lorentzian">Lorentzian</option>
+              </select>
+            </div>
+            <div>
+              <div class="sb-label-row">
+                <label for="dec-n" data-fi="n_components">Number of components</label>
+                <span id="val-dec-n" class="sb-val">3</span>
+              </div>
+              <input id="dec-n" class="ftir-range" type="range" min="1" max="8" step="1" value="3" />
+            </div>
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <button type="button" id="fit-peaks-btn" class="ftir-btn primary" data-fi="fit_btn">Fit overlapping peaks</button>
+          </div>
+
+          <div id="deconv-placeholder" class="ftir-callout info" data-fi="deconv_prompt"></div>
+          <div id="deconv-results" class="hidden">
+            <div id="deconv-fit-plot"></div>
+            <div class="data-table-wrap" style="margin-bottom:14px;">
+              <table class="data-table" id="deconv-params-table"></table>
+            </div>
+            <div id="deconv-res-plot"></div>
+            <div class="ftir-callout warn" style="margin-top:12px;" data-fi="deconv_warn"></div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Spectral interpretation -->
+        <div class="tab-pane" data-pane="interp">
+          <strong data-fi="interp_heading">Direct observations, possible interpretations, and validation needs</strong>
+          <ul id="interp-list" class="interp-list"></ul>
+        </div>
+
+        <!-- Tab 6: Export -->
+        <div class="tab-pane" data-pane="export">
+          <div class="export-actions">
+            <button type="button" id="download-zip-btn" class="ftir-btn primary" data-fi="download_zip">Download Analysis Report (.zip)</button>
+            <button type="button" id="download-xlsx-btn" class="ftir-btn" data-fi="export_xlsx_only">Excel only (.xlsx)</button>
+            <button type="button" id="download-pdf-btn" class="ftir-btn" data-fi="export_pdf_only">PDF only (.pdf)</button>
+          </div>
+          <div class="sb-help" id="export-status" data-fi="export_caption"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./js/app.js?v=1"></script>
+</body>
+</html>

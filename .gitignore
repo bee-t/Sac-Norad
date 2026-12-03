@@ -2,3 +2,6 @@
 Thumbs.db
 desktop.ini
 promo/
+my-app/
+__pycache__/
+*.pyc
