@@ -449,6 +449,30 @@ img, canvas, svg {
   transform: scaleX(-1);
 }
 
+/* Isolate technical tokens & code blocks from RTL punctuation inversion */
+[dir="rtl"] .format-chip,
+[dir="rtl"] .kbd-hint,
+[dir="rtl"] .code-area,
+[dir="rtl"] .code-pre,
+[dir="rtl"] .hash-box,
+[dir="rtl"] .rec-clock,
+[dir="rtl"] input[type="url"],
+[dir="rtl"] input[type="email"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[dir="rtl"] .highlight-card,
+[dir="rtl"] .panel,
+[dir="rtl"] .panel-elevated {
+  text-align: right;
+}
+
+[dir="rtl"] .highlight-card p,
+[dir="rtl"] .dropzone-hint {
+  unicode-bidi: plaintext;
+}
+
 .privacy-pill {
   appearance: none;
   border: 1px solid transparent;
@@ -556,10 +580,8 @@ img, canvas, svg {
   z-index: 65;
   display: flex;
   flex-direction: column;
-  background: var(--bg-frosted);
+  background: var(--bg-elevated);
   border-right: 1px solid var(--border-hairline);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
   transition: width 0.24s var(--ease-spring), transform 0.24s var(--ease-spring), box-shadow 0.24s var(--ease-apple);
   overflow: hidden;
 }
@@ -579,10 +601,17 @@ img, canvas, svg {
 .rail-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
-  background: rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  z-index: 135;
+  background: rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.rail-close-x {
+  display: none;
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1;
 }
 
 .rail-top {
@@ -839,9 +868,12 @@ img, canvas, svg {
 
 @media (max-width: 1179px) {
   .studio-rail {
-    width: 272px;
+    top: 0;
+    z-index: 140;
+    width: 282px;
     transform: translateX(-105%);
     box-shadow: var(--shadow-lg);
+    padding-top: env(safe-area-inset-top, 0px);
   }
 
   [dir="rtl"] .studio-rail {
@@ -849,8 +881,16 @@ img, canvas, svg {
   }
 
   .studio-rail.expanded {
-    width: 272px;
+    width: 282px;
     transform: translateX(0);
+  }
+
+  .studio-rail .rail-kbd {
+    display: none;
+  }
+
+  .studio-rail.expanded .rail-close-x {
+    display: inline-flex;
   }
 
   .rail-mobile-btn {
@@ -3616,11 +3656,16 @@ img, canvas, svg {
     gap: 6px;
   }
 
+  .nav-groups {
+    gap: 2px;
+    padding: 5px 6px 2px;
+  }
+
   .nav-groups > .nav-link,
   .nav-group-btn {
-    padding: 5px 8px;
-    font-size: 12px;
-    gap: 3px;
+    padding: 4px 6px;
+    font-size: 11.5px;
+    gap: 2px;
   }
 
   .nav-caret {

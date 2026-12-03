@@ -4,20 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sac-Norad — Local File Studio</title>
-  <meta name="description" content="Sac-Norad is a private, offline-ready browser studio for 12 everyday tasks: PDF merge/split/to-images, compress under 2 MB, permanent redaction, AES-256 file vault, PDF sign &amp; reader, image optimizer, audio extractor, QR/Wi-Fi cards, JSON/CSV/Diff, and offline JWT/Regex/SHA dev tools — 100% locally with zero uploads." />
+  <meta name="description" content="Sac-Norad is a private, offline-ready browser studio with 45+ tools consolidated into 15 studios: PDF merge/split/to-images/text, OCR, invoices, screen recorder, compress under 2 MB, permanent redaction, AES-256 batch file vault, PDF sign &amp; reader, image crop/optimizer, audio extractor, QR/Wi-Fi cards, JSON/YAML/CSV/Markdown, and offline dev tools — 100% locally with zero uploads." />
   <link rel="canonical" href="https://sac-norad.net/" />
   <meta property="og:title" content="Sac-Norad — Local File Studio" />
   <meta property="og:site_name" content="Sac-Norad" />
   <meta property="og:url" content="https://sac-norad.net/" />
-  <meta property="og:description" content="12 private browser-native studios for PDFs, redaction, AES-256 encryption, images, audio, QR cards, JSON/CSV data, and offline dev tools. Zero uploads. Zero accounts." />
+  <meta property="og:description" content="45+ tools consolidated into 15 private, offline-ready browser studios for PDFs, OCR, invoices, screen capture, redaction, AES-256 encryption, images, audio, data &amp; dev tools. Zero uploads." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://sac-norad.net/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Sac-Norad — Local File Studio. 12 private browser-native studios with zero uploads." />
+  <meta property="og:image:alt" content="Sac-Norad — Local File Studio. 45+ tools in 15 private browser studios with zero uploads." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Sac-Norad — Local File Studio" />
-  <meta name="twitter:description" content="12 private browser-native studios for PDFs, redaction, AES-256 encryption, images, audio, data &amp; dev tools. Zero uploads." />
+  <meta name="twitter:description" content="45+ tools consolidated into 15 private, offline-ready browser studios for PDFs, OCR, invoices, screen capture, redaction, AES-256 encryption, images, audio, data &amp; dev tools." />
   <meta name="twitter:image" content="https://sac-norad.net/og-image.png" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=20" />
+  <link rel="stylesheet" href="./css/styles.css?v=21" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -41,19 +41,22 @@
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Web, Windows, macOS, Linux, iOS, Android",
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-          "description": "12 privacy-first, offline-capable browser studios for PDF merge/split/compress/redact/sign/read, AES-256 file encryption, image optimization, audio extraction, QR & Wi-Fi cards, JSON/CSV/Diff, and offline developer utilities with zero file uploads.",
+          "description": "45+ individual tools consolidated into 15 privacy-first, offline-capable browser studios for PDF merge/split/compress/redact/sign/read, OCR, invoices, screen recording, AES-256 file encryption, image optimization, audio extraction, QR & Wi-Fi cards, JSON/YAML/CSV/Markdown, and offline developer utilities with zero file uploads.",
           "featureList": [
             "Images to PDF",
-            "PDF Studio (Merge, Split & PDF to Images)",
+            "PDF Studio (Merge, Split, Text & PDF to Images)",
             "Compress Studio (Target MB/KB PDF & Level 9 ZIP)",
             "Permanent Redact Studio",
-            "AES-256-GCM File Vault",
+            "AES-256-GCM Batch File Vault",
             "PDF Sign, Watermark & Page Numbers",
             "High-DPI PDF Reader",
-            "Image Optimizer & EXIF Stripper",
+            "Invoice & Receipt PDF Studio",
+            "Image Optimizer, Crop & EXIF Stripper",
             "Audio Studio (Extract, Trim, WAV & MP3)",
-            "Data Studio (JSON, CSV & Line Diff)",
-            "Dev Studio (JWT, Regex, Base64, SHA-256 & UUID)",
+            "Screen & Mic Recorder",
+            "OCR Studio (Image & Scanned PDF to Text)",
+            "Data Studio (JSON, YAML, CSV, Diff & Markdown)",
+            "Dev Studio (JWT, Regex, Base64, SHA-256, Color & Cron)",
             "QR & Printable Wi-Fi Card Studio"
           ]
         },
@@ -65,7 +68,7 @@
               "name": "Are my files uploaded to any server on Sac-Norad?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Never. Every PDF, image, audio track, encrypted file, JWT token, and dataset is processed 100% locally inside your browser tab using Web Crypto, Canvas, Web Audio, and local JavaScript engines. Sac-Norad works even with Wi-Fi turned off."
+                "text": "Never. Every PDF, image, audio track, encrypted file, JWT token, and dataset is processed 100% locally inside your browser tab using Web Crypto, Canvas, Web Audio, WebAssembly OCR, and local JavaScript engines. Sac-Norad works even with Wi-Fi turned off."
               }
             },
             {
@@ -73,7 +76,7 @@
               "name": "Is Sac-Norad free and does it add watermarks?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes, all 12 studios are completely free with no accounts, no file count limits, and zero forced watermarks."
+                "text": "Yes, all 15 studios (45+ tools) are completely free with no accounts, no file count limits, and zero forced watermarks."
               }
             }
           ]
@@ -82,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=20"></script>
+  <script type="module" src="./js/app.js?v=21"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -239,7 +242,7 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/>
     </svg>
-    <span>Studios</span>
+    <span data-i18n="rail_studios">Studios</span>
   </button>
 
   <aside id="studio-rail" class="studio-rail hidden" aria-label="Switch between studios">
@@ -248,13 +251,14 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/>
         </svg>
-        <span class="rail-top-title">Studios</span>
+        <span class="rail-top-title" data-i18n="rail_studios">Studios</span>
         <span class="kbd-hint rail-kbd">[</span>
+        <span class="rail-close-x" aria-hidden="true">✕</span>
       </button>
     </div>
 
     <div id="rail-recent-wrap" class="rail-recent-wrap hidden">
-      <div class="rail-section-label">Recent</div>
+      <div class="rail-section-label" data-i18n="rail_recent">Recent</div>
       <div id="rail-recent-list" class="rail-recent-list"></div>
     </div>
 

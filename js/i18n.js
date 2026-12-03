@@ -1,4 +1,5 @@
 // Multi-language UI engine for Sac-Norad — Local File Studio (9 languages, RTL-ready)
+import { applyDeepStudioTranslations } from './i18nDeep.js';
 
 export const LANGUAGES = [
   { code: 'en', short: 'EN', native: 'English', rtl: false },
@@ -26,6 +27,8 @@ const UI = {
     nav_install: 'Install App',
     nav_local: '100% Local',
     nav_offline: 'Offline Ready',
+    rail_studios: 'Studios',
+    rail_recent: 'Recent',
     hero_eyebrow: 'Private by Design · Zero Uploads',
     hero_title_1: 'Your files.',
     hero_title_2: 'Processed right here.',
@@ -89,6 +92,8 @@ const UI = {
     nav_install: 'Instalar App',
     nav_local: '100% Local',
     nav_offline: 'Sin conexión',
+    rail_studios: 'Estudios',
+    rail_recent: 'Recientes',
     hero_eyebrow: 'Privado por diseño · Cero subidas',
     hero_title_1: 'Tus archivos.',
     hero_title_2: 'Procesados aquí mismo.',
@@ -152,6 +157,8 @@ const UI = {
     nav_install: 'App installieren',
     nav_local: '100% Lokal',
     nav_offline: 'Offline bereit',
+    rail_studios: 'Studios',
+    rail_recent: 'Zuletzt',
     hero_eyebrow: 'Privat by Design · Keine Uploads',
     hero_title_1: 'Deine Dateien.',
     hero_title_2: 'Direkt hier verarbeitet.',
@@ -215,6 +222,8 @@ const UI = {
     nav_install: 'Installer l’app',
     nav_local: '100% Local',
     nav_offline: 'Hors ligne',
+    rail_studios: 'Studios',
+    rail_recent: 'Récents',
     hero_eyebrow: 'Privé par conception · Zéro envoi',
     hero_title_1: 'Vos fichiers.',
     hero_title_2: 'Traités ici même.',
@@ -278,6 +287,8 @@ const UI = {
     nav_install: 'تثبيت التطبيق',
     nav_local: '100% محلي',
     nav_offline: 'جاهز دون إنترنت',
+    rail_studios: 'الاستوديوهات',
+    rail_recent: 'الأخيرة',
     hero_eyebrow: 'خصوصية كاملة · بدون رفع ملفات',
     hero_title_1: 'ملفاتك.',
     hero_title_2: 'تُعالج هنا مباشرة.',
@@ -341,6 +352,8 @@ const UI = {
     nav_install: 'ایپ انسٹال کریں',
     nav_local: '100% لوکل',
     nav_offline: 'آف لائن تیار',
+    rail_studios: 'اسٹوڈیوز',
+    rail_recent: 'حالیہ',
     hero_eyebrow: 'مکمل رازداری · کوئی اپ لوڈ نہیں',
     hero_title_1: 'آپ کی فائلیں۔',
     hero_title_2: 'یہیں پراسیس ہوں۔',
@@ -404,6 +417,8 @@ const UI = {
     nav_install: 'ऐप इंस्टॉल करें',
     nav_local: '100% लोकल',
     nav_offline: 'ऑफ़लाइन तैयार',
+    rail_studios: 'स्टूडियो',
+    rail_recent: 'हालिया',
     hero_eyebrow: 'डिज़ाइन से निजी · ज़ीरो अपलोड',
     hero_title_1: 'आपकी फ़ाइलें।',
     hero_title_2: 'यहीं प्रोसेस होती हैं।',
@@ -467,6 +482,8 @@ const UI = {
     nav_install: '安装应用',
     nav_local: '100% 本地',
     nav_offline: '可离线使用',
+    rail_studios: '全部工作室',
+    rail_recent: '最近使用',
     hero_eyebrow: '隐私优先 · 零上传',
     hero_title_1: '你的文件。',
     hero_title_2: '就在本地处理。',
@@ -530,6 +547,8 @@ const UI = {
     nav_install: 'アプリをインストール',
     nav_local: '100% ローカル',
     nav_offline: 'オフライン対応',
+    rail_studios: 'スタジオ',
+    rail_recent: '最近',
     hero_eyebrow: 'プライバシー設計 · アップロード不要',
     hero_title_1: 'あなたのファイル。',
     hero_title_2: 'すべてここで完結。',
@@ -686,6 +705,9 @@ export function applyLanguage(code, persist = true) {
       if (rl) rl.textContent = name;
     }
   });
+
+  // 4b. Apply deep studio-interior translations across all 15 studios
+  applyDeepStudioTranslations(meta.code);
 
   // 5. Sync language button & menu checkmarks
   const codeEl = document.getElementById('lang-code');

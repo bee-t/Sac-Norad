@@ -294,14 +294,23 @@ function buildSuites(ctx) {
             assertEqual(ctx.doc.getElementById('lang-code').textContent, 'ES', 'Lang code badge ES');
 
             ctx.doc.getElementById('lang-btn').click();
-            ctx.doc.querySelector('#lang-menu .lang-option[data-lang="ar"]').click();
-            assertEqual(ctx.doc.documentElement.lang, 'ar', 'HTML lang should switch to ar');
-            assertEqual(ctx.doc.documentElement.dir, 'rtl', 'Arabic should activate RTL');
+            ctx.doc.querySelector('#lang-menu .lang-option[data-lang="ur"]').click();
+            assertEqual(ctx.doc.documentElement.lang, 'ur', 'HTML lang should switch to ur');
+            assertEqual(ctx.doc.documentElement.dir, 'rtl', 'Urdu should activate RTL');
+            const imgDropTitle = ctx.doc.querySelector('#imgpdf-dropzone .dropzone-title')?.textContent || '';
+            assert(imgDropTitle.includes('تصاویر'), `Expected Urdu dropzone translation, got "${imgDropTitle}"`);
+            const railMobileTxt = ctx.doc.querySelector('#rail-mobile-btn span')?.textContent || '';
+            assert(railMobileTxt.includes('اسٹوڈیوز'), `Expected Urdu rail label, got "${railMobileTxt}"`);
 
             ctx.doc.getElementById('lang-btn').click();
             ctx.doc.querySelector('#lang-menu .lang-option[data-lang="en"]').click();
             assertEqual(ctx.doc.documentElement.lang, 'en', 'HTML lang restored to en');
             assertEqual(ctx.doc.documentElement.dir, 'ltr', 'English restored to LTR');
+            assertEqual(
+              ctx.doc.querySelector('#imgpdf-dropzone .dropzone-title')?.textContent?.trim(),
+              'Drop your images here',
+              'English dropzone text restored losslessly'
+            );
 
             // Collapsible left Studio Rail: hidden on Overview, visible & expandable inside studios
             const rail = ctx.doc.getElementById('studio-rail');
