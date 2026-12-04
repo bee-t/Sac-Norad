@@ -766,7 +766,7 @@ export function applyLanguage(code, persist = true) {
 
     const railItem = document.querySelector(`#studio-rail .rail-item[data-route="${route}"]`);
     if (railItem) {
-      railItem.title = name;
+      railItem.setAttribute('aria-label', name);
       const rl = railItem.querySelector('.rail-label');
       if (rl) rl.textContent = name;
     }

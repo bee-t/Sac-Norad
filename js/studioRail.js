@@ -82,6 +82,45 @@ export function initStudioRail(navigate) {
     recent = [];
   }
 
+  // Instant floating tooltip for collapsed icon rail (never clipped by scroll containers)
+  const tooltipEl = document.createElement('div');
+  tooltipEl.className = 'rail-tooltip';
+  tooltipEl.setAttribute('role', 'tooltip');
+  document.body.appendChild(tooltipEl);
+
+  function showTooltip(anchor, text) {
+    if (expanded || window.innerWidth < 1180 || !text) return;
+    const rect = anchor.getBoundingClientRect();
+    const isRtl = document.documentElement.dir === 'rtl';
+    tooltipEl.textContent = text;
+    tooltipEl.style.top = `${Math.round(rect.top + rect.height / 2)}px`;
+    if (isRtl) {
+      tooltipEl.style.left = 'auto';
+      tooltipEl.style.right = `${Math.round(window.innerWidth - rect.left + 10)}px`;
+    } else {
+      tooltipEl.style.right = 'auto';
+      tooltipEl.style.left = `${Math.round(rect.right + 10)}px`;
+    }
+    tooltipEl.classList.add('visible');
+  }
+
+  function hideTooltip() {
+    tooltipEl.classList.remove('visible');
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('mouseenter', () => {
+      const label = toggleBtn.querySelector('.rail-top-title')?.textContent?.trim() || 'Studios';
+      showTooltip(toggleBtn, `${label}  [`);
+    });
+    toggleBtn.addEventListener('mouseleave', hideTooltip);
+    toggleBtn.addEventListener('focus', () => {
+      const label = toggleBtn.querySelector('.rail-top-title')?.textContent?.trim() || 'Studios';
+      showTooltip(toggleBtn, `${label}  [`);
+    });
+    toggleBtn.addEventListener('blur', hideTooltip);
+  }
+
   // Build category accordions once
   bodyEl.innerHTML = '';
   STUDIO_GROUPS.forEach((group) => {
@@ -110,12 +149,23 @@ export function initStudioRail(navigate) {
       btn.type = 'button';
       btn.className = 'rail-item';
       btn.dataset.route = it.route;
-      btn.title = it.name;
+      btn.setAttribute('aria-label', it.name);
       btn.innerHTML = `
         <span class="rail-icon">${svgIcon(it.icon)}</span>
         <span class="rail-label">${it.name}</span>
       `;
+      btn.addEventListener('mouseenter', () => {
+        const liveName = btn.querySelector('.rail-label')?.textContent?.trim() || it.name;
+        showTooltip(btn, liveName);
+      });
+      btn.addEventListener('mouseleave', hideTooltip);
+      btn.addEventListener('focus', () => {
+        const liveName = btn.querySelector('.rail-label')?.textContent?.trim() || it.name;
+        showTooltip(btn, liveName);
+      });
+      btn.addEventListener('blur', hideTooltip);
       btn.addEventListener('click', () => {
+        hideTooltip();
         if (window.innerWidth < 1180) setExpanded(false, false);
       });
       itemsWrap.appendChild(btn);
@@ -125,6 +175,8 @@ export function initStudioRail(navigate) {
     sec.appendChild(itemsWrap);
     bodyEl.appendChild(sec);
   });
+
+  bodyEl.addEventListener('scroll', hideTooltip, { passive: true });
 
   function renderRecent() {
     if (!recentWrap || !recentList) return;
@@ -149,6 +201,7 @@ export function initStudioRail(navigate) {
   }
 
   function setExpanded(next, persist = true) {
+    hideTooltip();
     expanded = Boolean(next);
     rail.classList.toggle('expanded', expanded);
     document.body.classList.toggle('rail-expanded', expanded);
