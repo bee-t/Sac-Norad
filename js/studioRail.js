@@ -111,12 +111,12 @@ export function initStudioRail(navigate) {
   if (toggleBtn) {
     toggleBtn.addEventListener('mouseenter', () => {
       const label = toggleBtn.querySelector('.rail-top-title')?.textContent?.trim() || 'Studios';
-      showTooltip(toggleBtn, `${label}  [`);
+      showTooltip(toggleBtn, label);
     });
     toggleBtn.addEventListener('mouseleave', hideTooltip);
     toggleBtn.addEventListener('focus', () => {
       const label = toggleBtn.querySelector('.rail-top-title')?.textContent?.trim() || 'Studios';
-      showTooltip(toggleBtn, `${label}  [`);
+      showTooltip(toggleBtn, label);
     });
     toggleBtn.addEventListener('blur', hideTooltip);
   }
