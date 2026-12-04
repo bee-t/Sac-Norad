@@ -4,6 +4,7 @@ import {
   formatTime,
   sanitizeFilename,
   stripExtension,
+  loadPdfJs,
 } from '../utils.js';
 
 const suitesRoot = document.getElementById('suites-root');
@@ -1338,7 +1339,7 @@ function buildSuites(ctx) {
             const parsed = await ctx.win.PDFLib.PDFDocument.load(await pdfOut.blob.arrayBuffer());
             assertEqual(parsed.getPageCount(), 1, 'Invoice A4 PDF page count');
 
-            // Chain straight into PDF Sign
+            // Chain straight into PDF Sign & test Quick Form Filler (+ Text, + ✓, + ✕)
             ctx.doc.getElementById('inv-chain-sign').click();
             await waitFor(
               () => ctx.doc.getElementById('view-pdf-sign').classList.contains('active') &&
@@ -1347,10 +1348,25 @@ function buildSuites(ctx) {
               60,
               'Invoice chained into PDF Sign'
             );
+
+            const fillInp = ctx.doc.getElementById('sign-fill-input');
+            fillInp.value = 'Approved By Admin';
+            ctx.doc.getElementById('sign-fill-text-btn').click();
+            ctx.doc.getElementById('sign-check-btn').click();
+            ctx.doc.getElementById('sign-cross-btn').click();
+            assertEqual(
+              ctx.doc.querySelectorAll('#sign-overlays .sign-overlay').length,
+              3,
+              'Expected 3 Quick Form Fill overlays (text, check, cross)'
+            );
+            ctx.dl.clear();
+            ctx.doc.getElementById('sign-export-btn').click();
+            const filledOut = await ctx.dl.waitForDownload(10000);
+            assert(filledOut.filename.endsWith('.pdf'), 'Quick-filled PDF exported');
           },
         },
         {
-          name: 'OCR Studio loads image preview & Screen Recorder switches modes cleanly',
+          name: 'OCR Studio loads image preview, builds real Searchable PDF & Screen Recorder switches modes',
           fn: async () => {
             ctx.doc.querySelector('.nav-link[data-route="ocr-studio"]').click();
             const scan = await makePngFile(ctx.win, 'receipt.png', 320, 200, '#ffffff', '#e5e5ea');
@@ -1361,6 +1377,50 @@ function buildSuites(ctx) {
               6000,
               40,
               'OCR workspace image loaded'
+            );
+
+            // Verify Searchable PDF engine embeds selectable Ctrl+F text layer
+            const { buildSearchablePdf } = await import('../tools/ocrStudio.js');
+            const imgBytes = new Uint8Array(await scan.arrayBuffer());
+            const searchableBytes = await buildSearchablePdf({
+              isPdf: false,
+              imageBytes: imgBytes,
+              imageMime: 'image/png',
+              pages: [
+                {
+                  pageIndex: 0,
+                  width: 320,
+                  height: 200,
+                  words: [
+                    { text: 'SACNORAD', bbox: { x0: 20, y0: 20, x1: 140, y1: 50 } },
+                    { text: 'SEARCHABLE', bbox: { x0: 150, y0: 20, x1: 290, y1: 50 } },
+                  ],
+                },
+              ],
+            });
+            const pdfjsLib = await loadPdfJs();
+            const sDoc = await pdfjsLib.getDocument({ data: searchableBytes }).promise;
+            const sPage = await sDoc.getPage(1);
+            const txtContent = await sPage.getTextContent();
+            const extracted = txtContent.items.map((it) => it.str).join(' ');
+            assert(
+              extracted.includes('SACNORAD') && extracted.includes('SEARCHABLE'),
+              `Expected searchable PDF text layer, got "${extracted}"`
+            );
+
+            // Verify deep panel-title & field-label translations (FI & UR) + lossless EN restore
+            ctx.doc.getElementById('lang-btn').click();
+            ctx.doc.querySelector('#lang-menu .lang-option[data-lang="ur"]').click();
+            const invPanelUr = ctx.doc.querySelector('#view-invoice-studio .panel-title')?.textContent?.trim();
+            const invCurrUr = ctx.doc.querySelector('label[for="inv-currency"]')?.textContent?.trim();
+            assert(invPanelUr && invPanelUr.includes('تفصیلات'), `Expected Urdu Invoice panel title, got "${invPanelUr}"`);
+            assert(invCurrUr && invCurrUr.includes('کرنسی'), `Expected Urdu Currency label, got "${invCurrUr}"`);
+            ctx.doc.getElementById('lang-btn').click();
+            ctx.doc.querySelector('#lang-menu .lang-option[data-lang="en"]').click();
+            assertEqual(
+              ctx.doc.querySelector('label[for="inv-currency"]')?.textContent?.trim(),
+              'Currency',
+              'Restored English field-label'
             );
 
             ctx.doc.querySelector('.nav-link[data-route="screen-recorder"]').click();

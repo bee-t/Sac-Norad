@@ -40,6 +40,10 @@ export function initPdfSign() {
 
   const placeSigBtn = document.getElementById('sign-place-btn');
   const placeDateBtn = document.getElementById('sign-date-btn');
+  const fillInput = document.getElementById('sign-fill-input');
+  const fillTextBtn = document.getElementById('sign-fill-text-btn');
+  const checkBtn = document.getElementById('sign-check-btn');
+  const crossBtn = document.getElementById('sign-cross-btn');
   const sizeSlider = document.getElementById('sign-size-slider');
   const sizeVal = document.getElementById('sign-size-val');
   const clearPageSigsBtn = document.getElementById('sign-clear-page');
@@ -218,23 +222,71 @@ export function initPdfSign() {
     return {
       dataUrl: out.toDataURL('image/png'),
       aspect: out.height / out.width,
+      width: out.width,
     };
   }
 
-  function addPlacement(rendered) {
+  function renderFormTextToPng(text, color) {
+    const tmp = document.createElement('canvas');
+    const tctx = tmp.getContext('2d');
+    const fontSpec = '500 56px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif';
+    tctx.font = fontSpec;
+    const measured = Math.ceil(tctx.measureText(text).width);
+    const c = document.createElement('canvas');
+    c.width = Math.max(120, Math.min(2200, measured + 60));
+    c.height = 110;
+    const ctx = c.getContext('2d');
+    ctx.font = fontSpec;
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, c.width / 2, c.height / 2);
+    return trimCanvasToDataUrl(c);
+  }
+
+  function renderStampToPng(kind, color) {
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 160;
+    const ctx = c.getContext('2d');
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (kind === 'check') {
+      ctx.moveTo(28, 86);
+      ctx.lineTo(66, 124);
+      ctx.lineTo(134, 38);
+    } else {
+      ctx.moveTo(34, 34);
+      ctx.lineTo(126, 126);
+      ctx.moveTo(126, 34);
+      ctx.lineTo(34, 126);
+    }
+    ctx.stroke();
+    return trimCanvasToDataUrl(c);
+  }
+
+  function addPlacement(rendered, customWFrac = null) {
     if (!pdfDoc || !rendered) return;
-    const wFrac = Number(sizeSlider.value) / 100;
+    const wFrac =
+      customWFrac !== null
+        ? Math.max(0.03, Math.min(0.55, customWFrac))
+        : Number(sizeSlider.value) / 100;
     const item = {
       id: uid(),
       pageNum: currentPage,
       dataUrl: rendered.dataUrl,
       xFrac: Math.max(0.05, 0.5 - wFrac / 2),
-      yFrac: 0.72,
+      yFrac: customWFrac !== null ? 0.45 : 0.72,
       wFrac,
       aspect: rendered.aspect,
     };
     placements.push(item);
     selectedId = item.id;
+    sizeSlider.value = String(Math.round(wFrac * 100));
+    sizeVal.textContent = `${sizeSlider.value}%`;
     renderOverlays();
     showToast(`Placed on page ${currentPage} — drag to position`);
   }
@@ -270,8 +322,53 @@ export function initPdfSign() {
       month: 'short',
       day: 'numeric',
     });
-    const rendered = renderTextToPng(today, '"Inter", -apple-system, sans-serif', inkColor);
-    addPlacement(rendered);
+    const rendered = renderFormTextToPng(today, inkColor);
+    addPlacement(rendered, rendered ? Math.min(0.24, Math.max(0.11, rendered.width / 1700)) : 0.16);
+  });
+
+  function placeFormText() {
+    if (!pdfDoc) return;
+    const txt = (fillInput?.value || '').trim();
+    if (!txt) {
+      showToast('Type text to place on the PDF first');
+      return;
+    }
+    const rendered = renderFormTextToPng(txt, inkColor);
+    if (!rendered) return;
+    addPlacement(rendered, Math.min(0.48, Math.max(0.08, rendered.width / 1650)));
+  }
+
+  if (fillTextBtn) fillTextBtn.addEventListener('click', placeFormText);
+  if (fillInput) {
+    fillInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        placeFormText();
+      }
+    });
+  }
+  if (checkBtn) {
+    checkBtn.addEventListener('click', () => {
+      if (!pdfDoc) return;
+      addPlacement(renderStampToPng('check', inkColor), 0.04);
+    });
+  }
+  if (crossBtn) {
+    crossBtn.addEventListener('click', () => {
+      if (!pdfDoc) return;
+      addPlacement(renderStampToPng('cross', inkColor), 0.04);
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (!selectedId || (e.key !== 'Delete' && e.key !== 'Backspace')) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+    if (!document.getElementById('view-pdf-sign')?.classList.contains('active')) return;
+    e.preventDefault();
+    placements = placements.filter((p) => p.id !== selectedId);
+    selectedId = null;
+    renderOverlays();
   });
 
   sizeSlider.addEventListener('input', () => {

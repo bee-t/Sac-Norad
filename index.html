@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=29" />
+  <link rel="stylesheet" href="./css/styles.css?v=30" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=29"></script>
+  <script type="module" src="./js/app.js?v=30"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -1451,12 +1451,26 @@
               <button type="button" id="sign-date-btn" class="btn btn-secondary btn-sm">+ Date</button>
             </div>
 
+            <div class="divider"></div>
+
+            <div class="field">
+              <label class="field-label" for="sign-fill-input">Quick Form Fill</label>
+              <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <input id="sign-fill-input" class="input" type="text" placeholder="Type text (name, address, ID…)" style="flex:1;min-width:0;" />
+                <button type="button" id="sign-fill-text-btn" class="btn btn-secondary btn-sm">+ Text</button>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" id="sign-check-btn" class="btn btn-secondary btn-sm" style="flex:1;" title="Place checkmark stamp">+ ✓</button>
+                <button type="button" id="sign-cross-btn" class="btn btn-secondary btn-sm" style="flex:1;" title="Place cross stamp">+ ✕</button>
+              </div>
+            </div>
+
             <div class="field">
               <label class="field-label" for="sign-size-slider">
                 <span>Selected Size</span>
                 <span id="sign-size-val" class="field-value">24%</span>
               </label>
-              <input id="sign-size-slider" class="range" type="range" min="10" max="55" value="24" />
+              <input id="sign-size-slider" class="range" type="range" min="3" max="55" value="24" />
             </div>
 
             <div class="divider"></div>
@@ -2599,7 +2613,8 @@ Write **clean Markdown** with zero cloud accounts.
           <div class="dropzone-formats">
             <span class="format-chip">PNG / JPG / WebP</span>
             <span class="format-chip">Scanned PDFs</span>
-            <span class="format-chip">10 Languages</span>
+            <span class="format-chip">Searchable PDF</span>
+            <span class="format-chip">11 Languages</span>
           </div>
           <input id="ocr-input" type="file" accept="image/*,application/pdf,.pdf" />
         </div>
@@ -2619,6 +2634,7 @@ Write **clean Markdown** with zero cloud accounts.
                 <label class="field-label" for="ocr-lang">Document Language</label>
                 <select id="ocr-lang" class="select">
                   <option value="eng" selected>English (eng)</option>
+                  <option value="fin">Finnish (fin)</option>
                   <option value="spa">Spanish (spa)</option>
                   <option value="fra">French (fra)</option>
                   <option value="deu">German (deu)</option>
@@ -2640,9 +2656,10 @@ Write **clean Markdown** with zero cloud accounts.
             <div class="panel-elevated">
               <div class="toolbar-row">
                 <span id="ocr-stats" class="grid-meta tabular">0 words · 0 chars</span>
-                <div style="display:flex;gap:8px;">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   <button type="button" id="ocr-copy-btn" class="btn btn-secondary btn-sm" disabled>Copy Text</button>
-                  <button type="button" id="ocr-download-btn" class="btn btn-primary btn-sm" disabled>Download .txt</button>
+                  <button type="button" id="ocr-download-btn" class="btn btn-secondary btn-sm" disabled>Download .txt</button>
+                  <button type="button" id="ocr-pdf-btn" class="btn btn-primary btn-sm" disabled>Download Searchable PDF</button>
                 </div>
               </div>
               <textarea id="ocr-output" class="code-area" style="min-height:360px;" placeholder="Extracted text will appear here — fully editable before copying or downloading…"></textarea>
@@ -2675,7 +2692,7 @@ Write **clean Markdown** with zero cloud accounts.
               </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+            <div class="inv-grid-3">
               <div class="field">
                 <label class="field-label" for="inv-type">Type</label>
                 <select id="inv-type" class="select">
@@ -2703,7 +2720,7 @@ Write **clean Markdown** with zero cloud accounts.
               </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="inv-grid-2">
               <div class="field">
                 <label class="field-label" for="inv-issue-date">Issue Date</label>
                 <input id="inv-issue-date" class="input" type="date" />
@@ -2714,7 +2731,7 @@ Write **clean Markdown** with zero cloud accounts.
               </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="inv-grid-2">
               <div class="field">
                 <label class="field-label" for="inv-from-name">From (Your Name / Studio)</label>
                 <input id="inv-from-name" class="input" type="text" value="Northstar Design Studio" />
@@ -2735,7 +2752,7 @@ Write **clean Markdown** with zero cloud accounts.
               <div id="inv-items-host"></div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="inv-grid-2">
               <div class="field">
                 <label class="field-label" for="inv-tax">Tax (%)</label>
                 <input id="inv-tax" class="input tabular" type="number" min="0" max="100" step="0.1" value="0" />
