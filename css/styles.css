@@ -962,6 +962,10 @@ img, canvas, svg {
 
 /* Desktop workspace offset when inside a studio */
 @media (min-width: 1180px) {
+  .rail-backdrop {
+    display: none !important;
+  }
+
   body.in-studio .site-main,
   body.in-studio .site-footer {
     padding-left: 60px;
@@ -975,7 +979,7 @@ img, canvas, svg {
   }
 }
 
-@media (min-width: 1380px) {
+@media (min-width: 1280px) {
   body.in-studio.rail-expanded .site-main,
   body.in-studio.rail-expanded .site-footer {
     padding-left: 264px;

@@ -69,7 +69,7 @@ export function initStudioRail(navigate) {
   let currentRoute = 'overview';
   let expanded = false;
   try {
-    expanded = localStorage.getItem(STORAGE_EXPANDED) === '1' && window.innerWidth >= 1380;
+    expanded = localStorage.getItem(STORAGE_EXPANDED) === '1' && window.innerWidth >= 1280;
   } catch {
     expanded = false;
   }
@@ -208,7 +208,7 @@ export function initStudioRail(navigate) {
     if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(expanded));
     if (mobileBtn) mobileBtn.setAttribute('aria-expanded', String(expanded));
     if (backdrop) {
-      backdrop.classList.toggle('hidden', !(expanded && window.innerWidth < 1380));
+      backdrop.classList.toggle('hidden', !(expanded && window.innerWidth < 1180));
     }
     if (persist) {
       try {
@@ -276,7 +276,7 @@ export function initStudioRail(navigate) {
   window.addEventListener('sac-norad:route', (e) => syncRoute(e.detail?.route || 'overview'));
   window.addEventListener('sac-norad:lang', () => renderRecent());
   window.addEventListener('resize', () => {
-    if (backdrop) backdrop.classList.toggle('hidden', !(expanded && window.innerWidth < 1380));
+    if (backdrop) backdrop.classList.toggle('hidden', !(expanded && window.innerWidth < 1180));
   });
 
   setExpanded(expanded, false);
