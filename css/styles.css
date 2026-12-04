@@ -3537,6 +3537,93 @@ img, canvas, svg {
   margin-top: 22px;
 }
 
+.contact-hire-card {
+  margin-top: 10px;
+  margin-bottom: 18px;
+  padding: 28px;
+  border-radius: var(--radius-xl);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border-card));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-soft) 55%, var(--bg-subtle)) 0%, var(--bg-subtle) 65%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.contact-hire-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.contact-hire-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.contact-avail-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.contact-hire-title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.contact-hire-desc {
+  margin: 0;
+  max-width: 640px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.contact-hire-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.contact-hire-pill {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+}
+
+.contact-hire-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex-shrink: 0;
+  min-width: 176px;
+}
+
+.contact-hire-actions .btn {
+  width: 100%;
+  justify-content: center;
+}
+
 .contact-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3674,6 +3761,24 @@ img, canvas, svg {
   .whats-new-grid,
   .contact-grid {
     grid-template-columns: 1fr;
+  }
+
+  .contact-hire-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 22px;
+    gap: 20px;
+  }
+
+  .contact-hire-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .contact-hire-actions .btn {
+    width: auto;
+    flex: 1 1 150px;
   }
 
   .bento-card.span-3,
