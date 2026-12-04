@@ -220,67 +220,141 @@ async function run() {
 
     await pwaContext.close();
 
-    // Unlisted FTIR Lab 1-to-1 Functional & Bilingual (EN/FI) Verification
-    console.log('\n=== Running FTIR Lab (EN/FI + Math + Deconvolution + Report Export) Test ===');
+    // Unlisted FTIR Lab Passcode Gate + AES-256-GCM Crypto + 1-to-1 Math & Report Export Verification
+    console.log('\n=== Running FTIR Lab (Passcode Lock + AES-256-GCM + EN/FI + Math + Deconvolution + Export) Test ===');
     const ftirPage = await browser.newPage({ viewport: { width: 1366, height: 900 } });
     ftirPage.on('pageerror', (err) => pageErrors.push(`[FTIR] ${err.message}`));
     await ftirPage.goto(`http://127.0.0.1:${PORT}/ftir/`, { waitUntil: 'networkidle' });
-    await ftirPage.waitForFunction(() => (window.__FTIR_LAB__?.getState()?.recordCount || 0) >= 15, {
-      timeout: 20000,
-    });
 
     const ftirMetrics = await ftirPage.evaluate(async () => {
-      const st = window.__FTIR_LAB__.getState();
-      // Switch to Finnish and check translation
+      // 1. Verify lock screen is active and workspace stays hidden until unlocked
+      const gateVisible = !document.getElementById('ftir-lock-gate').classList.contains('hidden');
+      const shellHidden = document.getElementById('ftir-shell').classList.contains('hidden');
+
+      // 2. Switch to Finnish on lock screen and confirm translation
       document.querySelector('.ftir-lang-btn[data-lang="fi"]').click();
-      const fiTitle = document.querySelector('.ftir-hero h1')?.textContent?.trim();
+      const fiLockTitle = document.querySelector('#ftir-lock-gate h1')?.textContent?.trim();
 
-      // Run 3-component Pseudo-Voigt deconvolution on Si-O stretching
-      document.querySelector('.ftir-tab[data-tab="deconv"]').click();
-      document.getElementById('fit-peaks-btn').click();
-      await new Promise((r) => setTimeout(r, 400));
-      const st2 = window.__FTIR_LAB__.getState();
+      // 3. Submit wrong passcode and confirm rejection
+      const inp = document.getElementById('lock-pass-input');
+      inp.value = 'wrong-passcode-ci-test';
+      document.getElementById('lock-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const tWait = Date.now();
+      while (document.getElementById('lock-error').classList.contains('hidden') && Date.now() - tWait < 5000) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      const wrongRejected =
+        !document.getElementById('lock-error').classList.contains('hidden') &&
+        document.getElementById('ftir-shell').classList.contains('hidden');
 
-      // Test full ZIP export (Excel + PDF + PNG) via reporting module
-      const { buildZipReport } = await import('./js/reporting.js');
+      // 4. Verify AES-256-GCM encrypt/decrypt roundtrip via cryptoGate.js
+      const { encryptDataset, decryptDataset } = await import('./js/cryptoGate.js');
+      const samplePayload = new TextEncoder().encode('Wavenumber,SampleA\n1000,0.5\n1050,0.9');
+      const enc = await encryptDataset(samplePayload.buffer, 'ci-secret-42');
+      const dec = await decryptDataset(enc.buffer, 'ci-secret-42');
+      const decText = new TextDecoder().decode(dec);
+      let wrongThrew = false;
+      try {
+        await decryptDataset(enc.buffer, 'not-the-key');
+      } catch (e) {
+        wrongThrew = e.message === 'WRONG_PASSPHRASE';
+      }
+
+      // 5. Verify 1-to-1 FTIR math, deconvolution & ZIP report export on a synthetic talc spectrum
+      const { processSpectrum } = await import('./js/preprocessing.js');
+      const { DEFAULT_REGIONS, analyzeSpectrum, silicateRatio } = await import('./js/peakAnalysis.js');
+      const { fitPeaks } = await import('./js/deconvolution.js');
       const { exportOverlayPngBytes } = await import('./js/charts.js');
-      const png = await exportOverlayPngBytes(st2.records, 'processed', 'Processed spectra');
-      const zipBlob = await buildZipReport(st2.records, png, 'CI test interpretation.');
+      const { buildZipReport } = await import('./js/reporting.js');
+
+      const xs = [];
+      const ys = [];
+      for (let wn = 400; wn <= 3800; wn += 2) {
+        const sio1 = 0.85 * Math.exp(-Math.pow((wn - 1020) / 18, 2));
+        const sio2 = 0.32 * Math.exp(-Math.pow((wn - 1080) / 22, 2));
+        const lowSi = 0.40 * Math.exp(-Math.pow((wn - 955) / 20, 2));
+        const oh = 0.25 * Math.exp(-Math.pow((wn - 3676) / 8, 2));
+        const mg = 0.45 * Math.exp(-Math.pow((wn - 669) / 14, 2));
+        const base = 0.04 + 0.00001 * (wn - 400);
+        xs.push(wn);
+        ys.push(base + sio1 + sio2 + lowSi + oh + mg);
+      }
+
+      const proc = processSpectrum(xs, ys, {
+        dataMode: 'Absorbance',
+        als: true,
+        lam: 1e6,
+        p: 0.01,
+        smoothing: true,
+        window: 11,
+        polyorder: 3,
+      });
+      const analysis = analyzeSpectrum(proc.x, proc.processed, DEFAULT_REGIONS, 0.03);
+      const ratio = silicateRatio(analysis);
+      const sioRow = analysis.find((a) => a.Region === 'Si-O stretching');
+
+      const maskX = [];
+      const maskY = [];
+      for (let i = 0; i < proc.x.length; i++) {
+        if (proc.x[i] >= 1000 && proc.x[i] <= 1200) {
+          maskX.push(proc.x[i]);
+          maskY.push(proc.processed[i]);
+        }
+      }
+      const fit = fitPeaks(maskX, maskY, 2, 'Pseudo-Voigt');
+
+      const fakeRec = [
+        {
+          file: 'synthetic.csv',
+          name: 'Talc-0.75-Synth',
+          mgsi: 0.75,
+          additive: 'None',
+          additive_conc: '',
+          method: 'ATR diamond',
+          data_mode: 'Absorbance',
+          proc,
+          analysis,
+          ratio,
+        },
+      ];
+      const png = await exportOverlayPngBytes(fakeRec, 'processed', 'Processed spectra');
+      const zipBlob = await buildZipReport(fakeRec, png, 'CI synthetic interpretation.');
       const zip = await window.JSZip.loadAsync(await zipBlob.arrayBuffer());
       const entries = Object.keys(zip.files).sort();
 
-      const firstRec = st.records[0];
-      const sioRow = firstRec.analysis.find((a) => a.Region === 'Si-O stretching');
-
       return {
-        recordCount: st.recordCount,
-        firstSample: firstRec.name,
+        gateVisible,
+        shellHidden,
+        fiLockTitle,
+        wrongRejected,
+        cryptoRoundtripOk: decText.includes('1050,0.9') && wrongThrew,
         sioPeak: sioRow?.['Main_peak_cm-1'],
         sioArea: sioRow?.Area,
-        silicateRatio: firstRec.ratio,
-        fiTitle,
-        deconvR2: st2.lastDeconv?.fit?.r_squared,
-        deconvCompCount: st2.lastDeconv?.fit?.parameters?.length || 0,
+        ratio,
+        deconvR2: fit.r_squared,
         zipEntries: entries,
         zipSize: zipBlob.size,
       };
     });
 
     const ftirOk =
-      ftirMetrics.recordCount === 15 &&
+      ftirMetrics.gateVisible &&
+      ftirMetrics.shellHidden &&
+      ftirMetrics.fiLockTitle === 'Suojattu työtila' &&
+      ftirMetrics.wrongRejected &&
+      ftirMetrics.cryptoRoundtripOk &&
       Number.isFinite(ftirMetrics.sioPeak) &&
-      ftirMetrics.sioPeak >= 1000 &&
-      ftirMetrics.sioPeak <= 1200 &&
+      Math.abs(ftirMetrics.sioPeak - 1020) < 6 &&
       Number.isFinite(ftirMetrics.sioArea) &&
       ftirMetrics.sioArea > 0 &&
-      ftirMetrics.fiTitle === 'FTIR-talkkianalyysi' &&
+      Number.isFinite(ftirMetrics.ratio) &&
+      ftirMetrics.ratio > 0 &&
       Number.isFinite(ftirMetrics.deconvR2) &&
-      ftirMetrics.deconvR2 > 0.9 &&
-      ftirMetrics.deconvCompCount === 3 &&
+      ftirMetrics.deconvR2 > 0.95 &&
       ftirMetrics.zipEntries.includes('Talc_FTIR_Analysis.xlsx') &&
       ftirMetrics.zipEntries.includes('Talc_FTIR_Report.pdf') &&
       ftirMetrics.zipEntries.includes('Talc_FTIR_Overlay.png') &&
-      ftirMetrics.zipSize > 5000;
+      ftirMetrics.zipSize > 4000;
 
     if (!ftirOk) {
       console.error('  [FAIL] FTIR Lab verification failed:', ftirMetrics);
@@ -288,7 +362,7 @@ async function run() {
       exitCode = 1;
     } else {
       console.log(
-        `  [PASS] FTIR Lab verified (15 spectra, Si-O peak=${ftirMetrics.sioPeak.toFixed(1)} cm-1, Deconv R2=${ftirMetrics.deconvR2.toFixed(4)}, FI="${ftirMetrics.fiTitle}", ZIP=${ftirMetrics.zipSize} bytes)`
+        `  [PASS] FTIR Lab lock & math verified (locked=true, AES-256-GCM OK, FI="${ftirMetrics.fiLockTitle}", Si-O peak=${ftirMetrics.sioPeak.toFixed(1)} cm-1, Deconv R2=${ftirMetrics.deconvR2.toFixed(4)}, ZIP=${ftirMetrics.zipSize} bytes)`
       );
     }
     await ftirPage.close();

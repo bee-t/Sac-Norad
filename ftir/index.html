@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="description" content="Browser-local exploratory FTIR spectroscopy analysis lab for synthetic talc materials." />
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
-  <link rel="stylesheet" href="./ftir.css?v=1" />
+  <link rel="stylesheet" href="./ftir.css?v=2" />
   <script>
     (function () {
       try {
@@ -42,6 +42,8 @@
         <button type="button" class="ftir-lang-btn" data-lang="fi">FI</button>
       </div>
 
+      <button type="button" id="ftir-lock-btn" class="ftir-btn sm hidden" title="Lock workspace" data-fi="lock_action">Lock</button>
+
       <button type="button" id="ftir-theme-btn" class="ftir-icon-btn" aria-label="Toggle theme" title="Toggle theme">
         <svg id="ftir-theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
@@ -50,7 +52,36 @@
     </div>
   </header>
 
-  <div class="ftir-shell">
+  <!-- AES-256-GCM Passcode Lock Gate -->
+  <section id="ftir-lock-gate" class="ftir-lock-gate">
+    <div class="ftir-lock-card">
+      <div class="ftir-lock-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <h1 data-fi="lock_title">Protected Workspace</h1>
+      <p class="ftir-lock-sub" data-fi="lock_sub">Enter the access passcode to decrypt the dataset and open the FTIR Analysis Lab locally in your browser.</p>
+
+      <form id="lock-form" autocomplete="off">
+        <div class="ftir-lock-input-wrap">
+          <input id="lock-pass-input" class="ftir-lock-input" type="password" placeholder="Access passcode" autocomplete="current-password" required />
+          <button type="button" id="lock-eye-btn" class="ftir-lock-eye" aria-label="Show or hide passcode">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+        <div id="lock-error" class="ftir-lock-err hidden"></div>
+        <button type="submit" id="lock-submit-btn" class="ftir-btn primary full" data-fi="lock_btn">Unlock Lab</button>
+      </form>
+
+      <div class="ftir-lock-note" data-fi="lock_note">AES-256-GCM · PBKDF2 310k · Decrypted 100% locally in browser RAM</div>
+    </div>
+  </section>
+
+  <div id="ftir-shell" class="ftir-shell hidden">
     <!-- Sidebar: 1. Data & 2. Preprocessing (1-to-1 with app.py sidebar) -->
     <aside id="ftir-sidebar" class="ftir-sidebar">
       <section class="sb-section">
@@ -342,6 +373,6 @@
     </main>
   </div>
 
-  <script type="module" src="./js/app.js?v=1"></script>
+  <script type="module" src="./js/app.js?v=2"></script>
 </body>
 </html>

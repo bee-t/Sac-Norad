@@ -923,3 +923,112 @@ html, body {
     grid-template-columns: 1fr;
   }
 }
+
+/* AES-256-GCM Passcode Lock Gate */
+.ftir-lock-gate {
+  min-height: calc(100vh - 54px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 16px;
+}
+
+.ftir-lock-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--ftir-surface);
+  border: 1px solid var(--ftir-border);
+  border-radius: 20px;
+  padding: 32px 28px 26px;
+  box-shadow: var(--ftir-shadow);
+  text-align: center;
+}
+
+.ftir-lock-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 15px;
+  background: var(--ftir-info-bg);
+  border: 1px solid var(--ftir-info-border);
+  color: var(--ftir-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ftir-lock-card h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.ftir-lock-sub {
+  margin: 0 0 22px;
+  font-size: 13.5px;
+  color: var(--ftir-text-2);
+  line-height: 1.5;
+}
+
+.ftir-lock-input-wrap {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.ftir-lock-input {
+  width: 100%;
+  padding: 11px 42px 11px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--ftir-border-strong);
+  background: var(--ftir-surface-alt);
+  color: var(--ftir-text);
+  font-size: 14.5px;
+  font-family: inherit;
+  outline: none;
+}
+
+.ftir-lock-input:focus {
+  border-color: var(--ftir-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ftir-accent) 20%, transparent);
+}
+
+.ftir-lock-eye {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ftir-text-3);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ftir-lock-eye:hover {
+  color: var(--ftir-text);
+}
+
+.ftir-lock-err {
+  margin: 0 0 12px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  background: var(--ftir-err-bg);
+  border: 1px solid var(--ftir-err-border);
+  color: var(--ftir-err-text);
+  text-align: left;
+}
+
+.ftir-lock-note {
+  margin-top: 16px;
+  font-size: 11.5px;
+  color: var(--ftir-text-3);
+  line-height: 1.4;
+}

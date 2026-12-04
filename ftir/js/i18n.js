@@ -143,6 +143,17 @@ export const FTIR_I18N = {
     summary_regions: 'Spectral regions',
     summary_warnings: 'Warnings',
     summary_ratio: 'Si-O area ratio range',
+
+    // Passcode lock screen
+    lock_title: 'Protected Workspace',
+    lock_sub: 'Enter the access passcode to decrypt the dataset and open the FTIR Analysis Lab locally in your browser.',
+    lock_placeholder: 'Access passcode',
+    lock_btn: 'Unlock Lab',
+    lock_unlocking: 'Decrypting locally…',
+    lock_wrong: 'Incorrect passcode. Please try again.',
+    lock_missing: 'Encrypted dataset (demo_talc_ftir.enc) not found yet.',
+    lock_note: 'AES-256-GCM · PBKDF2 310k · Decrypted 100% locally in browser RAM',
+    lock_action: 'Lock',
   },
 
   fi: {
@@ -287,6 +298,17 @@ export const FTIR_I18N = {
     summary_regions: 'Spektrialueet',
     summary_warnings: 'Varoitukset',
     summary_ratio: 'Si–O pinta-alasuhde',
+
+    // Passcode lock screen
+    lock_title: 'Suojattu työtila',
+    lock_sub: 'Syötä pääsykoodi purkaaksesi aineiston salauksen ja avataksesi FTIR-analyysilaboratorion paikallisesti selaimessa.',
+    lock_placeholder: 'Pääsykoodi',
+    lock_btn: 'Avaa laboratorio',
+    lock_unlocking: 'Puretaan salausta paikallisesti…',
+    lock_wrong: 'Väärä pääsykoodi. Yritä uudelleen.',
+    lock_missing: 'Salattua aineistoa (demo_talc_ftir.enc) ei vielä löytynyt.',
+    lock_note: 'AES-256-GCM · PBKDF2 310k · Puretaan 100 % paikallisesti selaimen muistissa',
+    lock_action: 'Lukitse',
   },
 };
 

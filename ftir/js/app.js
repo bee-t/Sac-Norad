@@ -12,12 +12,16 @@ import {
 } from './charts.js';
 import { buildExcel, buildPdf, buildZipReport } from './reporting.js';
 import { createTranslator } from './i18n.js';
+import { decryptDataset } from './cryptoGate.js';
 
 const STORAGE_LANG_KEY = 'sac-norad-lang';
 const STORAGE_THEME_KEY = 'sac-norad-theme';
+const SESSION_PASS_KEY = 'sac-norad-ftir-pass';
 
 const state = {
   lang: 'en',
+  unlocked: false,
+  encDemoBuffer: null,
   useDemo: true,
   demoBuffer: null,
   uploads: [], // { name, buffer }
@@ -104,6 +108,8 @@ function applyLang(lang, persist = true) {
   });
 
   document.getElementById('scientific-info-banner').innerHTML = t('scientific_info');
+  const lockInp = document.getElementById('lock-pass-input');
+  if (lockInp) lockInp.placeholder = t('lock_placeholder');
 
   renderSourcesSection();
   renderRegionsTable();
@@ -122,12 +128,79 @@ function showGlobalAlert(msg, kind = 'warn') {
   el.textContent = msg;
 }
 
+async function fetchEncryptedDemo() {
+  if (state.encDemoBuffer) return state.encDemoBuffer;
+  const res = await fetch('./demo_talc_ftir.enc');
+  if (!res.ok) throw new Error('ENC_MISSING');
+  state.encDemoBuffer = await res.arrayBuffer();
+  return state.encDemoBuffer;
+}
+
 async function loadDemoBuffer() {
   if (state.demoBuffer) return state.demoBuffer;
-  const res = await fetch('./demo_talc_ftir.csv');
-  if (!res.ok) throw new Error(`HTTP ${res.status} loading demo_talc_ftir.csv`);
-  state.demoBuffer = await res.arrayBuffer();
-  return state.demoBuffer;
+  throw new Error(t('lock_missing'));
+}
+
+async function unlockWithPassphrase(passphrase, silent = false) {
+  const errEl = document.getElementById('lock-error');
+  const submitBtn = document.getElementById('lock-submit-btn');
+  if (!silent) {
+    errEl.classList.add('hidden');
+    submitBtn.disabled = true;
+    submitBtn.textContent = t('lock_unlocking');
+  }
+
+  try {
+    const encBuf = await fetchEncryptedDemo();
+    const plainBuf = await decryptDataset(encBuf, passphrase);
+    state.demoBuffer = plainBuf;
+    state.unlocked = true;
+    try {
+      sessionStorage.setItem(SESSION_PASS_KEY, passphrase);
+    } catch {}
+
+    document.getElementById('ftir-lock-gate').classList.add('hidden');
+    document.getElementById('ftir-shell').classList.remove('hidden');
+    document.getElementById('ftir-lock-btn').classList.remove('hidden');
+    document.getElementById('lock-pass-input').value = '';
+    await rebuildSources(true);
+    return true;
+  } catch (err) {
+    if (!silent) {
+      errEl.textContent = err?.message === 'ENC_MISSING' ? t('lock_missing') : t('lock_wrong');
+      errEl.classList.remove('hidden');
+    } else {
+      try {
+        sessionStorage.removeItem(SESSION_PASS_KEY);
+      } catch {}
+    }
+    return false;
+  } finally {
+    if (!silent) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = t('lock_btn');
+    }
+  }
+}
+
+function lockWorkspace() {
+  state.unlocked = false;
+  state.demoBuffer = null;
+  state.sources = [];
+  state.records = [];
+  state.lastDeconv = null;
+  try {
+    sessionStorage.removeItem(SESSION_PASS_KEY);
+  } catch {}
+  document.getElementById('ftir-shell').classList.add('hidden');
+  document.getElementById('ftir-lock-btn').classList.add('hidden');
+  document.getElementById('ftir-lock-gate').classList.remove('hidden');
+  document.getElementById('lock-error').classList.add('hidden');
+  const inp = document.getElementById('lock-pass-input');
+  if (inp) {
+    inp.value = '';
+    inp.focus();
+  }
 }
 
 function createDefaultMeta(table, ycol) {
@@ -1061,6 +1134,22 @@ function bindEvents() {
   document.getElementById('download-zip-btn').addEventListener('click', () => handleExport('zip'));
   document.getElementById('download-xlsx-btn').addEventListener('click', () => handleExport('xlsx'));
   document.getElementById('download-pdf-btn').addEventListener('click', () => handleExport('pdf'));
+
+  // Lock screen form & lock button
+  const lockForm = document.getElementById('lock-form');
+  const lockInput = document.getElementById('lock-pass-input');
+  const lockEye = document.getElementById('lock-eye-btn');
+  lockForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (lockInput.value) unlockWithPassphrase(lockInput.value, false);
+  });
+  lockInput.addEventListener('input', () => {
+    document.getElementById('lock-error').classList.add('hidden');
+  });
+  lockEye.addEventListener('click', () => {
+    lockInput.type = lockInput.type === 'password' ? 'text' : 'password';
+  });
+  document.getElementById('ftir-lock-btn').addEventListener('click', lockWorkspace);
 }
 
 async function init() {
@@ -1076,13 +1165,23 @@ async function init() {
   const initialLang = urlLang === 'fi' ? 'fi' : urlLang === 'en' ? 'en' : savedLang === 'fi' ? 'fi' : 'en';
   applyLang(initialLang, false);
 
-  await rebuildSources(true);
+  // Auto-unlock only if passphrase already verified in this browser tab session
+  let sessionPass = null;
+  try {
+    sessionPass = sessionStorage.getItem(SESSION_PASS_KEY);
+  } catch {}
+  if (sessionPass) {
+    const ok = await unlockWithPassphrase(sessionPass, true);
+    if (ok) return;
+  }
+  document.getElementById('lock-pass-input')?.focus();
 }
 
 // Expose read-only hook for automated verification tests
 window.__FTIR_LAB__ = {
   getState: () => ({
     lang: state.lang,
+    unlocked: state.unlocked,
     sourceCount: state.sources.length,
     recordCount: state.records.length,
     records: state.records,
