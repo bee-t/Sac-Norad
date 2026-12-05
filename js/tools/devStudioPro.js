@@ -247,9 +247,10 @@ function ipRangeToCidrs(start, end) {
   while (cur <= limit) {
     let maxBits = 32;
     while (maxBits > 0) {
-      const mask = (0xffffffff << (32 - (maxBits - 1))) >>> 0;
-      if ((cur & mask) !== cur) break;
-      const size = Math.pow(2, 32 - (maxBits - 1));
+      const shift = 32 - (maxBits - 1);
+      const mask = shift >= 32 ? 0 : ((0xffffffff << shift) >>> 0);
+      if (((cur & mask) >>> 0) !== cur) break;
+      const size = Math.pow(2, shift);
       if (cur + size - 1 > limit) break;
       maxBits--;
     }
