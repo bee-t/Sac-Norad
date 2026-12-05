@@ -17,7 +17,7 @@ const STUDIO_GROUPS = [
       { route: 'compress-studio', name: 'Compress Studio', icon: '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>' },
       { route: 'pdf-sign', name: 'PDF Sign & Stamp', icon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>' },
       { route: 'pdf-reader', name: 'PDF Reader', icon: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
-      { route: 'invoice-studio', name: 'Invoice Studio', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 2-1.3V8z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>' },
+      { route: 'invoice-studio', name: 'Invoice & Business Docs', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 2-1.3V8z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>' },
     ],
   },
   {
@@ -32,11 +32,11 @@ const STUDIO_GROUPS = [
     id: 'media',
     labelKey: 'nav_media',
     items: [
-      { route: 'image-optimizer', name: 'Image Optimizer', icon: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>' },
-      { route: 'audio-studio', name: 'Audio Studio', icon: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' },
-      { route: 'screen-recorder', name: 'Screen & Mic Recorder', icon: '<rect x="2" y="4" width="20" height="14" rx="2"/><circle cx="12" cy="11" r="3"/><line x1="8" y1="21" x2="16" y2="21"/>' },
+      { route: 'image-optimizer', name: 'Image Studio', icon: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>' },
+      { route: 'audio-studio', name: 'Audio & Video Lab', icon: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' },
+      { route: 'screen-recorder', name: 'Screen & Webcam', icon: '<rect x="2" y="4" width="20" height="14" rx="2"/><circle cx="12" cy="11" r="3"/><line x1="8" y1="21" x2="16" y2="21"/>' },
       { route: 'ocr-studio', name: 'OCR Studio', icon: '<path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><line x1="7" y1="12" x2="17" y2="12"/>' },
-      { route: 'qr-studio', name: 'QR & Wi-Fi Cards', icon: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/>' },
+      { route: 'qr-studio', name: 'QR, Barcodes & Calc', icon: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/>' },
     ],
   },
   {

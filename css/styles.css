@@ -1894,14 +1894,24 @@ img, canvas, svg {
 }
 
 .segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
   background: transparent;
   padding: 7px 10px;
   border-radius: 7px;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
   color: var(--text-secondary);
   transition: background-color 0.18s var(--ease-apple), color 0.18s var(--ease-apple), box-shadow 0.18s var(--ease-apple);
+}
+
+.segmented button:hover:not(.active) {
+  color: var(--text-primary);
+  background: rgba(128, 128, 128, 0.08);
 }
 
 .segmented button.active {

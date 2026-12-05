@@ -79,7 +79,7 @@ export function buildBarcodeSvg(value, type = 'code128') {
     if (bits[i] === '1') rects.push(`<rect x="${padX + i * barW}" y="10" width="${barW}" height="${barH}" fill="#1d1d1f"/>`);
   }
   const esc = label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" style="max-width:100%;height:auto;">
   <rect width="100%" height="100%" rx="8" fill="#ffffff"/>
   ${rects.join('')}
   <text x="${totalW / 2}" y="${barH + 26}" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="600" fill="#1d1d1f">${esc}</text>

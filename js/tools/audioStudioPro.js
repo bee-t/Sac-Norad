@@ -202,6 +202,10 @@ export function initAudioStudioPro(getSharedAudioBuffer) {
   }
 
   function setTab(key) {
+    if (key !== 'synth') {
+      stopSynth();
+      stopMetronome();
+    }
     Object.entries(tabs).forEach(([k, [btn, pane]]) => {
       if (btn) btn.classList.toggle('active', k === key);
       if (pane) pane.classList.toggle('hidden', k !== key);
@@ -215,6 +219,10 @@ export function initAudioStudioPro(getSharedAudioBuffer) {
       }
     }
   }
+  window.addEventListener('hashchange', () => {
+    stopSynth();
+    stopMetronome();
+  });
   Object.entries(tabs).forEach(([k, [btn]]) => {
     if (btn) btn.addEventListener('click', () => setTab(k));
   });
@@ -395,11 +403,29 @@ export function initAudioStudioPro(getSharedAudioBuffer) {
     const len = sr * 3;
     const freq = Number(synthFreq.value) || 440;
     const mode = synthMode.value;
+    if (mode === 'binaural') {
+      const chL = new Float32Array(len);
+      const chR = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        chL[i] = Math.sin(2 * Math.PI * freq * t) * 0.32;
+        chR[i] = Math.sin(2 * Math.PI * (freq + 10) * t) * 0.32;
+      }
+      downloadBlob(encodePcmWav([chL, chR], sr), `sac-norad-binaural-${freq}hz.wav`);
+      return;
+    }
     const ch = new Float32Array(len);
+    let lastPink = 0;
     for (let i = 0; i < len; i++) {
       const t = i / sr;
-      if (mode === 'white' || mode === 'pink') ch[i] = (Math.random() * 2 - 1) * 0.25;
-      else if (mode === 'square') ch[i] = Math.sin(2 * Math.PI * freq * t) >= 0 ? 0.25 : -0.25;
+      const phase = (freq * t) % 1;
+      if (mode === 'white') ch[i] = (Math.random() * 2 - 1) * 0.25;
+      else if (mode === 'pink') {
+        lastPink = (lastPink + 0.04 * (Math.random() * 2 - 1)) / 1.04;
+        ch[i] = Math.max(-0.9, Math.min(0.9, lastPink * 2.4));
+      } else if (mode === 'square') ch[i] = phase < 0.5 ? 0.25 : -0.25;
+      else if (mode === 'sawtooth') ch[i] = (2 * phase - 1) * 0.28;
+      else if (mode === 'triangle') ch[i] = (1 - 4 * Math.abs(Math.round(phase - 0.25) - (phase - 0.25))) * 0.32;
       else ch[i] = Math.sin(2 * Math.PI * freq * t) * 0.35;
     }
     downloadBlob(encodePcmWav([ch], sr), `sac-norad-${mode}-${freq}hz.wav`);
@@ -409,31 +435,46 @@ export function initAudioStudioPro(getSharedAudioBuffer) {
   const metBpm = document.getElementById('met-bpm');
   const metToggle = document.getElementById('met-toggle');
   const metBeat = document.getElementById('met-beat');
-  let metTimer = null, metCount = 0;
+  let metTimer = null, metCtx = null, metCount = 0;
 
-  metBpm.addEventListener('input', () => (document.getElementById('met-bpm-v').textContent = `${metBpm.value} BPM`));
-  metToggle.addEventListener('click', () => {
+  function stopMetronome() {
     if (metTimer) {
       clearInterval(metTimer);
       metTimer = null;
-      metToggle.textContent = 'Start Metronome';
-      return;
     }
+    if (metCtx) {
+      metCtx.close().catch(() => {});
+      metCtx = null;
+    }
+    if (metToggle) metToggle.textContent = 'Start Metronome';
+  }
+
+  function metTick() {
+    if (!metCtx) return;
+    metCount = (metCount % 4) + 1;
+    metBeat.textContent = `${metCount} / 4`;
+    const osc = metCtx.createOscillator(), g = metCtx.createGain();
+    osc.frequency.value = metCount === 1 ? 1000 : 720;
+    g.gain.setValueAtTime(0.2, metCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, metCtx.currentTime + 0.05);
+    osc.connect(g).connect(metCtx.destination);
+    osc.start();
+    osc.stop(metCtx.currentTime + 0.06);
+  }
+
+  metBpm.addEventListener('input', () => {
+    document.getElementById('met-bpm-v').textContent = `${metBpm.value} BPM`;
+    if (metTimer) {
+      clearInterval(metTimer);
+      metTimer = setInterval(metTick, Math.round(60000 / Number(metBpm.value)));
+    }
+  });
+  metToggle.addEventListener('click', () => {
+    if (metTimer) return stopMetronome();
     metCount = 0;
-    const ac = new (window.AudioContext || window.webkitAudioContext)();
-    const tick = () => {
-      metCount = (metCount % 4) + 1;
-      metBeat.textContent = `${metCount} / 4`;
-      const osc = ac.createOscillator(), g = ac.createGain();
-      osc.frequency.value = metCount === 1 ? 1000 : 720;
-      g.gain.setValueAtTime(0.2, ac.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.05);
-      osc.connect(g).connect(ac.destination);
-      osc.start();
-      osc.stop(ac.currentTime + 0.06);
-    };
-    tick();
-    metTimer = setInterval(tick, Math.round(60000 / Number(metBpm.value)));
+    metCtx = new (window.AudioContext || window.webkitAudioContext)();
+    metTick();
+    metTimer = setInterval(metTick, Math.round(60000 / Number(metBpm.value)));
     metToggle.textContent = 'Stop Metronome';
   });
 
