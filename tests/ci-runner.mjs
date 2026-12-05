@@ -113,17 +113,25 @@ async function run() {
           const brandRect = document.querySelector('.brand').getBoundingClientRect();
           const actionsRect = document.querySelector('.nav-actions').getBoundingClientRect();
           const menuRect = document.getElementById('lang-menu').getBoundingClientRect();
+          const modalDisplay = getComputedStyle(document.getElementById('privacy-modal')).display;
           return {
             overflowX: document.documentElement.scrollWidth - window.innerWidth,
             sameTopRow: Math.abs(brandRect.top - actionsRect.top) < 18,
             menuLeft: Math.round(menuRect.left),
             menuRight: Math.round(menuRect.right),
             innerWidth: window.innerWidth,
+            modalHidden: modalDisplay === 'none',
           };
         });
 
         // Close menu cleanly before next iteration
         await vpPage.evaluate(() => document.getElementById('lang-btn').click());
+
+        if (!metrics.modalHidden) {
+          console.error(`  [FAIL] ${vp.name} [${lang}]: #privacy-modal is visible on initial load (.hidden broken!)`);
+          console.log(`::error::${vp.name} [${lang}]: #privacy-modal is visible on initial load`);
+          exitCode = 1;
+        }
 
         if (metrics.overflowX > 2) {
           console.error(`  [FAIL] ${vp.name} [${lang}]: Horizontal page overflow (${metrics.overflowX}px)`);

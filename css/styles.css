@@ -3517,11 +3517,6 @@ img, canvas, svg {
   margin: 14px 0;
 }
 
-@media (max-width: 960px) {
-  .inv-split {
-    grid-template-columns: 1fr;
-  }
-
 .inv-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3534,14 +3529,20 @@ img, canvas, svg {
   gap: 10px;
 }
 
-@media (max-width: 600px) {
-  .inv-grid-3,
-  .inv-grid-2 {
+@media (max-width: 960px) {
+  .inv-split {
     grid-template-columns: 1fr;
   }
 
   .inv-item-row {
     grid-template-columns: 1fr 64px 80px 32px;
+  }
+}
+
+@media (max-width: 600px) {
+  .inv-grid-3,
+  .inv-grid-2 {
+    grid-template-columns: 1fr;
   }
 }
 
