@@ -1966,7 +1966,7 @@ function buildSuites(ctx) {
             // 3. PDF Booklet Imposition (4 pages -> 2 landscape A4 spreads)
             ctx.doc.querySelector('.nav-link[data-route="pdf-studio"]').click();
             ctx.doc.getElementById('pdf-tab-layout').click();
-            const pdf4 = await makeTestPdfFile(ctx.win, 'book.pdf', ['Page One', 'Page Two', 'Page Three', 'Page Four']);
+            const pdf4 = await makePdfFile(ctx.win, 'book.pdf', 4);
             dispatchFiles(ctx.win, ctx.doc.getElementById('pdfp-lay-file'), [pdf4]);
             await waitFor(() => !ctx.doc.getElementById('pdfp-lay-run').disabled, 4000, 40, 'PDF booklet file loaded');
             const layMode = ctx.doc.getElementById('pdfp-lay-mode');
