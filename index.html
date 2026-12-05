@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=38" />
+  <link rel="stylesheet" href="./css/styles.css?v=39" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=38"></script>
+  <script type="module" src="./js/app.js?v=39"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -1063,10 +1063,21 @@
       <div class="container workspace">
         <div class="tool-header">
           <div class="tool-eyebrow amber">Images</div>
-          <h1 class="tool-title">Image Optimizer</h1>
-          <p class="tool-subtitle">Convert formats, shrink file sizes, resize cleanly, and strip hidden EXIF location metadata in bulk.</p>
+          <h1 class="tool-title">Image Studio</h1>
+          <p class="tool-subtitle">Optimize &amp; strip EXIF, apply 20+ filters &amp; palettes, frame device mockups &amp; memes, stitch/split/remove backgrounds, and inspect or convert to ASCII.</p>
         </div>
 
+        <div class="comp-tabs-wrap" style="max-width:780px;">
+          <div class="segmented data-segmented">
+            <button type="button" id="img-tab-opt" class="active">Optimize &amp; Convert</button>
+            <button type="button" id="img-tab-fx">Filters &amp; Palette</button>
+            <button type="button" id="img-tab-mock">Mockups &amp; Meme</button>
+            <button type="button" id="img-tab-stitch">Stitch, Split &amp; Cutout</button>
+            <button type="button" id="img-tab-inspect">Inspect &amp; ASCII</button>
+          </div>
+        </div>
+
+        <div id="img-pane-opt">
         <div id="opt-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop images to optimize">
           <div class="dropzone-main">
             <div class="dropzone-icon amber">
@@ -1179,6 +1190,9 @@
             </button>
           </aside>
         </div>
+        </div>
+
+        <div id="img-pro-host"></div>
       </div>
     </section>
 

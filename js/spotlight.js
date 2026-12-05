@@ -79,11 +79,58 @@ const COMMANDS = [
   },
   {
     id: 'image-optimizer',
-    title: 'Image Optimizer & EXIF GPS Stripper',
-    desc: 'Convert WebP/JPEG/PNG, Visually Lossless preset, KB cap & remove metadata',
+    title: 'Image Studio — Optimize, Convert & EXIF Stripper',
+    desc: 'Convert WebP/JPEG/PNG, Visually Lossless preset, KB cap & remove GPS metadata',
     kicker: 'Images',
     keywords: 'compress photo resize webp jpg png exif gps metadata strip kb',
-    action: (nav) => nav('image-optimizer'),
+    action: (nav) => {
+      nav('image-optimizer');
+      document.getElementById('img-tab-opt')?.click();
+    },
+  },
+  {
+    id: 'image-filters-palette',
+    title: 'Image Filters, Effects, Circle Crop & Palette',
+    desc: '20+ filters (duotone, sepia, pixel art, sketch, halftone, vignette), rotate/flip & color extractor',
+    kicker: 'Images',
+    keywords: 'image filter effects grayscale sepia invert duotone blur sharpen vignette grain posterize threshold emboss edge sketch pixel art halftone rounded corners circle crop border palette color extractor compare',
+    action: (nav) => {
+      nav('image-optimizer');
+      document.getElementById('img-tab-fx')?.click();
+    },
+  },
+  {
+    id: 'image-mockups-meme',
+    title: 'Device Mockups (macOS/Phone), Watermark & Meme',
+    desc: 'Frame screenshots in macOS, Browser, Phone or Laptop mockups, or add watermarks & meme text',
+    kicker: 'Images',
+    keywords: 'device mockup macos window browser phone laptop frame screenshot studio meme generator caption watermark',
+    action: (nav) => {
+      nav('image-optimizer');
+      document.getElementById('img-tab-mock')?.click();
+    },
+  },
+  {
+    id: 'image-stitch-cutout',
+    title: 'Screenshot Stitcher, Grid Splitter & BG Remover',
+    desc: 'Stitch screenshots vertical/horizontal, split 3×3 grids to ZIP, remove white/green-screen BG',
+    kicker: 'Images',
+    keywords: 'stitch combine screenshots contact sheet split image grid 3x3 instagram remove background white green screen chroma key signature extractor transparent png',
+    action: (nav) => {
+      nav('image-optimizer');
+      document.getElementById('img-tab-stitch')?.click();
+    },
+  },
+  {
+    id: 'image-inspect-ascii',
+    title: 'Image Inspector, Color Blindness & ASCII Art',
+    desc: 'Inspect dimensions & EXIF markers, simulate Protanopia/Deuteranopia & convert image to ASCII',
+    kicker: 'Images',
+    keywords: 'image inspector dimensions exif metadata color blindness simulator protanopia deuteranopia tritanopia image to ascii art',
+    action: (nav) => {
+      nav('image-optimizer');
+      document.getElementById('img-tab-inspect')?.click();
+    },
   },
   {
     id: 'audio-studio',

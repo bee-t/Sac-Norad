@@ -10,6 +10,7 @@ import {
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader } from '../handoff.js';
+import { initImageStudioPro } from './imageStudioPro.js';
 
 const FORMAT_META = {
   'image/webp': { ext: 'webp', label: 'WebP', lossy: true },
@@ -343,4 +344,5 @@ export function initImageOptimizer() {
   });
 
   registerToolLoader('image-optimizer', (files) => addFiles(files));
+  initImageStudioPro(() => (items.length ? items[items.length - 1] : null));
 }

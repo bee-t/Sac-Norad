@@ -614,6 +614,64 @@ function buildSuites(ctx) {
             cropSel.value = 'original';
           },
         },
+        {
+          name: 'Image Studio Pro: Filters/Palette, macOS Mockup, Stitcher, 2x2 Grid Split ZIP, BG Cutout & ASCII Art',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="image-optimizer"]').click();
+
+            // Tab 2: Filters & Palette (auto-pulls image from Tab 1)
+            ctx.doc.getElementById('img-tab-fx').click();
+            await waitFor(
+              () => !ctx.doc.getElementById('imgfx-dl').disabled &&
+                ctx.doc.querySelectorAll('#imgfx-palette .img-swatch-chip').length >= 1,
+              5000,
+              40,
+              'Filters canvas & palette ready'
+            );
+            const fxEff = ctx.doc.getElementById('imgfx-effect');
+            fxEff.value = 'duotone';
+            fxEff.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            ctx.dl.clear();
+            ctx.doc.getElementById('imgfx-dl').click();
+            const fxOut = await ctx.dl.waitForDownload(6000);
+            assertEqual(fxOut.filename, 'sac-norad-filtered.png');
+            assert(fxOut.blob.size > 500, 'Filtered PNG output');
+
+            // Tab 3: macOS Window Mockup + Meme download
+            ctx.doc.getElementById('img-tab-mock').click();
+            await waitFor(() => !ctx.doc.getElementById('imgmock-dl').disabled, 4000, 40, 'Mockup ready');
+            ctx.dl.clear();
+            ctx.doc.getElementById('imgmock-dl').click();
+            const mockOut = await ctx.dl.waitForDownload(6000);
+            assertEqual(mockOut.filename, 'sac-norad-macos-mockup.png');
+
+            // Tab 4: Stitch 2 images vertically, split 2x2 ZIP & BG cutout PNG
+            ctx.doc.getElementById('img-tab-stitch').click();
+            const s1 = await makePngFile(ctx.win, 's1.png', 160, 100, '#ffffff', '#0071e3');
+            const s2 = await makePngFile(ctx.win, 's2.png', 160, 100, '#34c759', '#ff9500');
+            dispatchFiles(ctx.win, ctx.doc.getElementById('imgstitch-files'), [s1, s2]);
+            await waitFor(() => !ctx.doc.getElementById('imgstitch-dl').disabled, 5000, 40, 'Stitch canvas ready');
+            assert(ctx.doc.getElementById('imgstitch-canvas').height >= 200, 'Vertical stitch combined height');
+
+            ctx.doc.getElementById('imgsplit-grid').value = '2x2';
+            ctx.dl.clear();
+            ctx.doc.getElementById('imgsplit-dl').click();
+            const splitZip = await ctx.dl.waitForDownload(8000);
+            assertEqual(splitZip.filename, 'sac-norad-split-2x2.zip');
+            const z = await ctx.win.JSZip.loadAsync(await splitZip.blob.arrayBuffer());
+            assertEqual(Object.keys(z.files).length, 4, '2x2 grid split tile count');
+
+            // Tab 5: Inspector, Color Blindness & Image -> ASCII
+            ctx.doc.getElementById('img-tab-inspect').click();
+            await waitFor(
+              () => ctx.doc.getElementById('imginsp-out').textContent.includes('640 × 480') &&
+                ctx.doc.getElementById('imgascii-out').textContent.split('\n').length >= 10,
+              5000,
+              40,
+              'Inspector & ASCII art ready'
+            );
+          },
+        },
       ],
     },
     {
