@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=40" />
+  <link rel="stylesheet" href="./css/styles.css?v=41" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=40"></script>
+  <script type="module" src="./js/app.js?v=41"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -1591,10 +1591,21 @@
       <div class="container workspace">
         <div class="tool-header">
           <div class="tool-eyebrow sky">Utilities</div>
-          <h1 class="tool-title">QR &amp; Wi-Fi Card Studio</h1>
-          <p class="tool-subtitle">Generate crisp vector SVG and PNG QR codes, or create a minimalist printable Wi-Fi card for guests.</p>
+          <h1 class="tool-title">QR, Barcodes &amp; Calc Studio</h1>
+          <p class="tool-subtitle">Vector QR &amp; Wi-Fi cards, Code128/EAN-13 barcodes, unit &amp; math converters, finance &amp; health calculators, world clocks, and Pomodoro timers — 100% local.</p>
         </div>
 
+        <div class="comp-tabs-wrap" style="max-width:780px;">
+          <div class="segmented data-segmented">
+            <button type="button" id="util-tab-qr" class="active">QR &amp; Wi-Fi Cards</button>
+            <button type="button" id="util-tab-code">Barcodes &amp; Random</button>
+            <button type="button" id="util-tab-unit">Units &amp; Math</button>
+            <button type="button" id="util-tab-fin">Finance &amp; Health</button>
+            <button type="button" id="util-tab-time">Date, Clock &amp; Timers</button>
+          </div>
+        </div>
+
+        <div id="util-pane-qr">
         <div class="studio-split" style="margin-top:0;">
           <div class="qr-stage">
             <div id="qr-preview-standard" class="qr-preview-box">
@@ -1727,6 +1738,9 @@
             </div>
           </aside>
         </div>
+        </div>
+
+        <div id="util-pro-host"></div>
       </div>
     </section>
 

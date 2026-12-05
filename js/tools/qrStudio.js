@@ -1,4 +1,5 @@
 import { sanitizeFilename, downloadBlob, showToast, ensureQrCode, ensurePdfLib, trackEvent } from '../utils.js';
+import { initUtilitiesPro } from './utilitiesPro.js';
 
 function escapeWifiField(val) {
   return String(val || '').replace(/([\\;,:"])/g, '\\$1');
@@ -375,4 +376,6 @@ export function initQrStudio() {
       .then(() => render())
       .catch(() => {});
   }
+
+  initUtilitiesPro();
 }

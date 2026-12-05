@@ -178,11 +178,58 @@ const COMMANDS = [
   },
   {
     id: 'qr-studio',
-    title: 'QR Code & Printable Wi-Fi Card Studio',
+    title: 'QR Code, Printable Wi-Fi Cards & Utilities Studio',
     desc: 'Vector SVG/PNG QR codes and minimalist printable guest Wi-Fi PDF cards',
     kicker: 'Utilities',
     keywords: 'qr code wifi guest network card svg png print scan',
-    action: (nav) => nav('qr-studio'),
+    action: (nav) => {
+      nav('qr-studio');
+      document.getElementById('util-tab-qr')?.click();
+    },
+  },
+  {
+    id: 'util-barcodes-random',
+    title: 'Barcodes (Code128 / EAN-13 / UPC), vCard & Randomizers',
+    desc: 'Generate vector barcodes (SVG/PNG), vCard contact QR, dice roller, picker & random colors',
+    kicker: 'Utilities',
+    keywords: 'barcode code128 ean13 ean upc sku svg png vcard contact qr random number dice roller picker color',
+    action: (nav) => {
+      nav('qr-studio');
+      document.getElementById('util-tab-code')?.click();
+    },
+  },
+  {
+    id: 'util-units-math',
+    title: 'Unit Converter, Statistics, Math, Quadratic & Roman',
+    desc: 'Convert Length/Weight/Temp/Speed/Area/Volume/Bytes, Stats/Percentiles, Prime/GCD & Roman',
+    kicker: 'Utilities',
+    keywords: 'unit converter length weight temperature celsius fahrenheit speed area volume bytes statistics mean median std dev percentile prime gcd lcm factorial quadratic roman numerals number to words',
+    action: (nav) => {
+      nav('qr-studio');
+      document.getElementById('util-tab-unit')?.click();
+    },
+  },
+  {
+    id: 'util-finance-health',
+    title: 'Loan / Mortgage, Compound Interest, Tip, BMI & Pace',
+    desc: 'EMI/Mortgage, Compound Interest, Rule of 72, CAGR, Bill Split, BMI, BMR/Calories, Age & Pace',
+    kicker: 'Utilities',
+    keywords: 'loan emi mortgage compound simple interest rule of 72 cagr inflation tip split bill bmi calorie bmr age running pace calculator',
+    action: (nav) => {
+      nav('qr-studio');
+      document.getElementById('util-tab-fin')?.click();
+    },
+  },
+  {
+    id: 'util-date-clock-timers',
+    title: 'Date Diff, Working Days, World Clock & Pomodoro',
+    desc: 'Calculate date difference & weekdays, ISO week, 9-zone World Clock, Stopwatch & Pomodoro',
+    kicker: 'Utilities',
+    keywords: 'date difference working days add days iso week world clock timezone stopwatch lap countdown pomodoro timer',
+    action: (nav) => {
+      nav('qr-studio');
+      document.getElementById('util-tab-time')?.click();
+    },
   },
   {
     id: 'lossless-zip',

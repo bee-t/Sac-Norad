@@ -907,6 +907,41 @@ function buildSuites(ctx) {
             assertEqual(parsedPdf.getPageCount(), 1, 'Printable Wi-Fi PDF page count');
           },
         },
+        {
+          name: 'Utilities & Calc Studio: Code128/EAN-13 Barcodes, Units, Stats, Quadratic, Loan/BMI & World Clock/Pomodoro',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="qr-studio"]').click();
+
+            // Tab 2: Vector Barcode SVG + Randomizer
+            ctx.doc.getElementById('util-tab-code').click();
+            assert(ctx.doc.querySelector('#util-bc-preview svg rect'), 'Code128 SVG rendered');
+            ctx.dl.clear();
+            ctx.doc.getElementById('util-bc-svg').click();
+            const bcSvg = await ctx.dl.waitForDownload(5000);
+            assertEqual(bcSvg.filename, 'sac-norad-barcode-code128.svg');
+            ctx.doc.getElementById('util-rand-dice').click();
+            assert(ctx.doc.getElementById('util-rand-out').textContent.includes('2d6 Roll:'), 'Dice roller output');
+
+            // Tab 3: Unit Converter, Stats, Roman & Quadratic
+            ctx.doc.getElementById('util-tab-unit').click();
+            assert(ctx.doc.getElementById('util-u-out').textContent.includes('0.1 km'), 'Length 100m -> 0.1km');
+            assert(ctx.doc.getElementById('util-stat-out').textContent.includes('Mean: 26.7500'), 'Statistics mean');
+            assert(ctx.doc.getElementById('util-m-out').textContent.includes('MMXXVI" = 2026'), 'Roman MMXXVI -> 2026');
+            assert(ctx.doc.getElementById('util-q-out').textContent.includes('x₁ = 3.0000'), 'Quadratic root x1=3');
+
+            // Tab 4: Loan Payment & BMI/Pace
+            ctx.doc.getElementById('util-tab-fin').click();
+            assert(ctx.doc.getElementById('util-f-out').textContent.includes('1,419.47'), 'Mortgage monthly payment');
+            assert(ctx.doc.getElementById('util-h-out').textContent.includes('23.2 (Normal)') && ctx.doc.getElementById('util-h-out').textContent.includes('5:00 /km'), 'BMI & Running Pace');
+
+            // Tab 5: Date Diff, World Clock & Pomodoro
+            ctx.doc.getElementById('util-tab-time').click();
+            assert(ctx.doc.getElementById('util-d-out').textContent.includes('14 days'), 'Date diff 14 days');
+            assert(ctx.doc.getElementById('util-clock-out').textContent.includes('Helsinki') && ctx.doc.getElementById('util-clock-out').textContent.includes('Tokyo'), 'World Clock zones');
+            ctx.doc.querySelector('[data-pom="5"]').click();
+            assertEqual(ctx.doc.getElementById('util-pom-disp').textContent.trim(), '05:00', 'Pomodoro 5m preset');
+          },
+        },
       ],
     },
     {
