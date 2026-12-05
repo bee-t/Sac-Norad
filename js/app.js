@@ -3,6 +3,7 @@ import { initI18n, getLocalizedTitle, t } from './i18n.js';
 import { initStudioRail } from './studioRail.js';
 import { registerRouter } from './handoff.js';
 import { initSpotlightAndUniversalDrop } from './spotlight.js';
+import { initCustomSelects } from './customSelect.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';
@@ -326,4 +327,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initInvoiceStudio();
   initScreenRecorder();
   initSpotlightAndUniversalDrop(navigate);
+  initCustomSelects();
 });

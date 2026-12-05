@@ -1792,13 +1792,19 @@ function buildSuites(ctx) {
             tax.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
             assert(ctx.doc.getElementById('inv-paper-preview').textContent.includes('Tax (10%)'), 'Invoice live tax preview missing');
 
-            // Verify Business Document types (Quote) & Business Calculators (Margin 40%, Break-Even 100u)
+            // Verify Business Document types via Apple Custom Select UI (Quote) & Business Calculators (Margin 40%, Break-Even 100u)
             const invType = ctx.doc.getElementById('inv-type');
-            invType.value = 'quote';
-            invType.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            const invTypeTrigger = invType.parentElement.querySelector('.cselect-trigger');
+            assert(invTypeTrigger, 'Custom Apple select trigger missing for #inv-type');
+            invTypeTrigger.click();
+            const quoteOpt = ctx.doc.querySelector('#cselect-portal .cselect-opt[data-value="quote"]');
+            assert(quoteOpt, 'Custom Apple select portal option missing for quote');
+            quoteOpt.click();
+            assertEqual(invType.value, 'quote', 'Custom select updated native select value');
             assert(ctx.doc.getElementById('inv-paper-preview').textContent.includes('QUOTE'), 'Quote document badge missing');
             invType.value = 'invoice';
             invType.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assertEqual(invTypeTrigger.querySelector('.cselect-label').textContent.trim(), 'Invoice', 'Programmatic value syncs custom select label');
             assert(ctx.doc.getElementById('biz-out').textContent.includes('40.00%'), 'Business profit margin calc');
             const bizMode = ctx.doc.getElementById('biz-mode');
             bizMode.value = 'breakeven';

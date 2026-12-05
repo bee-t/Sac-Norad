@@ -1174,9 +1174,14 @@ img, canvas, svg {
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.48;
   cursor: not-allowed;
   transform: none;
+}
+
+.btn-secondary:disabled {
+  opacity: 0.54;
+  border: 1px solid var(--border-hairline);
 }
 
 .btn-primary {
@@ -1866,9 +1871,18 @@ img, canvas, svg {
   border: 1px solid var(--border-strong);
   background: var(--bg-elevated);
   color: var(--text-primary);
+  font-family: var(--font-text);
   font-size: 14px;
   outline: none;
   transition: border-color 0.16s var(--ease-apple), box-shadow 0.16s var(--ease-apple);
+}
+
+textarea.input {
+  height: auto;
+  min-height: 76px;
+  padding: 10px 12px;
+  line-height: 1.5;
+  resize: none;
 }
 
 .input:focus,
@@ -3875,44 +3889,243 @@ img, canvas, svg {
 
 /* Theme-matched native file & color inputs (Light + Dark modes) */
 input[type="file"].input {
-  padding: 6px 10px;
+  display: block;
+  height: auto;
+  min-height: 46px;
+  padding: 7px 12px;
   font-size: 13px;
+  line-height: 1.4;
   color: var(--text-secondary);
-  background: var(--bg-subtle);
-  border: 1px dashed var(--border-card);
-  border-radius: var(--radius-md);
+  background: var(--bg-dropzone);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
   cursor: pointer;
-  transition: border-color 0.16s, background 0.16s;
+  transition: border-color 0.16s var(--ease-apple), background-color 0.16s var(--ease-apple), box-shadow 0.16s var(--ease-apple);
 }
 
 input[type="file"].input:hover {
   border-color: var(--accent);
-  background: var(--bg-elevated);
+  background: var(--bg-dropzone-active);
 }
 
 input[type="file"].input::file-selector-button,
 input[type="file"].input::-webkit-file-upload-button {
   appearance: none;
   -webkit-appearance: none;
-  font-family: inherit;
+  font-family: var(--font-text);
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-primary);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-card);
+  background: var(--bg-pill-hover);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   padding: 6px 14px;
   margin-inline-end: 12px;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.12s;
+  transition: border-color 0.15s var(--ease-apple), background-color 0.15s var(--ease-apple), color 0.15s var(--ease-apple);
 }
 
 input[type="file"].input::file-selector-button:hover,
 input[type="file"].input::-webkit-file-upload-button:hover {
   border-color: var(--accent);
+  color: #ffffff;
+  background: var(--accent);
+}
+
+/* Universal Apple-Style Custom Select (replaces native OS popups) */
+.cselect {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.cselect.cselect-auto {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+}
+
+.cselect-native {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+}
+
+.cselect-trigger {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 38px;
+  padding: 0 34px 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: var(--font-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  outline: none;
+  position: relative;
+  transition: border-color 0.16s var(--ease-apple), box-shadow 0.16s var(--ease-apple), background-color 0.16s var(--ease-apple);
+}
+
+[dir="rtl"] .cselect-trigger {
+  padding: 0 12px 0 34px;
+  text-align: right;
+}
+
+.cselect-compact .cselect-trigger {
+  height: 34px;
+  padding: 0 30px 0 11px;
+  font-size: 12.5px;
+  border-radius: 9px;
+}
+
+[dir="rtl"] .cselect-compact .cselect-trigger {
+  padding: 0 11px 0 30px;
+}
+
+.cselect-trigger:hover:not(:disabled) {
+  border-color: var(--text-tertiary);
+}
+
+.cselect.open .cselect-trigger,
+.cselect-trigger:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.cselect-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cselect-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.cselect-chevron {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  pointer-events: none;
+  flex-shrink: 0;
+  transition: transform 0.18s var(--ease-spring), color 0.16s var(--ease-apple);
+}
+
+[dir="rtl"] .cselect-chevron {
+  right: auto;
+  left: 11px;
+}
+
+.cselect.open .cselect-chevron {
+  transform: translateY(-50%) rotate(180deg);
   color: var(--accent);
+}
+
+.cselect-menu {
+  position: fixed;
+  z-index: 260;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  animation: fadeUp 0.14s var(--ease-spring) both;
+}
+
+[data-theme="dark"] .cselect-menu {
+  background: rgba(28, 28, 30, 0.92);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.cselect-menu::-webkit-scrollbar {
+  width: 6px;
+}
+
+.cselect-menu::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cselect-menu::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.35);
+  border-radius: 99px;
+}
+
+.cselect-opt {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  padding: 8px 10px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s var(--ease-apple), color 0.12s var(--ease-apple);
+}
+
+[dir="rtl"] .cselect-opt {
+  text-align: right;
+}
+
+.cselect-opt:hover:not(:disabled),
+.cselect-opt.focused:not(:disabled) {
+  background: var(--bg-pill);
+}
+
+.cselect-opt.selected {
+  color: var(--accent);
+  font-weight: 600;
   background: var(--accent-soft);
+}
+
+.cselect-opt:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cselect-opt-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cselect-check {
+  color: var(--accent);
+  flex-shrink: 0;
 }
 
 input[type="color"].input {
