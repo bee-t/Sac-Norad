@@ -1249,6 +1249,35 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'LaTeX Studio renders KaTeX equations live, inserts math chips, and exports .tex & .html',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="data-studio"]').click();
+            ctx.doc.getElementById('data-tab-latex').click();
+            await waitFor(
+              () => ctx.doc.querySelectorAll('#data-latex-preview .katex').length >= 4,
+              12000,
+              60,
+              'KaTeX equations rendered'
+            );
+            assert(
+              ctx.doc.getElementById('data-latex-status').textContent.includes('Rendered 4 equations'),
+              'LaTeX status badge'
+            );
+            ctx.doc.querySelector('#data-latex-chips .dev-mini-chip').click();
+            await waitFor(
+              () => ctx.doc.querySelectorAll('#data-latex-preview .katex').length >= 5,
+              5000,
+              50,
+              'Inserted LaTeX chip rendered'
+            );
+            ctx.dl.clear();
+            ctx.doc.getElementById('data-latex-dl-tex').click();
+            const texOut = await ctx.dl.waitForDownload(5000);
+            assertEqual(texOut.filename, 'sac-norad-document.tex');
+            assert((await texOut.blob.text()).includes('\\frac{a}{b}'), 'Exported .tex includes inserted chip');
+          },
+        },
+        {
           name: 'Dev Studio encodes Base64 UTF-8, inspects JWT, highlights Regex, hashes SHA-256, UUID & Timestamp',
           fn: async () => {
             ctx.doc.querySelector('.nav-link[data-route="dev-studio"]').click();

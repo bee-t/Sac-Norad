@@ -1,4 +1,4 @@
-import { downloadBlob, showToast, trackEvent } from '../utils.js';
+import { CDN_LIBS, downloadBlob, ensureKatex, showToast, trackEvent } from '../utils.js';
 import { registerToolLoader } from '../handoff.js';
 
 function sortKeysDeep(val) {
@@ -398,26 +398,32 @@ export function initDataStudio() {
   const tabCsv = document.getElementById('data-tab-csv');
   const tabDiff = document.getElementById('data-tab-diff');
   const tabMd = document.getElementById('data-tab-md');
+  const tabLatex = document.getElementById('data-tab-latex');
   const paneJson = document.getElementById('data-pane-json');
   const paneCsv = document.getElementById('data-pane-csv');
   const paneDiff = document.getElementById('data-pane-diff');
   const paneMd = document.getElementById('data-pane-md');
+  const paneLatex = document.getElementById('data-pane-latex');
 
   function setTab(name) {
     tabJson.classList.toggle('active', name === 'json');
     tabCsv.classList.toggle('active', name === 'csv');
     tabDiff.classList.toggle('active', name === 'diff');
     if (tabMd) tabMd.classList.toggle('active', name === 'md');
+    if (tabLatex) tabLatex.classList.toggle('active', name === 'latex');
     paneJson.classList.toggle('hidden', name !== 'json');
     paneCsv.classList.toggle('hidden', name !== 'csv');
     paneDiff.classList.toggle('hidden', name !== 'diff');
     if (paneMd) paneMd.classList.toggle('hidden', name !== 'md');
+    if (paneLatex) paneLatex.classList.toggle('hidden', name !== 'latex');
+    if (name === 'latex') syncLatex();
   }
 
   tabJson.addEventListener('click', () => setTab('json'));
   tabCsv.addEventListener('click', () => setTab('csv'));
   tabDiff.addEventListener('click', () => setTab('diff'));
   if (tabMd) tabMd.addEventListener('click', () => setTab('md'));
+  if (tabLatex) tabLatex.addEventListener('click', () => setTab('latex'));
 
   // =========================================================================
   // TAB 1: JSON Formatter & Validator
@@ -715,7 +721,171 @@ export function initDataStudio() {
     });
   }
 
-  // Support dropping .json, .csv, .yaml, or .md straight into Data Studio via Universal Drop
+  // =========================================================================
+  // TAB 5: Live LaTeX Math & Document Studio (KaTeX)
+  // =========================================================================
+  const latexInput = document.getElementById('data-latex-input');
+  const latexPreview = document.getElementById('data-latex-preview');
+  const latexStatus = document.getElementById('data-latex-status');
+  const latexChips = document.getElementById('data-latex-chips');
+  const latexCopyBtn = document.getElementById('data-latex-copy');
+  const latexDlTexBtn = document.getElementById('data-latex-dl-tex');
+  const latexDlHtmlBtn = document.getElementById('data-latex-dl-html');
+  const latexPrintBtn = document.getElementById('data-latex-print-pdf');
+
+  function renderLatexDocument(src, katex) {
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let body = String(src || '');
+    // Strip optional full-document preamble cleanly if pasted from Overleaf
+    const docMatch = body.match(/\\begin\{document\}([\s\S]*?)\\end\{document\}/);
+    if (docMatch) body = docMatch[1];
+    body = body.replace(/^%.*$/gm, '');
+
+    let mathCount = 0;
+    let errCount = 0;
+    const placeholders = [];
+
+    const stashMath = (expr, displayMode) => {
+      mathCount++;
+      let html;
+      try {
+        html = katex.renderToString(expr.trim(), { displayMode, throwOnError: true, strict: false });
+        if (displayMode) html = `<div class="latex-block">${html}</div>`;
+      } catch (e) {
+        errCount++;
+        html = `<span class="latex-err">${esc(e.message || 'LaTeX syntax error')}</span>`;
+      }
+      const id = `@@LATEX_TOKEN_${placeholders.length}@@`;
+      placeholders.push(html);
+      return displayMode ? `\n\n${id}\n\n` : id;
+    };
+
+    // 1. Display environments: $$...$$, \[...\], \begin{equation|align|gather}...\end{...}
+    body = body.replace(/\$\$([\s\S]+?)\$\$/g, (_, m) => stashMath(m, true));
+    body = body.replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => stashMath(m, true));
+    body = body.replace(
+      /\\begin\{(equation\*?|align\*?|gather\*?)\}([\s\S]+?)\\end\{\1\}/g,
+      (_, env, inner) => stashMath(env.startsWith('align') ? `\\begin{aligned}${inner}\\end{aligned}` : inner, true)
+    );
+
+    // 2. Inline math: \(...\) and $...$
+    body = body.replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => stashMath(m, false));
+    body = body.replace(/(?<!\\)\$([^$\n]+?)(?<!\\)\$/g, (_, m) => stashMath(m, false));
+
+    // 3. Escape remaining prose and convert common LaTeX document commands
+    let html = esc(body)
+      .replace(/\\title\{([^}]+)\}/g, '<h1>$1</h1>')
+      .replace(/\\section\*?\{([^}]+)\}/g, '<h2>$1</h2>')
+      .replace(/\\subsection\*?\{([^}]+)\}/g, '<h3>$1</h3>')
+      .replace(/\\textbf\{([^}]+)\}/g, '<strong>$1</strong>')
+      .replace(/\\textit\{([^}]+)\}/g, '<em>$1</em>')
+      .replace(/\\emph\{([^}]+)\}/g, '<em>$1</em>')
+      .replace(/\\texttt\{([^}]+)\}/g, '<code>$1</code>')
+      .replace(/\\begin\{itemize\}([\s\S]*?)\\end\{itemize\}/g, (_, inner) => {
+        const items = inner
+          .split(/\\item\b/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => `<li>${s}</li>`)
+          .join('');
+        return `<ul>${items}</ul>`;
+      });
+
+    html = html
+      .split(/\n{2,}/)
+      .map((blk) => blk.trim())
+      .filter(Boolean)
+      .map((blk) => (/^<(h[1-3]|ul|div)\b|^@@LATEX_TOKEN_\d+@@$/.test(blk) ? blk : `<p>${blk.replace(/\n/g, ' ')}</p>`))
+      .join('\n');
+
+    html = html.replace(/@@LATEX_TOKEN_(\d+)@@/g, (_, idx) => placeholders[Number(idx)] || '');
+    return { html, mathCount, errCount };
+  }
+
+  async function syncLatex() {
+    if (!latexInput || !latexPreview) return;
+    try {
+      const katex = await ensureKatex();
+      const { html, mathCount, errCount } = renderLatexDocument(latexInput.value, katex);
+      latexPreview.innerHTML = html || '<p style="color:var(--text-tertiary);">Type LaTeX on the left to preview…</p>';
+      if (latexStatus) {
+        if (errCount > 0) {
+          latexStatus.textContent = `✕ ${errCount} syntax issue${errCount === 1 ? '' : 's'} · ${mathCount} eq`;
+          latexStatus.className = 'badge badge-danger';
+        } else {
+          latexStatus.textContent = `✓ Rendered ${mathCount} equation${mathCount === 1 ? '' : 's'} locally`;
+          latexStatus.className = 'badge badge-success';
+        }
+      }
+    } catch {
+      if (latexStatus) {
+        latexStatus.textContent = 'KaTeX unavailable offline until first load';
+        latexStatus.className = 'badge badge-neutral';
+      }
+    }
+  }
+
+  function buildLatexStandaloneHtml(innerHtml) {
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LaTeX Document — Sac-Norad</title><link rel="stylesheet" href="${CDN_LIBS.katexCss.url}" integrity="${CDN_LIBS.katexCss.integrity}" crossorigin="anonymous"><style>body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",sans-serif;max-width:760px;margin:48px auto;padding:0 24px;color:#1d1d1f;line-height:1.7;}h1,h2,h3{letter-spacing:-0.02em;}.latex-block{margin:16px 0;text-align:center;}@media print{body{margin:20px auto;}}</style></head><body>${innerHtml}</body></html>`;
+  }
+
+  if (latexInput) {
+    latexInput.addEventListener('input', syncLatex);
+  }
+  if (latexChips && latexInput) {
+    latexChips.addEventListener('click', (e) => {
+      const chip = e.target.closest('.dev-mini-chip');
+      if (!chip) return;
+      const snip = chip.dataset.snip || '';
+      const start = latexInput.selectionStart ?? latexInput.value.length;
+      const end = latexInput.selectionEnd ?? latexInput.value.length;
+      const insert = `\n$$\n${snip}\n$$\n`;
+      latexInput.value = latexInput.value.slice(0, start) + insert + latexInput.value.slice(end);
+      latexInput.focus();
+      latexInput.setSelectionRange(start + insert.length, start + insert.length);
+      syncLatex();
+    });
+  }
+  if (latexCopyBtn && latexInput) {
+    latexCopyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(latexInput.value);
+        showToast('Copied LaTeX source');
+      } catch {
+        showToast('Select and copy manually');
+      }
+    });
+  }
+  if (latexDlTexBtn && latexInput) {
+    latexDlTexBtn.addEventListener('click', () => {
+      downloadBlob(new Blob([latexInput.value], { type: 'application/x-tex;charset=utf-8' }), 'sac-norad-document.tex');
+      trackEvent('data_latex_dl_tex');
+    });
+  }
+  if (latexDlHtmlBtn && latexPreview) {
+    latexDlHtmlBtn.addEventListener('click', () => {
+      downloadBlob(
+        new Blob([buildLatexStandaloneHtml(latexPreview.innerHTML)], { type: 'text/html;charset=utf-8' }),
+        'sac-norad-latex.html'
+      );
+      trackEvent('data_latex_dl_html');
+    });
+  }
+  if (latexPrintBtn && latexPreview) {
+    latexPrintBtn.addEventListener('click', () => {
+      const w = window.open('', '_blank', 'width=880,height=740');
+      if (!w) {
+        showToast('Allow pop-ups to print/save LaTeX as PDF');
+        return;
+      }
+      w.document.write(buildLatexStandaloneHtml(latexPreview.innerHTML));
+      w.document.close();
+      w.focus();
+      setTimeout(() => w.print(), 400);
+    });
+  }
+
+  // Support dropping .json, .csv, .yaml, .md, or .tex straight into Data Studio via Universal Drop
   registerToolLoader('data-studio', async (files) => {
     const f = files[0];
     if (!f) return;
@@ -730,6 +900,12 @@ export function initDataStudio() {
       if (mdInput) {
         mdInput.value = text;
         syncMarkdown();
+      }
+    } else if (lower.endsWith('.tex') || lower.endsWith('.latex')) {
+      setTab('latex');
+      if (latexInput) {
+        latexInput.value = text;
+        syncLatex();
       }
     } else {
       setTab('json');

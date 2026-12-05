@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=33" />
+  <link rel="stylesheet" href="./css/styles.css?v=34" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=33"></script>
+  <script type="module" src="./js/app.js?v=34"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -2276,15 +2276,16 @@
         <div class="tool-header">
           <div class="tool-eyebrow">Data</div>
           <h1 class="tool-title">Data Studio</h1>
-          <p class="tool-subtitle">Format &amp; validate JSON, convert CSV ↔ JSON with live table previews, and compare text or config diffs locally.</p>
+          <p class="tool-subtitle">Format &amp; validate JSON/YAML, convert CSV ↔ JSON, compare diffs, write Markdown, and typeset LaTeX math locally.</p>
         </div>
 
-        <div class="comp-tabs-wrap" style="max-width:600px;">
+        <div class="comp-tabs-wrap" style="max-width:740px;">
           <div class="segmented">
             <button type="button" id="data-tab-json" class="active">JSON &amp; YAML</button>
             <button type="button" id="data-tab-csv">CSV ↔ JSON</button>
             <button type="button" id="data-tab-diff">Diff Checker</button>
             <button type="button" id="data-tab-md">Markdown Studio</button>
+            <button type="button" id="data-tab-latex">LaTeX Studio</button>
           </div>
         </div>
 
@@ -2375,6 +2376,53 @@ Write **clean Markdown** with zero cloud accounts.
             <div>
               <span class="field-label">Live Document Preview</span>
               <div id="data-md-preview" class="md-preview"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: Live LaTeX Math & Document Studio (KaTeX) -->
+        <div id="data-pane-latex" class="panel-elevated hidden">
+          <div class="toolbar-row">
+            <span id="data-latex-status" class="badge badge-neutral">Live KaTeX Renderer — 100% local</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="data-latex-copy" class="btn btn-ghost btn-sm">Copy .tex</button>
+              <button type="button" id="data-latex-dl-tex" class="btn btn-secondary btn-sm">Download .tex</button>
+              <button type="button" id="data-latex-dl-html" class="btn btn-secondary btn-sm">Download .html</button>
+              <button type="button" id="data-latex-print-pdf" class="btn btn-primary btn-sm">Print / Save PDF</button>
+            </div>
+          </div>
+          <div class="dev-chip-row" id="data-latex-chips">
+            <button type="button" class="dev-mini-chip" data-snip="\frac{a}{b}">Fraction</button>
+            <button type="button" class="dev-mini-chip" data-snip="\int_{0}^{\infty} e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}">Integral</button>
+            <button type="button" class="dev-mini-chip" data-snip="\sum_{k=1}^{n} k = \frac{n(n+1)}{2}">Summation</button>
+            <button type="button" class="dev-mini-chip" data-snip="\begin{pmatrix} a &amp; b \\ c &amp; d \end{pmatrix}">Matrix</button>
+            <button type="button" class="dev-mini-chip" data-snip="\lim_{x \to 0} \frac{\sin x}{x} = 1">Limit</button>
+            <button type="button" class="dev-mini-chip" data-snip="\begin{aligned} f(x) &amp;= (x+1)^2 \\ &amp;= x^2 + 2x + 1 \end{aligned}">Aligned</button>
+            <button type="button" class="dev-mini-chip" data-snip="x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}">Quadratic</button>
+            <button type="button" class="dev-mini-chip" data-snip="\alpha, \beta, \gamma, \Delta, \lambda, \sigma, \Omega">Greek</button>
+          </div>
+          <div class="two-col-io">
+            <div>
+              <label class="field-label" for="data-latex-input">LaTeX Source (supports $inline$, $$display$$, \section, \textbf)</label>
+              <textarea id="data-latex-input" class="code-area" style="min-height:320px;" spellcheck="false">\section{Sac-Norad LaTeX Studio}
+
+Typeset \textbf{publication-grade equations} locally with zero cloud servers. Inline math like $E = mc^2$ and $\nabla \cdot \mathbf{E} = \frac{\rho}{\varepsilon_0}$ renders instantly.
+
+$$
+\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}
+$$
+
+\subsection{Linear Algebra}
+$$
+\mathbf{A} = \begin{pmatrix}
+\cos\theta &amp; -\sin\theta \\
+\sin\theta &amp; \cos\theta
+\end{pmatrix}, \quad \det(\mathbf{A}) = 1
+$$</textarea>
+            </div>
+            <div>
+              <span class="field-label">Live Typeset Preview</span>
+              <div id="data-latex-preview" class="latex-preview">Loading KaTeX engine…</div>
             </div>
           </div>
         </div>

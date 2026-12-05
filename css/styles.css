@@ -3635,6 +3635,111 @@ img, canvas, svg {
   color: var(--accent);
 }
 
+/* Theme-matched native file & color inputs (Light + Dark modes) */
+input[type="file"].input {
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-card);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+input[type="file"].input:hover {
+  border-color: var(--accent);
+  background: var(--bg-elevated);
+}
+
+input[type="file"].input::file-selector-button,
+input[type="file"].input::-webkit-file-upload-button {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-pill);
+  padding: 6px 14px;
+  margin-inline-end: 12px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.12s;
+}
+
+input[type="file"].input::file-selector-button:hover,
+input[type="file"].input::-webkit-file-upload-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+input[type="color"].input {
+  padding: 4px;
+  height: 38px;
+  cursor: pointer;
+  background: var(--bg-elevated);
+}
+
+input[type="color"].input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"].input::-webkit-color-swatch {
+  border: none;
+  border-radius: calc(var(--radius-sm) - 2px);
+}
+
+.latex-preview {
+  min-height: 320px;
+  padding: 20px 22px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-x: auto;
+}
+
+.latex-preview h1,
+.latex-preview h2,
+.latex-preview h3 {
+  margin: 14px 0 8px;
+  letter-spacing: -0.02em;
+}
+
+.latex-preview h1:first-child,
+.latex-preview h2:first-child {
+  margin-top: 0;
+}
+
+.latex-preview .latex-block {
+  margin: 14px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  text-align: center;
+  overflow-x: auto;
+}
+
+.latex-preview .latex-err {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 59, 48, 0.12);
+  color: #d70015;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+[data-theme="dark"] .latex-preview .latex-err {
+  color: #ff6961;
+}
+
 .dev-case-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

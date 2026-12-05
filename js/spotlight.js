@@ -159,6 +159,17 @@ const COMMANDS = [
     },
   },
   {
+    id: 'latex-studio',
+    title: 'LaTeX Math & Document Studio (KaTeX)',
+    desc: 'Live split-pane LaTeX equation & document editor with .tex, HTML & Print PDF export',
+    kicker: 'Data',
+    keywords: 'latex tex math equation formula katex overleaf integral matrix pdf academic paper',
+    action: (nav) => {
+      nav('data-studio');
+      document.getElementById('data-tab-latex')?.click();
+    },
+  },
+  {
     id: 'dev-auth-keys',
     title: 'JWT Sign/Inspect, TOTP 2FA & RSA / SSH Keypair',
     desc: 'Decode & sign HS256 JWTs, generate 6-digit TOTP codes & Web Crypto RSA/ECDSA/SSH keys',
@@ -449,7 +460,7 @@ export function initSpotlightAndUniversalDrop(navigate) {
     const singleVault =
       files.length === 1 && files[0].name.toLowerCase().endsWith('.sacvault');
     const singleData =
-      files.length === 1 && /\.(json|csv|md|markdown|yaml|yml)$/i.test(files[0].name);
+      files.length === 1 && /\.(json|csv|md|markdown|yaml|yml|tex|latex)$/i.test(files[0].name);
 
     if (singleVault) {
       handoffFiles('file-vault', files, source, { tab: 'unlock' });

@@ -29,6 +29,15 @@ export const CDN_LIBS = {
     integrity: 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F',
     ready: () => Boolean(window.Tesseract?.createWorker),
   },
+  katexJs: {
+    url: 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js',
+    integrity: 'sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg',
+    ready: () => Boolean(window.katex?.renderToString),
+  },
+  katexCss: {
+    url: 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css',
+    integrity: 'sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+',
+  },
 };
 
 function loadScriptVerified(lib) {
@@ -78,6 +87,21 @@ export async function ensureTesseract() {
   return window.Tesseract;
 }
 
+let katexCssLoaded = false;
+export async function ensureKatex() {
+  if (!katexCssLoaded && !document.querySelector(`link[href="${CDN_LIBS.katexCss.url}"]`)) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = CDN_LIBS.katexCss.url;
+    link.integrity = CDN_LIBS.katexCss.integrity;
+    link.crossOrigin = 'anonymous';
+    document.head.appendChild(link);
+    katexCssLoaded = true;
+  }
+  await loadScriptVerified(CDN_LIBS.katexJs);
+  return window.katex;
+}
+
 export function preloadForRoute(route) {
   switch (route) {
     case 'images-to-pdf':
@@ -103,6 +127,9 @@ export function preloadForRoute(route) {
     case 'qr-studio':
       ensureQrCode().catch(() => {});
       ensurePdfLib().catch(() => {});
+      break;
+    case 'data-studio':
+      ensureKatex().catch(() => {});
       break;
     default:
       break;
