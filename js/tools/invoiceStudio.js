@@ -305,7 +305,10 @@ export function initInvoiceStudio() {
   });
 
   [typeSelect, currencySelect, numInput, issueInput, dueInput, fromName, fromDetails, toName, toDetails, taxInput, discountInput, notesInput].forEach(
-    (el) => el.addEventListener('input', renderPreview)
+    (el) => {
+      el.addEventListener('input', renderPreview);
+      el.addEventListener('change', renderPreview);
+    }
   );
 
   // Clean ASCII-safe helper for StandardFonts (WinAnsi)
