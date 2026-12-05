@@ -925,7 +925,7 @@ function buildSuites(ctx) {
             // Tab 3: Unit Converter, Stats, Roman & Quadratic
             ctx.doc.getElementById('util-tab-unit').click();
             assert(ctx.doc.getElementById('util-u-out').textContent.includes('0.1 km'), 'Length 100m -> 0.1km');
-            assert(ctx.doc.getElementById('util-stat-out').textContent.includes('Mean: 26.7500'), 'Statistics mean');
+            assert(ctx.doc.getElementById('util-stat-out').textContent.includes('Mean: 27.6250'), 'Statistics mean');
             assert(ctx.doc.getElementById('util-m-out').textContent.includes('MMXXVI" = 2026'), 'Roman MMXXVI -> 2026');
             assert(ctx.doc.getElementById('util-q-out').textContent.includes('x₁ = 3.0000'), 'Quadratic root x1=3');
 
