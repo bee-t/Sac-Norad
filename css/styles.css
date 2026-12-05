@@ -4,6 +4,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   /* Palette — Light (Apple.com exact neutrals & accent) */
   --bg-page: #ffffff;
   --bg-subtle: #f5f5f7;
@@ -59,6 +60,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-page: #000000;
   --bg-subtle: #111113;
   --bg-elevated: #1c1c1e;
@@ -3112,22 +3114,75 @@ img, canvas, svg {
 .code-area {
   width: 100%;
   min-height: 220px;
-  padding: 14px 16px;
+  padding: 16px 18px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-hairline);
   background: var(--bg-elevated);
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.62;
   resize: vertical;
   outline: none;
-  transition: border-color 0.16s, box-shadow 0.16s;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  transition: border-color 0.16s, box-shadow 0.16s, background 0.16s;
+}
+
+.code-area:hover {
+  border-color: var(--border-strong);
 }
 
 .code-area:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.code-area::-webkit-scrollbar,
+.code-pre::-webkit-scrollbar,
+.md-preview::-webkit-scrollbar,
+.latex-preview::-webkit-scrollbar,
+.data-table-wrap::-webkit-scrollbar,
+.diff-output::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.code-area::-webkit-scrollbar-track,
+.code-pre::-webkit-scrollbar-track,
+.md-preview::-webkit-scrollbar-track,
+.latex-preview::-webkit-scrollbar-track,
+.data-table-wrap::-webkit-scrollbar-track,
+.diff-output::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.code-area::-webkit-scrollbar-thumb,
+.code-pre::-webkit-scrollbar-thumb,
+.md-preview::-webkit-scrollbar-thumb,
+.latex-preview::-webkit-scrollbar-thumb,
+.data-table-wrap::-webkit-scrollbar-thumb,
+.diff-output::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.code-area::-webkit-scrollbar-thumb:hover,
+.code-pre::-webkit-scrollbar-thumb:hover,
+.md-preview::-webkit-scrollbar-thumb:hover,
+.latex-preview::-webkit-scrollbar-thumb:hover,
+.data-table-wrap::-webkit-scrollbar-thumb:hover,
+.diff-output::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.code-area::-webkit-scrollbar-corner,
+.code-pre::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .code-pre {
@@ -3142,12 +3197,29 @@ img, canvas, svg {
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .two-col-io {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 18px;
+  align-items: stretch;
+}
+
+#data-pane-latex .two-col-io > div,
+#data-pane-md .two-col-io > div {
+  display: flex;
+  flex-direction: column;
+}
+
+#data-pane-latex .code-area,
+#data-pane-latex .latex-preview,
+#data-pane-md .code-area,
+#data-pane-md .md-preview {
+  flex: 1;
+  min-height: 410px;
 }
 
 .toolbar-row {
