@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=31" />
+  <link rel="stylesheet" href="./css/styles.css?v=32" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=31"></script>
+  <script type="module" src="./js/app.js?v=32"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -2389,34 +2389,52 @@ Write **clean Markdown** with zero cloud accounts.
         <div class="tool-header">
           <div class="tool-eyebrow purple">Developer</div>
           <h1 class="tool-title">Dev Studio</h1>
-          <p class="tool-subtitle">Inspect private JWTs, test regexes, encode Base64/URLs, hash files (SHA-256/512), and generate UUIDs—100% offline.</p>
+          <p class="tool-subtitle">55+ offline developer utilities — Encoders, JWT Sign/Inspect, Regex, Hashes/UUIDv7/NanoID, URL/cURL/HTTP, SQL/JSON→TS/XML, Case &amp; Text, CIDR/chmod/SemVer, Color &amp; Cron.</p>
         </div>
 
-        <div class="comp-tabs-wrap" style="max-width:740px;">
-          <div class="segmented">
-            <button type="button" id="dev-tab-codec" class="active">Base64 &amp; URL</button>
-            <button type="button" id="dev-tab-jwt">JWT Inspector</button>
-            <button type="button" id="dev-tab-regex">Regex Tester</button>
-            <button type="button" id="dev-tab-hash">Hash · UUID · Time</button>
+        <div class="comp-tabs-wrap dev-tabs-wrap">
+          <div class="segmented dev-segmented">
+            <button type="button" id="dev-tab-codec" class="active">Encoders</button>
+            <button type="button" id="dev-tab-jwt">JWT</button>
+            <button type="button" id="dev-tab-regex">Regex</button>
+            <button type="button" id="dev-tab-hash">Hash · IDs · Time</button>
+            <button type="button" id="dev-tab-http">URL &amp; HTTP</button>
+            <button type="button" id="dev-tab-code">Code &amp; SQL</button>
+            <button type="button" id="dev-tab-text">Text &amp; Case</button>
+            <button type="button" id="dev-tab-net">Network &amp; Unix</button>
             <button type="button" id="dev-tab-color">Color &amp; Cron</button>
           </div>
         </div>
 
-        <!-- TAB 1: Base64 & URL -->
+        <!-- TAB 1: Encoders (Base64, URL, HTML, Hex, Binary, Base32, Unicode, ROT13, Morse) -->
         <div id="dev-pane-codec" class="panel-elevated">
           <div class="toolbar-row">
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <button type="button" id="dev-b64-enc" class="btn btn-primary btn-sm">Base64 Encode</button>
               <button type="button" id="dev-b64-dec" class="btn btn-secondary btn-sm">Base64 Decode</button>
               <button type="button" id="dev-url-enc" class="btn btn-secondary btn-sm">URL Encode</button>
               <button type="button" id="dev-url-dec" class="btn btn-secondary btn-sm">URL Decode</button>
+              <select id="dev-codec-extra" class="select" style="width:auto;padding:5px 10px;font-size:12.5px;">
+                <option value="html">HTML Entities</option>
+                <option value="hex">Hex Bytes</option>
+                <option value="bin">Binary (8-bit)</option>
+                <option value="b32">Base32 (RFC 4648)</option>
+                <option value="uni">Unicode (\uXXXX)</option>
+                <option value="rot13">ROT13 Cipher</option>
+                <option value="morse">Morse Code</option>
+              </select>
+              <button type="button" id="dev-extra-enc" class="btn btn-secondary btn-sm">Encode</button>
+              <button type="button" id="dev-extra-dec" class="btn btn-secondary btn-sm">Decode</button>
             </div>
-            <button type="button" id="dev-codec-copy" class="btn btn-ghost btn-sm">Copy Output</button>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="dev-codec-swap" class="btn btn-ghost btn-sm" title="Swap input and output">⇄ Swap</button>
+              <button type="button" id="dev-codec-copy" class="btn btn-ghost btn-sm">Copy Output</button>
+            </div>
           </div>
           <div class="two-col-io">
             <div>
               <label class="field-label" for="dev-codec-in">Input</label>
-              <textarea id="dev-codec-in" class="code-area" spellcheck="false" placeholder="Paste text, Base64, or URL string…"></textarea>
+              <textarea id="dev-codec-in" class="code-area" spellcheck="false" placeholder="Paste text, Base64, URL, HTML, Hex, Binary, Base32, or Morse…"></textarea>
             </div>
             <div>
               <label class="field-label" for="dev-codec-out">Output</label>
@@ -2425,14 +2443,15 @@ Write **clean Markdown** with zero cloud accounts.
           </div>
         </div>
 
-        <!-- TAB 2: Offline JWT Inspector -->
+        <!-- TAB 2: Offline JWT Inspector + Local HS256 Signer -->
         <div id="dev-pane-jwt" class="panel-elevated hidden">
           <div class="toolbar-row">
             <span id="dev-jwt-status" class="badge badge-neutral">Paste any JWT — decoded 100% locally</span>
+            <button type="button" id="dev-jwt-sample" class="btn btn-ghost btn-sm">Load Sample JWT</button>
           </div>
           <div class="field">
             <label class="field-label" for="dev-jwt-input">Encoded JWT (header.payload.signature)</label>
-            <textarea id="dev-jwt-input" class="code-area" style="min-height:104px;" spellcheck="false" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
+            <textarea id="dev-jwt-input" class="code-area" style="min-height:92px;" spellcheck="false" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
           </div>
           <div class="two-col-io">
             <div>
@@ -2444,12 +2463,46 @@ Write **clean Markdown** with zero cloud accounts.
               <pre id="dev-jwt-payload" class="code-pre">{}</pre>
             </div>
           </div>
+          <div class="divider" style="margin:18px 0;"></div>
+          <div class="toolbar-row">
+            <strong style="font-size:14px;">Local HS256 JWT Signer &amp; Verifier</strong>
+            <span id="dev-jwt-verify-badge" class="badge badge-neutral">Web Crypto HMAC-SHA256</span>
+          </div>
+          <div class="two-col-io">
+            <div>
+              <label class="field-label" for="dev-jwt-gen-payload">Payload JSON</label>
+              <textarea id="dev-jwt-gen-payload" class="code-area" style="min-height:110px;" spellcheck="false">{"sub":"user_123","name":"Alex","role":"admin","iat":1764900000}</textarea>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div>
+                <label class="field-label" for="dev-jwt-secret">HMAC-SHA256 Secret</label>
+                <input id="dev-jwt-secret" class="input" style="font-family:var(--font-mono);" type="text" value="sac-norad-local-secret" />
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="dev-jwt-sign-btn" class="btn btn-primary btn-sm">Sign HS256 Token</button>
+                <button type="button" id="dev-jwt-verify-btn" class="btn btn-secondary btn-sm">Verify Above Token</button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <!-- TAB 3: Regex Tester -->
+        <!-- TAB 3: Regex Tester + Library + Extractor + Escape -->
         <div id="dev-pane-regex" class="panel-elevated hidden">
           <div class="toolbar-row">
             <span id="dev-rx-status" class="badge badge-neutral">Enter a regex pattern</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="dev-rx-extract" class="btn btn-secondary btn-sm">Copy Matches</button>
+              <button type="button" id="dev-rx-escape" class="btn btn-ghost btn-sm">Escape Pattern</button>
+            </div>
+          </div>
+          <div class="dev-chip-row" id="dev-rx-presets">
+            <button type="button" class="dev-mini-chip" data-rx="\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b" data-flags="gi">Email</button>
+            <button type="button" class="dev-mini-chip" data-rx="https?:\/\/[^\s/$.?#].[^\s]*" data-flags="gi">URL</button>
+            <button type="button" class="dev-mini-chip" data-rx="\b(?:\d{1,3}\.){3}\d{1,3}\b" data-flags="g">IPv4</button>
+            <button type="button" class="dev-mini-chip" data-rx="\b\d{4}-\d{2}-\d{2}\b" data-flags="g">ISO Date</button>
+            <button type="button" class="dev-mini-chip" data-rx="\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b" data-flags="gi">UUID</button>
+            <button type="button" class="dev-mini-chip" data-rx="#(?:[0-9a-fA-F]{3}){1,2}\b" data-flags="g">Hex Color</button>
+            <button type="button" class="dev-mini-chip" data-rx="\bv?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\b" data-flags="g">SemVer</button>
           </div>
           <div style="display:grid;grid-template-columns:1fr 110px;gap:10px;margin-bottom:14px;">
             <div>
@@ -2473,7 +2526,7 @@ Write **clean Markdown** with zero cloud accounts.
           </div>
         </div>
 
-        <!-- TAB 4: Hash (SHA-256/512), UUID v4 & Unix Timestamp -->
+        <!-- TAB 4: Hash (SHA-1/256/384/512), UUID v4/v7, NanoID, Secret Token & Unix Timestamp -->
         <div id="dev-pane-hash" class="hidden">
           <div class="two-col-io">
             <div class="panel-elevated">
@@ -2490,8 +2543,16 @@ Write **clean Markdown** with zero cloud accounts.
                 <input id="dev-hash-file" type="file" />
               </div>
               <div class="field">
+                <span class="field-label">SHA-1</span>
+                <div id="dev-hash-sha1" class="hash-box">—</div>
+              </div>
+              <div class="field">
                 <span class="field-label">SHA-256</span>
                 <div id="dev-hash-sha256" class="hash-box">—</div>
+              </div>
+              <div class="field">
+                <span class="field-label">SHA-384</span>
+                <div id="dev-hash-sha384" class="hash-box">—</div>
               </div>
               <div class="field">
                 <span class="field-label">SHA-512</span>
@@ -2503,7 +2564,14 @@ Write **clean Markdown** with zero cloud accounts.
               <div class="panel-elevated">
                 <div class="toolbar-row">
                   <h2 class="panel-title" style="margin:0;">UUID v4 Generator</h2>
-                  <div style="display:flex;gap:6px;">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <select id="dev-id-kind" class="select" style="width:auto;padding:4px 8px;font-size:12px;">
+                      <option value="uuid4" selected>UUID v4</option>
+                      <option value="uuid7">UUID v7 (Sortable)</option>
+                      <option value="nanoid">NanoID (21 chars)</option>
+                      <option value="hex32">Random Hex (256-bit)</option>
+                      <option value="b64token">URL-Safe Secret</option>
+                    </select>
                     <button type="button" id="dev-uuid-gen" class="btn btn-primary btn-sm">Generate 5</button>
                     <button type="button" id="dev-uuid-copy" class="btn btn-ghost btn-sm">Copy</button>
                   </div>
@@ -2527,6 +2595,175 @@ Write **clean Markdown** with zero cloud accounts.
                   <span class="field-label">Local Time</span>
                   <div id="dev-ts-local" class="hash-box tabular">—</div>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: URL Parser, Tracking/UTM Cleaner, UTM Builder, cURL -> fetch/axios & HTTP/MIME -->
+        <div id="dev-pane-http" class="hidden">
+          <div class="two-col-io">
+            <div class="panel-elevated">
+              <div class="toolbar-row">
+                <h2 class="panel-title" style="margin:0;">URL Parser &amp; Tracking Cleaner</h2>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" id="dev-url-strip" class="btn btn-primary btn-sm">Strip Tracking</button>
+                  <button type="button" id="dev-url-copy" class="btn btn-ghost btn-sm">Copy Clean URL</button>
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="dev-url-parse-in">URL (strips utm_*, fbclid, gclid, ref, etc.)</label>
+                <input id="dev-url-parse-in" class="input" style="font-family:var(--font-mono);" type="text" value="https://sac-norad.net/compress-pdf/?utm_source=x&utm_medium=social&fbclid=IwAR123&lang=en#top" />
+              </div>
+              <pre id="dev-url-parts" class="code-pre" style="min-height:120px;margin-bottom:14px;">—</pre>
+              <div class="divider" style="margin:12px 0;"></div>
+              <strong style="font-size:13.5px;display:block;margin-bottom:8px;">UTM Link Builder</strong>
+              <div class="inv-grid-3" style="margin-bottom:8px;">
+                <input id="dev-utm-src" class="input" type="text" placeholder="utm_source (x)" />
+                <input id="dev-utm-med" class="input" type="text" placeholder="utm_medium (social)" />
+                <input id="dev-utm-cmp" class="input" type="text" placeholder="utm_campaign (launch)" />
+              </div>
+              <button type="button" id="dev-utm-build" class="btn btn-secondary btn-sm">Build UTM URL</button>
+              <div id="dev-utm-out" class="hash-box" style="margin-top:8px;">—</div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <div class="panel-elevated">
+                <div class="toolbar-row">
+                  <h2 class="panel-title" style="margin:0;">cURL → fetch / axios</h2>
+                  <div style="display:flex;gap:6px;">
+                    <select id="dev-curl-target" class="select" style="width:auto;padding:4px 8px;font-size:12px;">
+                      <option value="fetch">JS fetch()</option>
+                      <option value="axios">Axios</option>
+                    </select>
+                    <button type="button" id="dev-curl-copy" class="btn btn-ghost btn-sm">Copy</button>
+                  </div>
+                </div>
+                <textarea id="dev-curl-in" class="code-area" style="min-height:76px;margin-bottom:10px;" spellcheck="false">curl -X POST https://api.example.com/v1/items -H "Authorization: Bearer tok_123" -H "Content-Type: application/json" -d '{"name":"Sac-Norad"}'</textarea>
+                <pre id="dev-curl-out" class="code-pre" style="min-height:110px;">—</pre>
+              </div>
+
+              <div class="panel-elevated">
+                <div class="toolbar-row">
+                  <h2 class="panel-title" style="margin:0;">HTTP Status &amp; MIME Lookup</h2>
+                </div>
+                <input id="dev-http-search" class="input" type="text" placeholder="Search code or extension (e.g. 429, 502, webp, pdf)…" style="margin-bottom:10px;" />
+                <pre id="dev-http-results" class="code-pre" style="min-height:104px;max-height:160px;overflow:auto;">—</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 6: Code & SQL (SQL Format/Minify, JSON -> TypeScript, JSON Flatten/Path, XML/HTML/CSS) -->
+        <div id="dev-pane-code" class="panel-elevated hidden">
+          <div class="toolbar-row">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="dev-sql-fmt" class="btn btn-primary btn-sm">SQL Format</button>
+              <button type="button" id="dev-sql-min" class="btn btn-secondary btn-sm">SQL Minify</button>
+              <button type="button" id="dev-json-ts" class="btn btn-secondary btn-sm">JSON → TypeScript</button>
+              <button type="button" id="dev-json-flat" class="btn btn-secondary btn-sm">JSON Flatten</button>
+              <button type="button" id="dev-json-unflat" class="btn btn-secondary btn-sm">Unflatten</button>
+              <button type="button" id="dev-xml-fmt" class="btn btn-secondary btn-sm">XML Format</button>
+              <button type="button" id="dev-css-fmt" class="btn btn-secondary btn-sm">CSS Format</button>
+              <button type="button" id="dev-css-min" class="btn btn-secondary btn-sm">CSS Minify</button>
+            </div>
+            <button type="button" id="dev-code-copy" class="btn btn-ghost btn-sm">Copy Output</button>
+          </div>
+          <div class="field" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
+            <input id="dev-jpath-in" class="input" style="font-family:var(--font-mono);flex:1;" type="text" placeholder="JSON Path query (e.g. $.users[*].email or user.name)" />
+            <button type="button" id="dev-jpath-run" class="btn btn-secondary btn-sm">Run JSON Path</button>
+          </div>
+          <div class="two-col-io">
+            <div>
+              <label class="field-label" for="dev-code-in">Input</label>
+              <textarea id="dev-code-in" class="code-area" style="min-height:260px;" spellcheck="false">select u.id, u.email, count(o.id) as orders from users u left join orders o on o.user_id = u.id where u.active = 1 group by u.id order by orders desc limit 20;</textarea>
+            </div>
+            <div>
+              <label class="field-label" for="dev-code-out">Output</label>
+              <textarea id="dev-code-out" class="code-area" style="min-height:260px;" spellcheck="false" readonly placeholder="Formatted SQL, TypeScript interfaces, XML, CSS, or JSON Path results…"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 7: Text & Case (12 Case Converters + Line Cleaner + Extractors + Stats) -->
+        <div id="dev-pane-text" class="hidden">
+          <div class="panel-elevated" style="margin-bottom:18px;">
+            <div class="toolbar-row">
+              <span id="dev-text-stats" class="grid-meta tabular">0 words · 0 chars · 0 lines</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="dev-txt-sort" class="btn btn-secondary btn-sm">Sort A→Z</button>
+                <button type="button" id="dev-txt-dedup" class="btn btn-secondary btn-sm">Deduplicate</button>
+                <button type="button" id="dev-txt-trim" class="btn btn-secondary btn-sm">Trim &amp; Clean</button>
+                <button type="button" id="dev-txt-striphtml" class="btn btn-secondary btn-sm">Strip HTML</button>
+                <button type="button" id="dev-txt-emails" class="btn btn-secondary btn-sm">Extract Emails</button>
+                <button type="button" id="dev-txt-urls" class="btn btn-secondary btn-sm">Extract URLs</button>
+                <button type="button" id="dev-txt-copy" class="btn btn-ghost btn-sm">Copy</button>
+              </div>
+            </div>
+            <textarea id="dev-txt-in" class="code-area" style="min-height:130px;" spellcheck="false">Sac-Norad Local File Studio</textarea>
+          </div>
+          <div class="panel-elevated">
+            <h2 class="panel-title">12 Live Case Converters (Click Any to Copy)</h2>
+            <div id="dev-case-grid" class="dev-case-grid"></div>
+          </div>
+        </div>
+
+        <!-- TAB 8: Network & Unix (IPv4 CIDR Subnet, chmod, SemVer, Keyboard Event Inspector) -->
+        <div id="dev-pane-net" class="hidden">
+          <div class="two-col-io">
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <div class="panel-elevated">
+                <h2 class="panel-title">IPv4 CIDR / Subnet Calculator</h2>
+                <div class="field">
+                  <label class="field-label" for="dev-cidr-in">IPv4 / CIDR</label>
+                  <input id="dev-cidr-in" class="input" style="font-family:var(--font-mono);" type="text" value="192.168.1.42/24" />
+                </div>
+                <pre id="dev-cidr-out" class="code-pre" style="min-height:145px;">—</pre>
+              </div>
+
+              <div class="panel-elevated">
+                <h2 class="panel-title">SemVer Parser &amp; Comparator</h2>
+                <div class="inv-grid-2" style="margin-bottom:10px;">
+                  <div>
+                    <label class="field-label" for="dev-sv-a">Version A</label>
+                    <input id="dev-sv-a" class="input" style="font-family:var(--font-mono);" type="text" value="1.4.2-beta.1" />
+                  </div>
+                  <div>
+                    <label class="field-label" for="dev-sv-b">Version B (compare)</label>
+                    <input id="dev-sv-b" class="input" style="font-family:var(--font-mono);" type="text" value="1.4.2" />
+                  </div>
+                </div>
+                <pre id="dev-sv-out" class="code-pre" style="min-height:92px;">—</pre>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <div class="panel-elevated">
+                <div class="toolbar-row">
+                  <h2 class="panel-title" style="margin:0;">Unix chmod Calculator</h2>
+                  <strong id="dev-chmod-code" class="tabular" style="font-family:var(--font-mono);font-size:18px;">755</strong>
+                </div>
+                <div class="dev-chmod-grid" id="dev-chmod-grid">
+                  <div><strong>Owner</strong></div>
+                  <label><input type="checkbox" data-bit="256" checked /> Read (4)</label>
+                  <label><input type="checkbox" data-bit="128" checked /> Write (2)</label>
+                  <label><input type="checkbox" data-bit="64" checked /> Exec (1)</label>
+                  <div><strong>Group</strong></div>
+                  <label><input type="checkbox" data-bit="32" checked /> Read (4)</label>
+                  <label><input type="checkbox" data-bit="16" /> Write (2)</label>
+                  <label><input type="checkbox" data-bit="8" checked /> Exec (1)</label>
+                  <div><strong>Public</strong></div>
+                  <label><input type="checkbox" data-bit="4" checked /> Read (4)</label>
+                  <label><input type="checkbox" data-bit="2" /> Write (2)</label>
+                  <label><input type="checkbox" data-bit="1" checked /> Exec (1)</label>
+                </div>
+                <div id="dev-chmod-sym" class="hash-box" style="margin-top:12px;">-rwxr-xr-x  ·  chmod 755 file</div>
+              </div>
+
+              <div class="panel-elevated">
+                <h2 class="panel-title">Keyboard Event Inspector</h2>
+                <div id="dev-kbd-stage" class="dev-kbd-stage" tabindex="0">Click here and press any key…</div>
+                <pre id="dev-kbd-out" class="code-pre" style="min-height:84px;margin-top:10px;">Waiting for keypress…</pre>
               </div>
             </div>
           </div>

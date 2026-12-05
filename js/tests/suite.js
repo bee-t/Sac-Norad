@@ -1318,6 +1318,124 @@ function buildSuites(ctx) {
             assertEqual(ctx.doc.getElementById('dev-cron-next').textContent.trim().split('\n').length, 5, 'Cron next 5 runs');
           },
         },
+        {
+          name: 'Dev Studio 9-tab power suite: Extra codecs, HS256 JWT sign/verify, UUIDv7/NanoID, cURL/UTM, SQL/TS/JSONPath, 12 Cases, CIDR & chmod',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="dev-studio"]').click();
+
+            // Tab 1: HTML Entities, Hex, Base32, Morse & Swap
+            ctx.doc.getElementById('dev-tab-codec').click();
+            const cIn = ctx.doc.getElementById('dev-codec-in');
+            const cOut = ctx.doc.getElementById('dev-codec-out');
+            const cMode = ctx.doc.getElementById('dev-codec-extra');
+            cIn.value = '<a href="x">A & B</a>';
+            cMode.value = 'html';
+            ctx.doc.getElementById('dev-extra-enc').click();
+            assertEqual(cOut.value, '&lt;a href=&quot;x&quot;&gt;A &amp; B&lt;/a&gt;', 'HTML entity encode');
+            ctx.doc.getElementById('dev-codec-swap').click();
+            ctx.doc.getElementById('dev-extra-dec').click();
+            assertEqual(cOut.value, '<a href="x">A & B</a>', 'HTML entity decode after swap');
+
+            cIn.value = 'SOS';
+            cMode.value = 'morse';
+            ctx.doc.getElementById('dev-extra-enc').click();
+            assertEqual(cOut.value, '... --- ...', 'Morse encode');
+            cIn.value = 'Hello';
+            cMode.value = 'b32';
+            ctx.doc.getElementById('dev-extra-enc').click();
+            assertEqual(cOut.value, 'JBSWY3DP', 'Base32 RFC 4648 encode');
+
+            // Tab 2: Local HS256 JWT Sign & Verify
+            ctx.doc.getElementById('dev-tab-jwt').click();
+            ctx.doc.getElementById('dev-jwt-sign-btn').click();
+            await waitFor(
+              () => ctx.doc.getElementById('dev-jwt-verify-badge').textContent.includes('Signed locally'),
+              4000,
+              40,
+              'HS256 JWT sign'
+            );
+            ctx.doc.getElementById('dev-jwt-verify-btn').click();
+            await waitFor(
+              () => ctx.doc.getElementById('dev-jwt-verify-badge').textContent.includes('Valid HS256 Signature'),
+              4000,
+              40,
+              'HS256 JWT verify'
+            );
+
+            // Tab 4: SHA-1, SHA-384, UUID v7 & NanoID
+            ctx.doc.getElementById('dev-tab-hash').click();
+            await waitFor(
+              () => ctx.doc.getElementById('dev-hash-sha1').textContent.trim().length === 40 &&
+                ctx.doc.getElementById('dev-hash-sha384').textContent.trim().length === 96,
+              4000,
+              40,
+              'SHA-1 and SHA-384 computed'
+            );
+            const idKind = ctx.doc.getElementById('dev-id-kind');
+            idKind.value = 'uuid7';
+            idKind.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            const u7 = ctx.doc.getElementById('dev-uuid-out').value.trim().split('\n')[0];
+            assertEqual(u7.charAt(14), '7', 'UUID v7 version nibble');
+            idKind.value = 'nanoid';
+            idKind.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            const nid = ctx.doc.getElementById('dev-uuid-out').value.trim().split('\n')[0];
+            assertEqual(nid.length, 21, 'NanoID 21-char length');
+
+            // Tab 5: URL Tracking Cleaner, cURL -> fetch/axios, HTTP/MIME search
+            ctx.doc.getElementById('dev-tab-http').click();
+            ctx.doc.getElementById('dev-url-strip').click();
+            const cleanedUrl = ctx.doc.getElementById('dev-url-parse-in').value;
+            assert(!cleanedUrl.includes('utm_') && !cleanedUrl.includes('fbclid') && cleanedUrl.includes('lang=en'), `URL tracking strip failed: ${cleanedUrl}`);
+            assert(ctx.doc.getElementById('dev-curl-out').textContent.includes('await fetch('), 'cURL -> fetch conversion');
+            const curlTarget = ctx.doc.getElementById('dev-curl-target');
+            curlTarget.value = 'axios';
+            curlTarget.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assert(ctx.doc.getElementById('dev-curl-out').textContent.includes('await axios('), 'cURL -> axios conversion');
+            const httpSearch = ctx.doc.getElementById('dev-http-search');
+            httpSearch.value = '429';
+            httpSearch.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(ctx.doc.getElementById('dev-http-results').textContent.includes('Too Many Requests'), 'HTTP 429 lookup');
+
+            // Tab 6: SQL Format, JSON -> TypeScript, JSON Path, XML Format
+            ctx.doc.getElementById('dev-tab-code').click();
+            ctx.doc.getElementById('dev-sql-fmt').click();
+            const sqlOut = ctx.doc.getElementById('dev-code-out').value;
+            assert(sqlOut.includes('SELECT') && sqlOut.includes('\nFROM ') && sqlOut.includes('\nWHERE '), 'SQL formatter output');
+            const codeIn = ctx.doc.getElementById('dev-code-in');
+            codeIn.value = '{"users":[{"id":1,"email":"a@b.io"},{"id":2,"email":"c@d.io"}]}';
+            ctx.doc.getElementById('dev-json-ts').click();
+            assert(ctx.doc.getElementById('dev-code-out').value.includes('export interface Root'), 'JSON -> TypeScript output');
+            ctx.doc.getElementById('dev-jpath-in').value = '$.users[*].email';
+            ctx.doc.getElementById('dev-jpath-run').click();
+            assertEqual(JSON.parse(ctx.doc.getElementById('dev-code-out').value)[1], 'c@d.io', 'JSON Path wildcard query');
+            codeIn.value = '<root><item id="1">ok</item></root>';
+            ctx.doc.getElementById('dev-xml-fmt').click();
+            assert(ctx.doc.getElementById('dev-code-out').value.includes('\n  <item id="1">ok</item>'), 'XML formatter indent');
+
+            // Tab 7: 12 Live Case Converters + Deduplicate
+            ctx.doc.getElementById('dev-tab-text').click();
+            assertEqual(ctx.doc.querySelectorAll('#dev-case-grid .dev-case-card').length, 12, '12 live case cards');
+            const snakeCard = ctx.doc.querySelector('#dev-case-grid [data-case-name="snake_case"] .dev-case-val');
+            assertEqual(snakeCard.textContent, 'sac_norad_local_file_studio', 'snake_case converter');
+            const txtIn = ctx.doc.getElementById('dev-txt-in');
+            txtIn.value = 'beta\nalpha\nbeta';
+            ctx.doc.getElementById('dev-txt-dedup').click();
+            ctx.doc.getElementById('dev-txt-sort').click();
+            assertEqual(txtIn.value, 'alpha\nbeta', 'Deduplicate + Sort lines');
+
+            // Tab 8: IPv4 CIDR, Unix chmod, SemVer Comparator
+            ctx.doc.getElementById('dev-tab-net').click();
+            const cidrText = ctx.doc.getElementById('dev-cidr-out').textContent;
+            assert(cidrText.includes('192.168.1.0/24') && cidrText.includes('254'), `CIDR calc output: ${cidrText}`);
+            assertEqual(ctx.doc.getElementById('dev-chmod-code').textContent.trim(), '755', 'Default chmod 755');
+            const grpWrite = ctx.doc.querySelector('#dev-chmod-grid input[data-bit="16"]');
+            grpWrite.checked = true;
+            grpWrite.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assertEqual(ctx.doc.getElementById('dev-chmod-code').textContent.trim(), '775', 'Updated chmod 775');
+            assert(ctx.doc.getElementById('dev-chmod-sym').textContent.includes('-rwxrwxr-x'), 'Updated chmod symbolic');
+            assert(ctx.doc.getElementById('dev-sv-out').textContent.includes('1.4.2-beta.1  <  1.4.2'), 'SemVer prerelease compare');
+          },
+        },
       ],
     },
     {

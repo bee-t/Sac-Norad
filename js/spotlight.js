@@ -36,10 +36,10 @@ const COMMANDS = [
   },
   {
     id: 'dev-studio',
-    title: 'Dev Studio — Base64, JWT, Regex, SHA-256 & UUID',
-    desc: 'Offline JWT inspector, Regex tester, Base64/URL codec, file checksums & timestamps',
+    title: 'Dev Studio — 55+ Developer Utilities',
+    desc: 'Encoders (Base64/Hex/Base32/Morse), JWT HS256, Regex, SHA/UUIDv7/NanoID, cURL, SQL, Case, CIDR & chmod',
     kicker: 'Developer',
-    keywords: 'base64 url encode decode jwt token regex regexp sha256 sha512 hash checksum uuid unix timestamp',
+    keywords: 'base64 url html hex binary base32 unicode rot13 morse encode decode jwt hs256 token regex regexp sha1 sha256 sha384 sha512 hash checksum uuid uuid7 nanoid secret unix timestamp',
     action: (nav) => nav('dev-studio'),
   },
   {
@@ -156,6 +156,50 @@ const COMMANDS = [
     action: (nav) => {
       nav('data-studio');
       document.getElementById('data-tab-md')?.click();
+    },
+  },
+  {
+    id: 'dev-http-curl',
+    title: 'URL Tracking Cleaner, UTM Builder & cURL → fetch',
+    desc: 'Strip utm_/fbclid trackers, build UTM links, convert cURL to fetch/axios & search HTTP/MIME',
+    kicker: 'Developer',
+    keywords: 'url parser strip tracking utm fbclid gclid builder curl fetch axios http status code mime type',
+    action: (nav) => {
+      nav('dev-studio');
+      document.getElementById('dev-tab-http')?.click();
+    },
+  },
+  {
+    id: 'dev-code-sql',
+    title: 'SQL Formatter, JSON → TypeScript & XML/CSS',
+    desc: 'Format/minify SQL & CSS, generate TypeScript interfaces, flatten JSON, run JSON Path & format XML',
+    kicker: 'Developer',
+    keywords: 'sql format minify json to typescript interface flatten unflatten jsonpath xml css beautify',
+    action: (nav) => {
+      nav('dev-studio');
+      document.getElementById('dev-tab-code')?.click();
+    },
+  },
+  {
+    id: 'dev-text-case',
+    title: 'Text Utilities & 12 Live Case Converters',
+    desc: 'camelCase, snake_case, kebab-case, slugify, sort, deduplicate, strip HTML & extract emails/URLs',
+    kicker: 'Developer',
+    keywords: 'case converter camelcase pascalcase snakecase kebabcase constantcase titlecase slugify sort deduplicate strip html extract emails urls word counter',
+    action: (nav) => {
+      nav('dev-studio');
+      document.getElementById('dev-tab-text')?.click();
+    },
+  },
+  {
+    id: 'dev-net-unix',
+    title: 'CIDR Subnet, chmod, SemVer & Key Inspector',
+    desc: 'IPv4 CIDR subnet calculator, Unix chmod 755 permissions, SemVer compare & keyboard event tester',
+    kicker: 'Developer',
+    keywords: 'cidr subnet ipv4 netmask broadcast chmod unix permissions 755 semver version compare keyboard keycode event inspector',
+    action: (nav) => {
+      nav('dev-studio');
+      document.getElementById('dev-tab-net')?.click();
     },
   },
   {

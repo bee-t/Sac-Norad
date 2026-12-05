@@ -1,4 +1,5 @@
 import { formatBytes, showToast, bindDropzone, trackEvent } from '../utils.js';
+import { initDevStudioExtra } from './devStudioExtra.js';
 
 function encodeBase64Utf8(str) {
   const bytes = new TextEncoder().encode(str);
@@ -13,17 +14,263 @@ function decodeBase64Utf8(b64) {
   return new TextDecoder().decode(bytes);
 }
 
-function decodeBase64Url(segment) {
-  let s = segment.replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  return decodeBase64Utf8(s);
+function bytesToBase64Url(bytes) {
+  let bin = '';
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+function encodeBase64UrlUtf8(str) {
+  return bytesToBase64Url(new TextEncoder().encode(str));
+}
+
+function base64UrlToBytes(segment) {
+  let s = segment.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+function decodeBase64Url(segment) {
+  return new TextDecoder().decode(base64UrlToBytes(segment));
+}
+
+// =========================================================================
+// Extra Codec Helpers (HTML, Hex, Binary, Base32, Unicode, ROT13, Morse)
+// =========================================================================
+const HTML_ENC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const HTML_DEC_MAP = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00A0' };
+
+function encodeHtmlEntities(str) {
+  return str.replace(/[&<>"']/g, (ch) => HTML_ENC_MAP[ch]);
+}
+
+function decodeHtmlEntities(str) {
+  return str.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (m, code) => {
+    if (code.startsWith('#x') || code.startsWith('#X')) {
+      const cp = parseInt(code.slice(2), 16);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : m;
+    }
+    if (code.startsWith('#')) {
+      const cp = parseInt(code.slice(1), 10);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : m;
+    }
+    const named = HTML_DEC_MAP[code.toLowerCase()];
+    return named !== undefined ? named : m;
+  });
+}
+
+function encodeHexUtf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(' ');
+}
+
+function decodeHexUtf8(hex) {
+  const cleaned = hex.replace(/0x/gi, '').replace(/[^0-9a-fA-F]/g, '');
+  if (!cleaned || cleaned.length % 2 !== 0) throw new Error('Invalid hex input');
+  const bytes = new Uint8Array(cleaned.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(cleaned.slice(i * 2, i * 2 + 2), 16);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+function encodeBinaryUtf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  return Array.from(bytes, (b) => b.toString(2).padStart(8, '0')).join(' ');
+}
+
+function decodeBinaryUtf8(binStr) {
+  const cleaned = binStr.replace(/[^01]/g, '');
+  if (!cleaned || cleaned.length % 8 !== 0) throw new Error('Binary length must be a multiple of 8 bits');
+  const bytes = new Uint8Array(cleaned.length / 8);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(cleaned.slice(i * 8, i * 8 + 8), 2);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+const B32_ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function encodeBase32Utf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bits = 0;
+  let value = 0;
+  let out = '';
+  for (const b of bytes) {
+    value = (value << 8) | b;
+    bits += 8;
+    while (bits >= 5) {
+      out += B32_ALPHA[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += B32_ALPHA[(value << (5 - bits)) & 31];
+  while (out.length % 8 !== 0) out += '=';
+  return out;
+}
+
+function decodeBase32Utf8(input) {
+  const cleaned = input.toUpperCase().replace(/[\s=-]/g, '');
+  if (!cleaned) return '';
+  let bits = 0;
+  let value = 0;
+  const out = [];
+  for (const ch of cleaned) {
+    const idx = B32_ALPHA.indexOf(ch);
+    if (idx === -1) throw new Error('Invalid Base32 character');
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return new TextDecoder().decode(new Uint8Array(out));
+}
+
+function encodeUnicodeEscapes(str) {
+  let out = '';
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    out += code > 127 || code < 32 ? `\\u${code.toString(16).padStart(4, '0')}` : str[i];
+  }
+  return out;
+}
+
+function decodeUnicodeEscapes(str) {
+  return str
+    .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
+function rot13(str) {
+  return str.replace(/[a-zA-Z]/g, (c) => {
+    const base = c <= 'Z' ? 65 : 97;
+    return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+  });
+}
+
+const MORSE_MAP = {
+  A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....',
+  I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.', O: '---', P: '.--.',
+  Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-',
+  Y: '-.--', Z: '--..',
+  0: '-----', 1: '.----', 2: '..---', 3: '...--', 4: '....-',
+  5: '.....', 6: '-....', 7: '--...', 8: '---..', 9: '----.',
+  '.': '.-.-.-', ',': '--..--', '?': '..--..', '/': '-..-.', '-': '-....-', '@': '.--.-.',
+};
+const MORSE_REV = Object.fromEntries(Object.entries(MORSE_MAP).map(([k, v]) => [v, k]));
+
+function encodeMorse(str) {
+  return str
+    .toUpperCase()
+    .trim()
+    .split(/\s+/)
+    .map((word) =>
+      Array.from(word)
+        .map((ch) => MORSE_MAP[ch] || '')
+        .filter(Boolean)
+        .join(' ')
+    )
+    .filter(Boolean)
+    .join(' / ');
+}
+
+function decodeMorse(str) {
+  return str
+    .trim()
+    .split(/\s*\/\s*/)
+    .map((word) =>
+      word
+        .trim()
+        .split(/\s+/)
+        .map((tok) => MORSE_REV[tok] || '')
+        .join('')
+    )
+    .join(' ');
+}
+
+// =========================================================================
+// Web Crypto Digest, HMAC-SHA256 & IDs (UUID v4 / v7 / NanoID / Hex / Token)
+// =========================================================================
 async function digestHex(algo, buffer) {
   const hashBuf = await crypto.subtle.digest(algo, buffer);
   return Array.from(new Uint8Array(hashBuf))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+async function importHmacKey(secret, usages) {
+  const raw = new TextEncoder().encode(secret);
+  return crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, usages);
+}
+
+async function signJwtHs256(payloadObj, secret) {
+  const headerB64 = encodeBase64UrlUtf8(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payloadB64 = encodeBase64UrlUtf8(JSON.stringify(payloadObj));
+  const signingInput = `${headerB64}.${payloadB64}`;
+  const key = await importHmacKey(secret, ['sign']);
+  const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(signingInput));
+  const sigB64 = bytesToBase64Url(new Uint8Array(sigBuf));
+  return `${signingInput}.${sigB64}`;
+}
+
+async function verifyJwtHs256(token, secret) {
+  const parts = token.trim().split('.');
+  if (parts.length !== 3) return false;
+  const signingInput = `${parts[0]}.${parts[1]}`;
+  const sigBytes = base64UrlToBytes(parts[2]);
+  const key = await importHmacKey(secret, ['verify']);
+  return crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(signingInput));
+}
+
+function generateUuidV4() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+function generateUuidV7(msOffset = 0) {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  const ts = BigInt(Date.now() + msOffset);
+  b[0] = Number((ts >> 40n) & 0xffn);
+  b[1] = Number((ts >> 32n) & 0xffn);
+  b[2] = Number((ts >> 24n) & 0xffn);
+  b[3] = Number((ts >> 16n) & 0xffn);
+  b[4] = Number((ts >> 8n) & 0xffn);
+  b[5] = Number(ts & 0xffn);
+  b[6] = (b[6] & 0x0f) | 0x70; // version 7
+  b[8] = (b[8] & 0x3f) | 0x80; // variant 10xx
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+const NANOID_ALPHA = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz-';
+
+function generateNanoId(len = 21) {
+  const b = new Uint8Array(len);
+  crypto.getRandomValues(b);
+  let out = '';
+  for (let i = 0; i < len; i++) out += NANOID_ALPHA[b[i] & 63];
+  return out;
+}
+
+function generateRandomHex(byteLen = 32) {
+  const b = new Uint8Array(byteLen);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+function generateUrlSafeToken(byteLen = 32) {
+  const b = new Uint8Array(byteLen);
+  crypto.getRandomValues(b);
+  return bytesToBase64Url(b);
 }
 
 export function initDevStudio() {
@@ -32,6 +279,10 @@ export function initDevStudio() {
     jwt: [document.getElementById('dev-tab-jwt'), document.getElementById('dev-pane-jwt')],
     regex: [document.getElementById('dev-tab-regex'), document.getElementById('dev-pane-regex')],
     hash: [document.getElementById('dev-tab-hash'), document.getElementById('dev-pane-hash')],
+    http: [document.getElementById('dev-tab-http'), document.getElementById('dev-pane-http')],
+    code: [document.getElementById('dev-tab-code'), document.getElementById('dev-pane-code')],
+    text: [document.getElementById('dev-tab-text'), document.getElementById('dev-pane-text')],
+    net: [document.getElementById('dev-tab-net'), document.getElementById('dev-pane-net')],
     color: [document.getElementById('dev-tab-color'), document.getElementById('dev-pane-color')],
   };
 
@@ -47,7 +298,7 @@ export function initDevStudio() {
   });
 
   // =========================================================================
-  // TAB 1: Base64 & URL Encoder / Decoder
+  // TAB 1: Encoders (Base64, URL, HTML, Hex, Binary, Base32, Unicode, ROT13, Morse)
   // =========================================================================
   const codecIn = document.getElementById('dev-codec-in');
   const codecOut = document.getElementById('dev-codec-out');
@@ -55,6 +306,10 @@ export function initDevStudio() {
   const b64DecBtn = document.getElementById('dev-b64-dec');
   const urlEncBtn = document.getElementById('dev-url-enc');
   const urlDecBtn = document.getElementById('dev-url-dec');
+  const extraSelect = document.getElementById('dev-codec-extra');
+  const extraEncBtn = document.getElementById('dev-extra-enc');
+  const extraDecBtn = document.getElementById('dev-extra-dec');
+  const codecSwapBtn = document.getElementById('dev-codec-swap');
   const codecCopyBtn = document.getElementById('dev-codec-copy');
 
   b64EncBtn.addEventListener('click', () => {
@@ -85,6 +340,34 @@ export function initDevStudio() {
     }
   });
 
+  function runExtraCodec(direction) {
+    const mode = extraSelect ? extraSelect.value : 'html';
+    const val = codecIn.value;
+    try {
+      if (mode === 'html') codecOut.value = direction === 'enc' ? encodeHtmlEntities(val) : decodeHtmlEntities(val);
+      else if (mode === 'hex') codecOut.value = direction === 'enc' ? encodeHexUtf8(val) : decodeHexUtf8(val);
+      else if (mode === 'bin') codecOut.value = direction === 'enc' ? encodeBinaryUtf8(val) : decodeBinaryUtf8(val);
+      else if (mode === 'b32') codecOut.value = direction === 'enc' ? encodeBase32Utf8(val) : decodeBase32Utf8(val);
+      else if (mode === 'uni') codecOut.value = direction === 'enc' ? encodeUnicodeEscapes(val) : decodeUnicodeEscapes(val);
+      else if (mode === 'rot13') codecOut.value = rot13(val);
+      else if (mode === 'morse') codecOut.value = direction === 'enc' ? encodeMorse(val) : decodeMorse(val);
+      trackEvent('dev_codec', { op: `${mode}_${direction}` });
+    } catch (err) {
+      showToast(err.message || `Invalid ${mode.toUpperCase()} input`);
+    }
+  }
+
+  if (extraEncBtn) extraEncBtn.addEventListener('click', () => runExtraCodec('enc'));
+  if (extraDecBtn) extraDecBtn.addEventListener('click', () => runExtraCodec('dec'));
+
+  if (codecSwapBtn) {
+    codecSwapBtn.addEventListener('click', () => {
+      const prev = codecIn.value;
+      codecIn.value = codecOut.value;
+      codecOut.value = prev;
+    });
+  }
+
   codecCopyBtn.addEventListener('click', async () => {
     if (!codecOut.value) return;
     try {
@@ -96,12 +379,18 @@ export function initDevStudio() {
   });
 
   // =========================================================================
-  // TAB 2: Offline JWT Inspector
+  // TAB 2: Offline JWT Inspector + Local HS256 Signer & Verifier
   // =========================================================================
   const jwtInput = document.getElementById('dev-jwt-input');
   const jwtStatus = document.getElementById('dev-jwt-status');
   const jwtHeaderPre = document.getElementById('dev-jwt-header');
   const jwtPayloadPre = document.getElementById('dev-jwt-payload');
+  const jwtSampleBtn = document.getElementById('dev-jwt-sample');
+  const jwtGenPayload = document.getElementById('dev-jwt-gen-payload');
+  const jwtSecretIn = document.getElementById('dev-jwt-secret');
+  const jwtSignBtn = document.getElementById('dev-jwt-sign-btn');
+  const jwtVerifyBtn = document.getElementById('dev-jwt-verify-btn');
+  const jwtVerifyBadge = document.getElementById('dev-jwt-verify-badge');
 
   function inspectJwt() {
     const raw = jwtInput.value.trim();
@@ -148,16 +437,112 @@ export function initDevStudio() {
     }
   }
 
-  jwtInput.addEventListener('input', inspectJwt);
+  jwtInput.addEventListener('input', () => {
+    inspectJwt();
+    if (jwtVerifyBadge) {
+      jwtVerifyBadge.textContent = 'Web Crypto HMAC-SHA256';
+      jwtVerifyBadge.className = 'badge badge-neutral';
+    }
+  });
+
+  if (jwtSampleBtn) {
+    jwtSampleBtn.addEventListener('click', async () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const samplePayload = {
+        sub: 'user_123',
+        name: 'Alex',
+        role: 'admin',
+        iat: nowSec,
+        exp: nowSec + 7200,
+      };
+      if (jwtGenPayload) jwtGenPayload.value = JSON.stringify(samplePayload);
+      const secret = (jwtSecretIn?.value || 'sac-norad-local-secret').trim() || 'sac-norad-local-secret';
+      try {
+        if (window.crypto?.subtle) {
+          jwtInput.value = await signJwtHs256(samplePayload, secret);
+        } else {
+          jwtInput.value = `${encodeBase64UrlUtf8(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${encodeBase64UrlUtf8(JSON.stringify(samplePayload))}.local_demo_sig`;
+        }
+        inspectJwt();
+        if (jwtVerifyBadge) {
+          jwtVerifyBadge.textContent = '✓ Sample JWT signed locally';
+          jwtVerifyBadge.className = 'badge badge-success';
+        }
+      } catch {
+        showToast('Could not generate sample JWT');
+      }
+    });
+  }
+
+  if (jwtSignBtn) {
+    jwtSignBtn.addEventListener('click', async () => {
+      if (!window.crypto?.subtle) {
+        showToast('Web Crypto unavailable in this context');
+        return;
+      }
+      let payloadObj;
+      try {
+        payloadObj = JSON.parse(jwtGenPayload.value);
+      } catch {
+        showToast('Invalid JSON in Payload field');
+        if (jwtVerifyBadge) {
+          jwtVerifyBadge.textContent = '✕ Invalid payload JSON';
+          jwtVerifyBadge.className = 'badge badge-danger';
+        }
+        return;
+      }
+      const secret = jwtSecretIn.value;
+      if (!secret) {
+        showToast('Enter an HMAC-SHA256 secret');
+        return;
+      }
+      const token = await signJwtHs256(payloadObj, secret);
+      jwtInput.value = token;
+      inspectJwt();
+      if (jwtVerifyBadge) {
+        jwtVerifyBadge.textContent = '✓ Signed locally with HS256';
+        jwtVerifyBadge.className = 'badge badge-success';
+      }
+      trackEvent('dev_jwt_sign');
+    });
+  }
+
+  if (jwtVerifyBtn) {
+    jwtVerifyBtn.addEventListener('click', async () => {
+      if (!window.crypto?.subtle) return;
+      const raw = jwtInput.value.trim();
+      const secret = jwtSecretIn.value;
+      if (!raw || !secret) {
+        showToast('Provide both a JWT and a secret');
+        return;
+      }
+      try {
+        const ok = await verifyJwtHs256(raw, secret);
+        if (jwtVerifyBadge) {
+          jwtVerifyBadge.textContent = ok ? '✓ Valid HS256 Signature' : '✕ Signature Mismatch';
+          jwtVerifyBadge.className = `badge ${ok ? 'badge-success' : 'badge-danger'}`;
+        }
+      } catch {
+        if (jwtVerifyBadge) {
+          jwtVerifyBadge.textContent = '✕ Invalid JWT Format';
+          jwtVerifyBadge.className = 'badge badge-danger';
+        }
+      }
+    });
+  }
 
   // =========================================================================
-  // TAB 3: Live Regex Tester
+  // TAB 3: Live Regex Tester + Presets + Extractor + Escape
   // =========================================================================
   const rxPattern = document.getElementById('dev-rx-pattern');
   const rxFlags = document.getElementById('dev-rx-flags');
   const rxText = document.getElementById('dev-rx-text');
   const rxStatus = document.getElementById('dev-rx-status');
   const rxPreview = document.getElementById('dev-rx-preview');
+  const rxPresets = document.getElementById('dev-rx-presets');
+  const rxExtractBtn = document.getElementById('dev-rx-extract');
+  const rxEscapeBtn = document.getElementById('dev-rx-escape');
+  let lastRxMatches = [];
 
   function escapeHtml(s) {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -166,6 +551,7 @@ export function initDevStudio() {
   function runRegex() {
     const pat = rxPattern.value;
     const text = rxText.value;
+    lastRxMatches = [];
     if (!pat) {
       rxStatus.textContent = 'Enter a regex pattern';
       rxStatus.className = 'badge badge-neutral';
@@ -179,7 +565,7 @@ export function initDevStudio() {
       const globalFlags = cleanFlags.includes('g') ? cleanFlags : `${cleanFlags}g`;
       const rxAll = new RegExp(pat, globalFlags);
 
-      let matches = [];
+      const matches = [];
       let m;
       let guard = 0;
       while ((m = rxAll.exec(text)) !== null && guard < 500) {
@@ -188,6 +574,7 @@ export function initDevStudio() {
         if (m[0].length === 0) rxAll.lastIndex++;
         if (!cleanFlags.includes('g')) break;
       }
+      lastRxMatches = matches;
 
       rxStatus.textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'} · /${pat}/${rx.flags}`;
       rxStatus.className = `badge ${matches.length > 0 ? 'badge-success' : 'badge-neutral'}`;
@@ -210,23 +597,72 @@ export function initDevStudio() {
   }
 
   [rxPattern, rxFlags, rxText].forEach((el) => el.addEventListener('input', runRegex));
+
+  if (rxPresets) {
+    rxPresets.addEventListener('click', (e) => {
+      const chip = e.target.closest('.dev-mini-chip');
+      if (!chip) return;
+      rxPattern.value = chip.dataset.rx || '';
+      rxFlags.value = chip.dataset.flags || 'g';
+      runRegex();
+    });
+  }
+
+  if (rxExtractBtn) {
+    rxExtractBtn.addEventListener('click', async () => {
+      if (!lastRxMatches.length) {
+        showToast('No matches to copy');
+        return;
+      }
+      const joined = lastRxMatches.map((m) => m.text).join('\n');
+      try {
+        await navigator.clipboard.writeText(joined);
+        showToast(`Copied ${lastRxMatches.length} match${lastRxMatches.length === 1 ? '' : 'es'}`);
+      } catch {
+        showToast('Clipboard unavailable');
+      }
+    });
+  }
+
+  if (rxEscapeBtn) {
+    rxEscapeBtn.addEventListener('click', () => {
+      rxPattern.value = rxPattern.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      runRegex();
+      showToast('Escaped regex metacharacters');
+    });
+  }
+
   runRegex();
 
   // =========================================================================
-  // TAB 4: SHA-256 / SHA-512 Hash (Text & File), UUID v4 & Unix Timestamp
+  // TAB 4: SHA-1 / 256 / 384 / 512 Hash, UUID v4/v7/NanoID/Hex & Unix Time
   // =========================================================================
   const hashInput = document.getElementById('dev-hash-input');
+  const hashSha1 = document.getElementById('dev-hash-sha1');
   const hashSha256 = document.getElementById('dev-hash-sha256');
+  const hashSha384 = document.getElementById('dev-hash-sha384');
   const hashSha512 = document.getElementById('dev-hash-sha512');
   const hashDropzone = document.getElementById('dev-hash-dropzone');
   const hashFileInput = document.getElementById('dev-hash-file');
   const hashFileLabel = document.getElementById('dev-hash-file-label');
 
-  async function computeTextHashes() {
+  async function writeHashes(buffer) {
     if (!window.crypto?.subtle) return;
+    const [s1, s256, s384, s512] = await Promise.all([
+      digestHex('SHA-1', buffer),
+      digestHex('SHA-256', buffer),
+      digestHex('SHA-384', buffer),
+      digestHex('SHA-512', buffer),
+    ]);
+    if (hashSha1) hashSha1.textContent = s1;
+    if (hashSha256) hashSha256.textContent = s256;
+    if (hashSha384) hashSha384.textContent = s384;
+    if (hashSha512) hashSha512.textContent = s512;
+  }
+
+  async function computeTextHashes() {
     const bytes = new TextEncoder().encode(hashInput.value);
-    hashSha256.textContent = await digestHex('SHA-256', bytes);
-    hashSha512.textContent = await digestHex('SHA-512', bytes);
+    await writeHashes(bytes);
   }
 
   hashInput.addEventListener('input', computeTextHashes);
@@ -236,37 +672,37 @@ export function initDevStudio() {
     if (!f || !window.crypto?.subtle) return;
     hashFileLabel.textContent = `${f.name} (${formatBytes(f.size)})`;
     const buf = await f.arrayBuffer();
-    hashSha256.textContent = await digestHex('SHA-256', buf);
-    hashSha512.textContent = await digestHex('SHA-512', buf);
+    await writeHashes(buf);
     trackEvent('dev_file_hash');
-    showToast(`Computed SHA-256 & SHA-512 for ${f.name}`);
+    showToast(`Computed SHA-1/256/384/512 for ${f.name}`);
   });
 
-  // UUID v4 generator
+  // UUID v4 / v7 / NanoID / Hex / Secret Token generator
+  const idKindSelect = document.getElementById('dev-id-kind');
   const uuidOut = document.getElementById('dev-uuid-out');
   const uuidGenBtn = document.getElementById('dev-uuid-gen');
   const uuidCopyBtn = document.getElementById('dev-uuid-copy');
 
-  function makeUuids(count = 5) {
+  function makeIds(count = 5) {
+    const kind = idKindSelect ? idKindSelect.value : 'uuid4';
     const list = [];
     for (let i = 0; i < count; i++) {
-      list.push(
-        crypto.randomUUID
-          ? crypto.randomUUID()
-          : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-              const r = (Math.random() * 16) | 0;
-              return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-            })
-      );
+      if (kind === 'uuid7') list.push(generateUuidV7(i));
+      else if (kind === 'nanoid') list.push(generateNanoId(21));
+      else if (kind === 'hex32') list.push(generateRandomHex(32));
+      else if (kind === 'b64token') list.push(generateUrlSafeToken(32));
+      else list.push(generateUuidV4());
     }
     uuidOut.value = list.join('\n');
   }
 
-  uuidGenBtn.addEventListener('click', () => makeUuids(5));
+  uuidGenBtn.addEventListener('click', () => makeIds(5));
+  if (idKindSelect) idKindSelect.addEventListener('change', () => makeIds(5));
+
   uuidCopyBtn.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(uuidOut.value);
-      showToast('Copied UUIDs');
+      showToast('Copied generated IDs');
     } catch {
       showToast('Select and copy manually');
     }
@@ -305,12 +741,17 @@ export function initDevStudio() {
   });
 
   computeTextHashes();
-  makeUuids(5);
+  makeIds(5);
   tsInput.value = String(Math.floor(Date.now() / 1000));
   updateTimestamp();
 
   // =========================================================================
-  // TAB 5: WCAG Color Contrast / HEX-RGB-HSL Converter & Cron Explainer
+  // TABS 5–8: URL/HTTP, Code/SQL, Text/Case, Network/Unix
+  // =========================================================================
+  initDevStudioExtra();
+
+  // =========================================================================
+  // TAB 9: WCAG Color Contrast / HEX-RGB-HSL Converter & Cron Explainer
   // =========================================================================
   const fgPicker = document.getElementById('dev-color-fg');
   const bgPicker = document.getElementById('dev-color-bg');
@@ -466,12 +907,11 @@ export function initDevStudio() {
       summaryParts.push(`on ${named}`);
     }
 
-    // Compute next 5 matching dates locally (fast minute scan, bounded)
     const runs = [];
     const cur = new Date();
     cur.setSeconds(0, 0);
     cur.setMinutes(cur.getMinutes() + 1);
-    const maxSteps = 525600; // 1 year max scan
+    const maxSteps = 525600;
     for (let step = 0; step < maxSteps && runs.length < 5; step++) {
       if (
         mons.has(cur.getMonth() + 1) &&
