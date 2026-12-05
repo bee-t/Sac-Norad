@@ -1189,6 +1189,16 @@ img, canvas, svg {
   box-shadow: 0 4px 16px rgba(0, 113, 227, 0.26);
 }
 
+.btn-danger {
+  background: var(--danger);
+  color: var(--text-inverse);
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 4px 16px rgba(215, 0, 21, 0.28);
+}
+
 .btn-secondary {
   background: var(--bg-pill);
   color: var(--text-primary);
@@ -3641,6 +3651,21 @@ img, canvas, svg {
 @media (max-width: 920px) {
   .dev-segmented {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .data-segmented {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .data-segmented button {
+    flex: 1 1 30%;
+    font-size: 12px;
+    padding: 7px 8px;
   }
 }
 

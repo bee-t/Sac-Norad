@@ -677,6 +677,7 @@ const DEEP_SELECTORS = [
   '.segmented button',
   '.panel-title',
   '.field-label',
+  '.tool-eyebrow',
   '.tool-kicker',
   '.bento-kicker',
   '.chain-label',

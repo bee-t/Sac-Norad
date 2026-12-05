@@ -4,20 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sac-Norad — Local File Studio</title>
-  <meta name="description" content="Sac-Norad is a private, offline-ready browser studio with 45+ tools consolidated into 15 studios: PDF merge/split/to-images/text, OCR, invoices, screen recorder, compress under 2 MB, permanent redaction, AES-256 batch file vault, PDF sign &amp; reader, image crop/optimizer, audio extractor, QR/Wi-Fi cards, JSON/YAML/CSV/Markdown, and offline dev tools — 100% locally with zero uploads." />
+  <meta name="description" content="Sac-Norad is a private, offline-ready browser studio with 180+ tools consolidated into 15 studios: PDF merge/split/to-images/text, searchable PDF OCR, invoices, screen recorder, compress under 2 MB, permanent redaction, AES-256 batch file vault, PDF sign &amp; reader, image crop/optimizer, audio extractor, QR/Wi-Fi cards, JSON/YAML/CSV/Markdown/LaTeX, and 130+ offline dev tools — 100% locally with zero uploads." />
   <link rel="canonical" href="https://sac-norad.net/" />
   <meta property="og:title" content="Sac-Norad — Local File Studio" />
   <meta property="og:site_name" content="Sac-Norad" />
   <meta property="og:url" content="https://sac-norad.net/" />
-  <meta property="og:description" content="45+ tools consolidated into 15 private, offline-ready browser studios for PDFs, OCR, invoices, screen capture, redaction, AES-256 encryption, images, audio, data &amp; dev tools. Zero uploads." />
+  <meta property="og:description" content="180+ tools consolidated into 15 private, offline-ready browser studios for PDFs, searchable OCR, invoices, screen capture, redaction, AES-256 encryption, images, audio, Markdown/LaTeX &amp; 130+ dev tools. Zero uploads." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://sac-norad.net/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Sac-Norad — Local File Studio. 45+ tools in 15 private browser studios with zero uploads." />
+  <meta property="og:image:alt" content="Sac-Norad — Local File Studio. 180+ tools in 15 private browser studios with zero uploads." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Sac-Norad — Local File Studio" />
-  <meta name="twitter:description" content="45+ tools consolidated into 15 private, offline-ready browser studios for PDFs, OCR, invoices, screen capture, redaction, AES-256 encryption, images, audio, data &amp; dev tools." />
+  <meta name="twitter:description" content="180+ tools consolidated into 15 private, offline-ready browser studios for PDFs, searchable OCR, invoices, screen capture, redaction, AES-256 encryption, images, audio, Markdown/LaTeX &amp; 130+ dev tools." />
   <meta name="twitter:image" content="https://sac-norad.net/og-image.png" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=37" />
+  <link rel="stylesheet" href="./css/styles.css?v=38" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -41,7 +41,7 @@
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Web, Windows, macOS, Linux, iOS, Android",
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-          "description": "45+ individual tools consolidated into 15 privacy-first, offline-capable browser studios for PDF merge/split/compress/redact/sign/read, OCR, invoices, screen recording, AES-256 file encryption, image optimization, audio extraction, QR & Wi-Fi cards, JSON/YAML/CSV/Markdown, and offline developer utilities with zero file uploads.",
+          "description": "180+ individual tools consolidated into 15 privacy-first, offline-capable browser studios for PDF merge/split/compress/redact/sign/read, searchable OCR, invoices, screen recording, AES-256 file encryption, image optimization, audio extraction, QR & Wi-Fi cards, JSON/YAML/CSV/Markdown/LaTeX, and 130+ offline developer utilities with zero file uploads.",
           "featureList": [
             "Images to PDF",
             "PDF Studio (Merge, Split, Text & PDF to Images)",
@@ -76,7 +76,7 @@
               "name": "Is Sac-Norad free and does it add watermarks?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes, all 15 studios (45+ tools) are completely free with no accounts, no file count limits, and zero forced watermarks."
+                "text": "Yes, all 15 studios (180+ tools) are completely free with no accounts, no file count limits, and zero forced watermarks."
               }
             }
           ]
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=37"></script>
+  <script type="module" src="./js/app.js?v=38"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -186,11 +186,11 @@
           <div class="nav-popover" role="menu">
             <button type="button" class="nav-link nav-drop-item" data-route="data-studio" role="menuitem">
               <span class="nav-drop-title">Data Studio</span>
-              <span class="nav-drop-sub">JSON Formatter, CSV ↔ JSON &amp; Diff</span>
+              <span class="nav-drop-sub">JSON/YAML, CSV, Diff, Markdown &amp; LaTeX</span>
             </button>
             <button type="button" class="nav-link nav-drop-item" data-route="dev-studio" role="menuitem">
               <span class="nav-drop-title">Dev Studio</span>
-              <span class="nav-drop-sub">JWT, Regex, Base64, SHA-256 &amp; UUID</span>
+              <span class="nav-drop-sub">130+ dev tools: JWT, TOTP, SQL, CIDR &amp; Assets</span>
             </button>
           </div>
         </div>
@@ -555,7 +555,7 @@
                 <div class="bento-kicker">Data</div>
                 <h3 class="bento-title">Data Studio</h3>
                 <p class="bento-desc">
-                  Format, sort &amp; validate JSON, convert CSV ↔ JSON with live table previews, and run line-by-line text diffs.
+                  Format JSON &amp; YAML, convert CSV ↔ JSON, run diffs, write Markdown, and typeset LaTeX math equations locally.
                 </p>
               </div>
               <div class="bento-footer">
@@ -575,7 +575,7 @@
                 <div class="bento-kicker">Developer</div>
                 <h3 class="bento-title">Dev Studio</h3>
                 <p class="bento-desc">
-                  Offline Base64/URL codec, JWT inspector, live Regex tester, SHA-256/512 file checksums, UUIDs &amp; timestamps.
+                  130+ offline dev utilities: Encoders, JWT/TOTP/SSH keys, Regex, SQL, cURL, Case, CIDR/IPv6, Git, Playground &amp; Dev Assets.
                 </p>
               </div>
               <div class="bento-footer">
@@ -2280,7 +2280,7 @@
         </div>
 
         <div class="comp-tabs-wrap" style="max-width:740px;">
-          <div class="segmented">
+          <div class="segmented data-segmented">
             <button type="button" id="data-tab-json" class="active">JSON &amp; YAML</button>
             <button type="button" id="data-tab-csv">CSV ↔ JSON</button>
             <button type="button" id="data-tab-diff">Diff Checker</button>
@@ -2988,7 +2988,7 @@ $$</textarea>
                 <h2 class="panel-title" style="margin:0;">WCAG Color Contrast</h2>
                 <strong id="dev-contrast-ratio" class="tabular" style="font-size:18px;">—</strong>
               </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="inv-grid-2">
                 <div class="field">
                   <label class="field-label" for="dev-color-fg-hex">Text Color</label>
                   <div style="display:flex;gap:8px;align-items:center;">
@@ -3294,14 +3294,14 @@ document.getElementById('btn').onclick = (e) => {
     <section id="view-ocr-studio" class="view">
       <div class="container workspace">
         <div class="tool-header">
-          <div class="tool-kicker">Recognition</div>
-          <h1>OCR Studio</h1>
-          <p>Extract copyable text from screenshots, receipts, photos, and scanned PDFs — powered by local WebAssembly OCR with zero uploads.</p>
+          <div class="tool-eyebrow teal">Recognition</div>
+          <h1 class="tool-title">OCR Studio</h1>
+          <p class="tool-subtitle">Extract copyable text or build searchable Ctrl+F PDFs from screenshots, receipts, photos, and scans — powered by local WebAssembly OCR.</p>
         </div>
 
         <div id="ocr-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload image or PDF for OCR">
           <div class="dropzone-main">
-            <div class="dropzone-icon">
+            <div class="dropzone-icon teal">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="16" x2="15" y2="16"/>
               </svg>
@@ -3377,9 +3377,9 @@ document.getElementById('btn').onclick = (e) => {
     <section id="view-invoice-studio" class="view">
       <div class="container workspace">
         <div class="tool-header">
-          <div class="tool-kicker">Documents</div>
-          <h1>Invoice &amp; Receipt Studio</h1>
-          <p>Create minimalist, watermark-free A4 invoices and receipts locally. Your draft stays only in your browser’s localStorage.</p>
+          <div class="tool-eyebrow emerald">Documents</div>
+          <h1 class="tool-title">Invoice &amp; Receipt Studio</h1>
+          <p class="tool-subtitle">Create minimalist, watermark-free A4 invoices and receipts locally. Your draft stays only in your browser’s localStorage.</p>
         </div>
 
         <div class="inv-split">
@@ -3495,9 +3495,9 @@ document.getElementById('btn').onclick = (e) => {
     <section id="view-screen-recorder" class="view">
       <div class="container workspace">
         <div class="tool-header">
-          <div class="tool-kicker">Capture</div>
-          <h1>Screen &amp; Mic Recorder</h1>
-          <p>Record a browser tab, window, full screen, or voice memo directly into browser memory — zero installs, zero cloud uploads.</p>
+          <div class="tool-eyebrow rose">Capture</div>
+          <h1 class="tool-title">Screen &amp; Mic Recorder</h1>
+          <p class="tool-subtitle">Record a browser tab, window, full screen, or voice memo directly into browser memory — zero installs, zero cloud uploads.</p>
         </div>
 
         <div class="panel-elevated" style="max-width:860px;margin:0 auto;">
@@ -3541,8 +3541,8 @@ document.getElementById('btn').onclick = (e) => {
     <section id="view-contact" class="view">
       <div class="container workspace">
         <div class="tool-header">
-          <h1 data-i18n="contact_title">Get in touch.</h1>
-          <p data-i18n="contact_sub">
+          <h1 class="tool-title" data-i18n="contact_title">Get in touch.</h1>
+          <p class="tool-subtitle" data-i18n="contact_sub">
             Sac-Norad is built independently and runs 100% locally in your browser.
             The fastest way to reach me is on X, by email, or on GitHub.
           </p>
