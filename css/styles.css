@@ -1896,8 +1896,13 @@ img, canvas, svg {
 
 .segmented button.active {
   background: var(--bg-elevated);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-sm);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--border-hairline);
+}
+
+[data-theme="dark"] .segmented button.active {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(41, 151, 255, 0.24);
 }
 
 .divider {
@@ -3624,9 +3629,13 @@ img, canvas, svg {
 
 .dev-segmented button.active {
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--accent);
   background: var(--bg-elevated);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--border-hairline);
+}
+
+[data-theme="dark"] .dev-segmented button.active {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(41, 151, 255, 0.24);
 }
 
 @media (max-width: 920px) {
