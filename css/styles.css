@@ -3590,26 +3590,66 @@ img, canvas, svg {
 }
 
 .dev-tabs-wrap {
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.dev-tabs-wrap::-webkit-scrollbar {
-  display: none;
+  max-width: 980px;
+  overflow: visible;
 }
 
 .dev-segmented {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px;
+  display: grid;
+  grid-auto-flow: row;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
 }
 
 .dev-segmented button {
-  flex: 0 0 auto;
-  padding: 7px 13px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
   font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.dev-segmented button:hover:not(.active) {
+  color: var(--text-primary);
+  background: var(--bg-pill);
+}
+
+.dev-segmented button.active {
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 920px) {
+  .dev-segmented {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .dev-segmented {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dev-segmented button {
+    font-size: 12px;
+    padding: 7px 6px;
+  }
+}
+
+@media (max-width: 390px) {
+  .dev-segmented {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .dev-chip-row {
