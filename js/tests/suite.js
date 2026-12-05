@@ -501,6 +501,51 @@ function buildSuites(ctx) {
             assert(extractedTxt.includes('--- Page 1 ---'), 'Extracted PDF text header missing');
           },
         },
+        {
+          name: 'PDF Studio Pro: Inspector, Scrub Metadata, Bates Stamping, 2-Up N-Up & Text -> PDF',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="pdf-studio"]').click();
+
+            // Tab 2: Inspector & Scrub Metadata (auto-reuses PDF loaded in Tab 1)
+            ctx.doc.getElementById('pdf-tab-inspect').click();
+            await waitFor(
+              () => ctx.doc.getElementById('pdfp-insp-out').textContent.includes('PDF Version:'),
+              8000,
+              50,
+              'PDF Inspector analyzed doc'
+            );
+            ctx.dl.clear();
+            ctx.doc.getElementById('pdfp-meta-scrub').click();
+            const scrubbed = await ctx.dl.waitForDownload(8000);
+            assertEqual(scrubbed.filename, 'sac-norad-scrubbed.pdf');
+
+            // Tab 3: Bates Numbering + Header stamp
+            ctx.doc.getElementById('pdf-tab-stamp').click();
+            await waitFor(() => !ctx.doc.getElementById('pdfp-stamp-run').disabled, 4000, 40, 'Bates button ready');
+            ctx.doc.getElementById('pdfp-hdr-text').value = 'EXHIBIT A';
+            ctx.dl.clear();
+            ctx.doc.getElementById('pdfp-stamp-run').click();
+            const stamped = await ctx.dl.waitForDownload(8000);
+            assertEqual(stamped.filename, 'sac-norad-bates-stamped.pdf');
+
+            // Tab 4: 2-Up N-Up (2 pages -> 1 landscape sheet) & Text -> PDF
+            ctx.doc.getElementById('pdf-tab-layout').click();
+            await waitFor(() => !ctx.doc.getElementById('pdfp-lay-run').disabled, 4000, 40, 'Layout button ready');
+            ctx.dl.clear();
+            ctx.doc.getElementById('pdfp-lay-run').click();
+            const twoUp = await ctx.dl.waitForDownload(8000);
+            assertEqual(twoUp.filename, 'sac-norad-2-up.pdf');
+            const parsed2Up = await ctx.win.PDFLib.PDFDocument.load(await twoUp.blob.arrayBuffer());
+            assertEqual(parsed2Up.getPageCount(), 1, '2-Up packs 2 pages onto 1 sheet');
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('pdfp-txt-run').click();
+            const textPdf = await ctx.dl.waitForDownload(8000);
+            assertEqual(textPdf.filename, 'sac-norad-text.pdf');
+            const parsedTxtPdf = await ctx.win.PDFLib.PDFDocument.load(await textPdf.blob.arrayBuffer());
+            assert(parsedTxtPdf.getPageCount() >= 1, 'Text -> PDF page count');
+          },
+        },
       ],
     },
     {
@@ -1662,6 +1707,19 @@ function buildSuites(ctx) {
             tax.value = '10';
             tax.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
             assert(ctx.doc.getElementById('inv-paper-preview').textContent.includes('Tax (10%)'), 'Invoice live tax preview missing');
+
+            // Verify Business Document types (Quote) & Business Calculators (Margin 40%, Break-Even 100u)
+            const invType = ctx.doc.getElementById('inv-type');
+            invType.value = 'quote';
+            invType.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assert(ctx.doc.getElementById('inv-paper-preview').textContent.includes('QUOTE'), 'Quote document badge missing');
+            invType.value = 'invoice';
+            invType.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assert(ctx.doc.getElementById('biz-out').textContent.includes('40.00%'), 'Business profit margin calc');
+            const bizMode = ctx.doc.getElementById('biz-mode');
+            bizMode.value = 'breakeven';
+            bizMode.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assert(ctx.doc.getElementById('biz-out').textContent.includes('100 units'), 'Break-even calc');
 
             ctx.dl.clear();
             ctx.doc.getElementById('inv-export-pdf').click();

@@ -12,11 +12,47 @@ const COMMANDS = [
   },
   {
     id: 'pdf-studio',
-    title: 'PDF Studio — Merge, Split & PDF → Images',
-    desc: 'Combine PDFs, reorder pages, extract ranges, or export pages as PNG/JPG',
+    title: 'PDF Studio — Merge, Split, Reverse & PDF → Images',
+    desc: 'Combine PDFs, reorder/reverse pages, odd/even ranges, extract text or export PNG/JPG',
     kicker: 'Documents',
-    keywords: 'merge combine join split extract pages delete rotate pdf to images png jpg webp',
-    action: (nav) => nav('pdf-studio'),
+    keywords: 'merge combine join split extract pages odd even reverse delete rotate pdf to images png jpg webp text',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-org')?.click();
+    },
+  },
+  {
+    id: 'pdf-inspect-scrub',
+    title: 'PDF Inspector, Word Counter, Scrub Metadata & Blanks',
+    desc: 'Inspect PDF dimensions/words/metadata, strip hidden metadata & delete blank pages',
+    kicker: 'Documents',
+    keywords: 'pdf inspector word counter size analyzer remove metadata strip author title delete blank pages',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-inspect')?.click();
+    },
+  },
+  {
+    id: 'pdf-bates-flatten',
+    title: 'PDF Headers, Bates Numbering, Flatten & Interleave',
+    desc: 'Add legal Bates stamps/headers/footers, flatten forms & interleave duplex scans',
+    kicker: 'Documents',
+    keywords: 'pdf header footer bates numbering legal stamp flatten anti edit interleave duplex scanner',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-stamp')?.click();
+    },
+  },
+  {
+    id: 'pdf-nup-text',
+    title: 'PDF N-Up (2-Up / 4-Up), Resize, Margins & Text → PDF',
+    desc: 'Pack 2-up/4-up sheets, resize to A4/Letter, add binding margins or convert plain text to PDF',
+    kicker: 'Documents',
+    keywords: 'pdf n-up 2-up 4-up resize a4 letter margins binding text to pdf',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-layout')?.click();
+    },
   },
   {
     id: 'file-vault',
@@ -180,10 +216,10 @@ const COMMANDS = [
   },
   {
     id: 'invoice-studio',
-    title: 'Invoice & Receipt Studio',
-    desc: 'Generate clean A4/Letter freelancer invoices & receipts as PDF',
+    title: 'Business Docs (Invoice, Quote, PO) & Finance Calculators',
+    desc: 'A4 Invoices, Receipts, Quotes, POs, Packing Slips + Margin, Break-Even, Rate, ROI & VAT calcs',
     kicker: 'Documents',
-    keywords: 'invoice receipt billing pdf generator quote freelancer',
+    keywords: 'invoice receipt quote purchase order proforma packing slip credit note expense report billing pdf profit margin markup break even freelance rate roi roas vat discount',
     action: (nav) => nav('invoice-studio'),
   },
   {

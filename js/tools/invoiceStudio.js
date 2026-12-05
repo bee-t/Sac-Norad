@@ -8,6 +8,18 @@ import {
   trackEvent,
 } from '../utils.js';
 import { handoffFile } from '../handoff.js';
+import { initBusinessCalculators } from './businessCalc.js';
+
+const DOC_TYPE_META = {
+  invoice: { label: 'INVOICE', dateLabel: 'Due Date' },
+  receipt: { label: 'RECEIPT', dateLabel: 'Paid Date' },
+  quote: { label: 'QUOTE', dateLabel: 'Valid Until' },
+  'purchase-order': { label: 'PURCHASE ORDER', dateLabel: 'Delivery Date' },
+  proforma: { label: 'PROFORMA INVOICE', dateLabel: 'Valid Until' },
+  'packing-slip': { label: 'PACKING SLIP', dateLabel: 'Ship Date' },
+  'credit-note': { label: 'CREDIT NOTE', dateLabel: 'Ref Date' },
+  'expense-report': { label: 'EXPENSE REPORT', dateLabel: 'Period End' },
+};
 
 const STORAGE_KEY = 'sac-norad-invoice-draft-v1';
 
@@ -138,8 +150,9 @@ export function initInvoiceStudio() {
   function renderPreview() {
     saveDraft();
     const { subtotal, discPct, discountAmt, taxPct, taxAmt, total } = computeTotals();
-    const docLabel = typeSelect.value === 'receipt' ? 'RECEIPT' : 'INVOICE';
-    const dateLabel = typeSelect.value === 'receipt' ? 'Paid Date' : 'Due Date';
+    const meta = DOC_TYPE_META[typeSelect.value] || DOC_TYPE_META.invoice;
+    const docLabel = meta.label;
+    const dateLabel = meta.dateLabel;
 
     const rowsHtml = items
       .map((it) => {
@@ -339,9 +352,11 @@ export function initInvoiceStudio() {
     }
 
     // Top-right badge & meta
-    const docLabel = typeSelect.value === 'receipt' ? 'RECEIPT' : 'INVOICE';
-    const labelW = fontBold.widthOfTextAtSize(docLabel, 22);
-    page.drawText(docLabel, { x: W - M - labelW, y: 772, size: 22, font: fontBold, color: accent });
+    const meta = DOC_TYPE_META[typeSelect.value] || DOC_TYPE_META.invoice;
+    const docLabel = meta.label;
+    const labelSz = docLabel.length > 10 ? 17 : 22;
+    const labelW = fontBold.widthOfTextAtSize(docLabel, labelSz);
+    page.drawText(docLabel, { x: W - M - labelW, y: 772, size: labelSz, font: fontBold, color: accent });
 
     const invNo = pdfSafe(numInput.value || 'INV-001');
     const invNoW = fontBold.widthOfTextAtSize(invNo, 11);
@@ -491,4 +506,5 @@ export function initInvoiceStudio() {
   loadDraft();
   renderItemsEditor();
   renderPreview();
+  initBusinessCalculators();
 }

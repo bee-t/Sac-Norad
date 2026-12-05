@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=39" />
+  <link rel="stylesheet" href="./css/styles.css?v=40" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=39"></script>
+  <script type="module" src="./js/app.js?v=40"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -841,9 +841,19 @@
         <div class="tool-header">
           <div class="tool-eyebrow purple">Documents</div>
           <h1 class="tool-title">PDF Studio</h1>
-          <p class="tool-subtitle">Combine multiple PDFs, drag pages to reorder, rotate, extract a range, or split into individual files.</p>
+          <p class="tool-subtitle">Merge, split, reorder, inspect &amp; scrub metadata, delete blank pages, add headers/Bates numbers, flatten, interleave, N-Up, or convert text to PDF locally.</p>
         </div>
 
+        <div class="comp-tabs-wrap" style="max-width:780px;">
+          <div class="segmented data-segmented">
+            <button type="button" id="pdf-tab-org" class="active">Organize &amp; Split</button>
+            <button type="button" id="pdf-tab-inspect">Inspect &amp; Scrub</button>
+            <button type="button" id="pdf-tab-stamp">Bates, Flatten &amp; Interleave</button>
+            <button type="button" id="pdf-tab-layout">N-Up, Resize &amp; Text → PDF</button>
+          </div>
+        </div>
+
+        <div id="pdf-pane-org">
         <div id="pdfstudio-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop PDF files">
           <div class="dropzone-main">
             <div class="dropzone-icon purple">
@@ -892,6 +902,9 @@
                 <button type="button" id="pdfstudio-add-more" class="btn btn-secondary btn-sm">+ Add PDF</button>
                 <button type="button" id="pdfstudio-select-all" class="btn btn-ghost btn-sm">Select All</button>
                 <button type="button" id="pdfstudio-select-none" class="btn btn-ghost btn-sm">Select None</button>
+                <button type="button" id="pdfstudio-sel-odd" class="btn btn-ghost btn-sm">Odd</button>
+                <button type="button" id="pdfstudio-sel-even" class="btn btn-ghost btn-sm">Even</button>
+                <button type="button" id="pdfstudio-reverse" class="btn btn-ghost btn-sm">Reverse</button>
                 <button type="button" id="pdfstudio-clear" class="btn btn-ghost btn-sm">Clear</button>
               </div>
             </div>
@@ -959,6 +972,9 @@
             </div>
           </aside>
         </div>
+        </div>
+
+        <div id="pdf-pro-host"></div>
       </div>
     </section>
 
@@ -3414,6 +3430,12 @@ document.getElementById('btn').onclick = (e) => {
                 <select id="inv-type" class="select">
                   <option value="invoice" selected>Invoice</option>
                   <option value="receipt">Receipt</option>
+                  <option value="quote">Quote / Estimate</option>
+                  <option value="purchase-order">Purchase Order</option>
+                  <option value="proforma">Proforma Invoice</option>
+                  <option value="packing-slip">Packing Slip</option>
+                  <option value="credit-note">Credit Note</option>
+                  <option value="expense-report">Expense Report</option>
                 </select>
               </div>
               <div class="field">
@@ -3500,6 +3522,8 @@ document.getElementById('btn').onclick = (e) => {
             </div>
           </div>
         </div>
+
+        <div id="inv-bizcalc-host" style="margin-top:22px;"></div>
       </div>
     </section>
 

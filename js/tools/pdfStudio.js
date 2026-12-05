@@ -11,6 +11,7 @@ import {
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader, handoffFile } from '../handoff.js';
+import { initPdfStudioPro } from './pdfStudioPro.js';
 
 export function initPdfStudio() {
   const dropzone = document.getElementById('pdfstudio-dropzone');
@@ -57,6 +58,29 @@ export function initPdfStudio() {
     pages.forEach((p) => (p.selected = false));
     render();
   });
+
+  const selOddBtn = document.getElementById('pdfstudio-sel-odd');
+  const selEvenBtn = document.getElementById('pdfstudio-sel-even');
+  const reverseBtn = document.getElementById('pdfstudio-reverse');
+  if (selOddBtn) {
+    selOddBtn.addEventListener('click', () => {
+      pages.forEach((p, idx) => (p.selected = idx % 2 === 0));
+      render();
+    });
+  }
+  if (selEvenBtn) {
+    selEvenBtn.addEventListener('click', () => {
+      pages.forEach((p, idx) => (p.selected = idx % 2 === 1));
+      render();
+    });
+  }
+  if (reverseBtn) {
+    reverseBtn.addEventListener('click', () => {
+      pages.reverse();
+      render();
+      showToast('Reversed page order');
+    });
+  }
 
   applyRangeBtn.addEventListener('click', () => {
     const raw = rangeInput.value.trim();
@@ -474,4 +498,9 @@ export function initPdfStudio() {
       }
     });
   }
+
+  initPdfStudioPro(() => {
+    const first = sourceDocs.values().next().value;
+    return first ? { name: first.name, bytes: first.bytes } : null;
+  });
 }
