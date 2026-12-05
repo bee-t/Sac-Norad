@@ -1913,6 +1913,33 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'Overview category filter, studio breadcrumb & ? shortcuts sheet work end-to-end',
+          fn: () => {
+            // Test in-studio breadcrumb returns to Overview
+            const crumbBack = ctx.doc.querySelector('#view-screen-recorder .studio-crumb-back');
+            assert(crumbBack, 'Studio breadcrumb missing on Screen Recorder');
+            crumbBack.click();
+            assert(ctx.doc.getElementById('view-overview').classList.contains('active'), 'Breadcrumb navigated to Overview');
+
+            // Test Overview Bento Category Filter
+            ctx.doc.querySelector('#bento-filter .bento-filter-btn[data-cat="privacy"]').click();
+            const visiblePrivacy = ctx.doc.querySelectorAll('#studio-tools .bento-card:not(.bento-hidden)').length;
+            assertEqual(visiblePrivacy, 2, 'Privacy category filter should show 2 studios');
+            ctx.doc.querySelector('#bento-filter .bento-filter-btn[data-cat="all"]').click();
+            const visibleAll = ctx.doc.querySelectorAll('#studio-tools .bento-card:not(.bento-hidden)').length;
+            assertEqual(visibleAll, 15, 'All category filter should restore 15 studios');
+
+            // Test Keyboard Shortcuts modal opens on ? and closes on Escape
+            const scModal = ctx.doc.getElementById('shortcuts-modal');
+            assert(scModal.classList.contains('hidden'), 'Shortcuts modal starts hidden');
+            ctx.doc.body.focus();
+            ctx.doc.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: '?', bubbles: true }));
+            assert(!scModal.classList.contains('hidden'), 'Pressing ? opens Shortcuts modal');
+            ctx.doc.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            assert(scModal.classList.contains('hidden'), 'Pressing Escape closes Shortcuts modal');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

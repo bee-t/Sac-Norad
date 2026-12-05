@@ -1410,7 +1410,15 @@ img, canvas, svg {
 .bento-card:hover {
   transform: translateY(-4px);
   box-shadow: var(--shadow-md);
-  border-color: var(--border-strong);
+  border-color: rgba(0, 113, 227, 0.28);
+}
+
+[data-theme="dark"] .bento-card:hover {
+  border-color: rgba(41, 151, 255, 0.34);
+}
+
+.bento-card.bento-hidden {
+  display: none;
 }
 
 .bento-card.span-3 {
@@ -1437,6 +1445,12 @@ img, canvas, svg {
   border: 1px solid var(--border-hairline);
   box-shadow: var(--shadow-sm);
   color: var(--accent);
+  transition: transform 0.24s var(--ease-spring), box-shadow 0.24s var(--ease-apple);
+}
+
+.bento-card:hover .bento-icon {
+  transform: scale(1.07);
+  box-shadow: var(--shadow-md);
 }
 
 .bento-icon.purple { color: #7c3aed; }
@@ -1891,10 +1905,154 @@ textarea.input {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.range {
-  width: 100%;
-  accent-color: var(--accent);
+/* Hide clunky native number spin buttons & polish date picker icon */
+input[type="number"].input::-webkit-outer-spin-button,
+input[type="number"].input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"].input {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="date"].input::-webkit-calendar-picker-indicator {
+  opacity: 0.65;
   cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+input[type="date"].input::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+/* Bespoke Apple-style Range Sliders */
+.range,
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.range::-webkit-slider-runnable-track,
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border-strong);
+}
+
+.range::-webkit-slider-thumb,
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  margin-top: -7px;
+  transition: transform 0.14s var(--ease-spring), box-shadow 0.14s var(--ease-apple), border-color 0.14s;
+}
+
+[data-theme="dark"] .range::-webkit-slider-thumb,
+[data-theme="dark"] input[type="range"]::-webkit-slider-thumb {
+  background: #f5f5f7;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.range:hover::-webkit-slider-thumb,
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+  border-color: var(--accent);
+}
+
+.range:active::-webkit-slider-thumb,
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.range:focus-visible::-webkit-slider-thumb,
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.range::-moz-range-track,
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border-strong);
+}
+
+.range::-moz-range-progress,
+input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--accent);
+}
+
+.range::-moz-range-thumb,
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 0.14s var(--ease-spring), box-shadow 0.14s var(--ease-apple);
+}
+
+/* Bespoke Apple-style Rounded Checkboxes */
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
+  border-radius: 5.5px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-elevated);
+  display: inline-grid;
+  place-content: center;
+  vertical-align: middle;
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s var(--ease-apple), border-color 0.15s var(--ease-apple), box-shadow 0.15s var(--ease-apple), transform 0.12s var(--ease-spring);
+}
+
+input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.2 8.4 6.5 11.6 12.8 4.8'/%3E%3C/svg%3E");
+  background-size: 13px 13px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+input[type="checkbox"]:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .segmented {
@@ -3376,21 +3534,231 @@ textarea.input {
   pointer-events: auto;
   background: rgba(29, 29, 31, 0.92);
   color: #ffffff;
-  padding: 12px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 11px 18px;
   border-radius: var(--radius-pill);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(16px);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
   display: flex;
   align-items: center;
   gap: 10px;
-  animation: fadeUp 0.25s var(--ease-spring) both;
+  animation: fadeUp 0.22s var(--ease-spring) both;
+}
+
+.toast::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
 }
 
 [data-theme="dark"] .toast {
-  background: rgba(245, 245, 247, 0.94);
-  color: #1d1d1f;
+  background: rgba(34, 34, 38, 0.94);
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Overview Bento Category Filter Pills */
+.bento-filter-wrap {
+  display: flex;
+  justify-content: center;
+  margin: -18px auto 28px;
+}
+
+.bento-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-hairline);
+}
+
+.bento-filter-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.16s var(--ease-apple), color 0.16s var(--ease-apple), box-shadow 0.16s var(--ease-apple);
+}
+
+.bento-filter-btn:hover:not(.active) {
+  color: var(--text-primary);
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.bento-filter-btn.active {
+  background: var(--bg-elevated);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--border-hairline);
+}
+
+[data-theme="dark"] .bento-filter-btn.active {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(41, 151, 255, 0.24);
+}
+
+.bento-filter-count {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quiet In-Studio Breadcrumb */
+.studio-crumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+}
+
+.studio-crumb-back {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: color 0.15s var(--ease-apple), background-color 0.15s var(--ease-apple);
+}
+
+.studio-crumb-back:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.studio-crumb-arrow {
+  display: inline-block;
+  transition: transform 0.15s var(--ease-spring);
+}
+
+.studio-crumb-back:hover .studio-crumb-arrow {
+  transform: translateX(-2px);
+}
+
+[dir="rtl"] .studio-crumb-arrow {
+  transform: scaleX(-1);
+}
+
+.studio-crumb-sep {
+  opacity: 0.45;
+  user-select: none;
+}
+
+.studio-crumb-cat {
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+/* Keyboard Shortcuts Sheet */
+.shortcuts-grid {
+  padding: 8px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.shortcut-desc {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.shortcut-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-top: 1px;
+}
+
+.shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.kbd-cap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 0 var(--border-strong);
+}
+
+/* Subtle Tab Pane Transition & Reduced-Motion Respect */
+[id*="-pane-"]:not(.hidden) {
+  animation: paneFadeIn 0.16s var(--ease-apple) both;
+}
+
+@keyframes paneFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Invoice Studio, OCR, Recorder, Markdown & Color Contrast */

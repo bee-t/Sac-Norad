@@ -176,7 +176,7 @@ function initPrivacyModal() {
     }
     if (swSub) {
       swSub.textContent = offline
-        ? 'You are offline right now — all 12 studios remain active'
+        ? 'You are offline right now — all 15 studios remain active'
         : controlled
           ? 'Service Worker active — works even with Wi-Fi turned off'
           : 'All studios run directly in browser memory with zero uploads';
@@ -302,6 +302,111 @@ function initPwa() {
   }
 }
 
+function initBentoFilter() {
+  const bar = document.getElementById('bento-filter');
+  if (!bar) return;
+  const buttons = Array.from(bar.querySelectorAll('.bento-filter-btn'));
+  const cards = Array.from(document.querySelectorAll('#studio-tools .bento-card'));
+
+  bar.addEventListener('click', (e) => {
+    const btn = e.target.closest('.bento-filter-btn');
+    if (!btn) return;
+    const cat = btn.dataset.cat || 'all';
+    buttons.forEach((b) => {
+      const active = b === btn;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    cards.forEach((card) => {
+      const match = cat === 'all' || card.dataset.cat === cat;
+      card.classList.toggle('bento-hidden', !match);
+    });
+  });
+}
+
+function initStudioBreadcrumbs() {
+  const catNames = {
+    'images-to-pdf': 'Documents',
+    'pdf-studio': 'Documents',
+    'compress-studio': 'Documents',
+    'pdf-sign': 'Documents',
+    'pdf-reader': 'Documents',
+    'invoice-studio': 'Documents',
+    'redact-studio': 'Privacy',
+    'file-vault': 'Privacy',
+    'image-optimizer': 'Media',
+    'audio-studio': 'Media',
+    'screen-recorder': 'Media',
+    'ocr-studio': 'Media',
+    'qr-studio': 'Media',
+    'data-studio': 'Data & Dev',
+    'dev-studio': 'Data & Dev',
+    contact: 'About',
+  };
+
+  document.querySelectorAll('section.view').forEach((sec) => {
+    const route = sec.id.replace(/^view-/, '');
+    if (route === 'overview' || !catNames[route]) return;
+    const ws = sec.querySelector('.workspace');
+    const hdr = ws?.querySelector('.tool-header');
+    if (!ws || !hdr || ws.querySelector('.studio-crumb')) return;
+
+    const nav = document.createElement('nav');
+    nav.className = 'studio-crumb';
+    nav.setAttribute('aria-label', 'Breadcrumb');
+    nav.innerHTML = `
+      <button type="button" class="studio-crumb-back" data-route="overview">
+        <span class="studio-crumb-arrow" aria-hidden="true">←</span>
+        <span>Overview</span>
+      </button>
+      <span class="studio-crumb-sep" aria-hidden="true">/</span>
+      <span class="studio-crumb-cat">${catNames[route]}</span>
+    `;
+    ws.insertBefore(nav, hdr);
+  });
+}
+
+function initShortcutsModal() {
+  const modal = document.getElementById('shortcuts-modal');
+  const closeBtn = document.getElementById('shortcuts-close-btn');
+  if (!modal) return;
+
+  const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+  if (isMac) {
+    modal.querySelectorAll('.mod-key').forEach((k) => (k.textContent = '⌘'));
+  }
+
+  function open() {
+    closeAllNavPopovers();
+    document.getElementById('spotlight-modal')?.classList.add('hidden');
+    modal.classList.remove('hidden');
+  }
+  function close() {
+    modal.classList.add('hidden');
+  }
+
+  document.getElementById('footer-shortcuts-btn')?.addEventListener('click', open);
+  document.getElementById('spotlight-shortcuts-btn')?.addEventListener('click', open);
+  if (closeBtn) closeBtn.addEventListener('click', close);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) close();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      close();
+      return;
+    }
+    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+      e.preventDefault();
+      if (modal.classList.contains('hidden')) open();
+      else close();
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initI18n();
@@ -310,6 +415,9 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavMenus();
   initStudioRail(navigate);
   initPrivacyModal();
+  initBentoFilter();
+  initStudioBreadcrumbs();
+  initShortcutsModal();
   initRouting();
   initImagesToPdf();
   initPdfStudio();
