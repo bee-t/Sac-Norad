@@ -88,6 +88,25 @@ Tacos</textarea>
       <pre id="util-rand-out" class="code-pre" style="min-height:90px;">Click any randomizer button above…</pre>
     </div>
   </div>
+
+  <div class="panel-elevated">
+    <div class="toolbar-row">
+      <h2 class="panel-title" style="margin:0;">QR &amp; Barcode Scanner (Image or Live Camera)</h2>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="util-scan-cam" class="btn btn-primary btn-sm">Scan with Camera</button>
+        <button type="button" id="util-scan-stop" class="btn btn-ghost btn-sm hidden">Stop Camera</button>
+        <button type="button" id="util-scan-copy" class="btn btn-secondary btn-sm" disabled>Copy Decoded</button>
+      </div>
+    </div>
+    <div class="two-col-io">
+      <div>
+        <label class="field-label" for="util-scan-file">Or Decode QR / Barcode from Image File</label>
+        <input id="util-scan-file" class="input" type="file" accept="image/*" />
+        <video id="util-scan-video" class="rec-video hidden" autoplay muted playsinline style="margin-top:10px;max-height:220px;"></video>
+      </div>
+      <pre id="util-scan-out" class="code-pre" style="min-height:96px;">Upload a QR/barcode image or start your camera to decode locally…</pre>
+    </div>
+  </div>
 </div>
 
 <!-- TAB 3: Universal Unit Converter, Statistics, Math, Quadratic & Roman/Words -->
@@ -356,6 +375,94 @@ export function initUtilitiesPro() {
     const opts = randList.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     if (!opts.length) return;
     randOut.textContent = `Selected Winner: ${opts[randInt(0, opts.length - 1)]} (from ${opts.length} options)`;
+  });
+
+  // QR & Barcode Scanner (Native BarcodeDetector — Image + Live Camera)
+  const scanFile = document.getElementById('util-scan-file');
+  const scanCamBtn = document.getElementById('util-scan-cam');
+  const scanStopBtn = document.getElementById('util-scan-stop');
+  const scanCopyBtn = document.getElementById('util-scan-copy');
+  const scanVideo = document.getElementById('util-scan-video');
+  const scanOut = document.getElementById('util-scan-out');
+  let scanStream = null;
+  let scanLoop = null;
+  let lastDecoded = '';
+
+  function stopScanCam() {
+    if (scanLoop) {
+      clearInterval(scanLoop);
+      scanLoop = null;
+    }
+    if (scanStream) {
+      scanStream.getTracks().forEach((t) => t.stop());
+      scanStream = null;
+    }
+    scanVideo.srcObject = null;
+    scanVideo.classList.add('hidden');
+    scanStopBtn.classList.add('hidden');
+    scanCamBtn.disabled = false;
+  }
+
+  function showDecoded(results) {
+    if (!results || !results.length) return false;
+    lastDecoded = results.map((r) => r.rawValue).join('\n');
+    scanOut.textContent = results.map((r) => `[${r.format}] ${r.rawValue}`).join('\n');
+    scanCopyBtn.disabled = false;
+    showToast('Decoded QR / barcode locally');
+    return true;
+  }
+
+  scanFile.addEventListener('change', async () => {
+    const f = scanFile.files?.[0];
+    if (!f) return;
+    if (!('BarcodeDetector' in window)) {
+      scanOut.textContent = 'Native BarcodeDetector API is supported in Chrome, Edge & Android browsers.';
+      return;
+    }
+    try {
+      const detector = new window.BarcodeDetector();
+      const bmp = await createImageBitmap(f);
+      const found = await detector.detect(bmp);
+      if (!showDecoded(found)) {
+        scanOut.textContent = 'No QR code or barcode detected in this image.';
+      }
+    } catch (err) {
+      scanOut.textContent = `✕ Scan failed: ${err.message}`;
+    }
+  });
+
+  scanCamBtn.addEventListener('click', async () => {
+    if (!('BarcodeDetector' in window)) {
+      scanOut.textContent = 'Live camera QR scanning uses Chrome/Edge native BarcodeDetector API.';
+      return;
+    }
+    try {
+      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      scanVideo.srcObject = scanStream;
+      scanVideo.classList.remove('hidden');
+      scanStopBtn.classList.remove('hidden');
+      scanCamBtn.disabled = true;
+      scanOut.textContent = 'Point camera at a QR code or barcode…';
+      const detector = new window.BarcodeDetector();
+      scanLoop = setInterval(async () => {
+        if (!scanVideo.videoWidth) return;
+        try {
+          const found = await detector.detect(scanVideo);
+          if (showDecoded(found)) stopScanCam();
+        } catch {}
+      }, 350);
+    } catch (err) {
+      scanOut.textContent = `✕ Camera permission denied: ${err.message}`;
+      stopScanCam();
+    }
+  });
+
+  scanStopBtn.addEventListener('click', stopScanCam);
+  window.addEventListener('sac-norad:route', stopScanCam);
+  scanCopyBtn.addEventListener('click', async () => {
+    if (!lastDecoded) return;
+    await navigator.clipboard.writeText(lastDecoded).catch(() => {});
+    showToast('Copied decoded text');
   });
 
   // -------------------------------------------------------------------------

@@ -225,13 +225,57 @@ const COMMANDS = [
   },
   {
     id: 'util-barcodes-random',
-    title: 'Barcodes (Code128 / EAN-13 / UPC), vCard & Randomizers',
-    desc: 'Generate vector barcodes (SVG/PNG), vCard contact QR, dice roller, picker & random colors',
+    title: 'Barcodes (Code128 / EAN-13 / UPC), QR Scanner & Randomizers',
+    desc: 'Generate vector barcodes, scan QR/barcodes via image or camera, vCard QR & randomizers',
     kicker: 'Utilities',
-    keywords: 'barcode code128 ean13 ean upc sku svg png vcard contact qr random number dice roller picker color',
+    keywords: 'barcode code128 ean13 ean upc sku qr scanner camera decode vcard contact random number dice roller picker color',
     action: (nav) => {
       nav('qr-studio');
       document.getElementById('util-tab-code')?.click();
+    },
+  },
+  {
+    id: 'img-social-presets',
+    title: 'Social Media Image Resizer (Instagram, X, LinkedIn, YouTube)',
+    desc: 'Exact-size cover crop or blurred-backdrop export for 9 social platform presets',
+    kicker: 'Images',
+    keywords: 'social image resizer instagram post story reels twitter x header linkedin banner youtube thumbnail avatar',
+    action: (nav) => {
+      nav('image-optimizer');
+      document.getElementById('img-tab-mock')?.click();
+    },
+  },
+  {
+    id: 'pdf-booklet-compare',
+    title: 'PDF Booklet (Saddle-Stitch) & PDF Text Diff Compare',
+    desc: 'Impose double-sided saddle-stitch print booklets or compare text across two PDFs',
+    kicker: 'Documents',
+    keywords: 'pdf booklet saddle stitch imposition print compare pdf diff differences text',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-layout')?.click();
+    },
+  },
+  {
+    id: 'data-csv-charts',
+    title: 'CSV Vector Chart Maker (Bar, Line, Donut) & Dedupe',
+    desc: 'Plot SVG charts straight from CSV data, deduplicate rows & convert CSV to TSV',
+    kicker: 'Data',
+    keywords: 'csv chart bar line donut graph plot svg dedupe duplicate rows tsv cleaner',
+    action: (nav) => {
+      nav('data-studio');
+      document.getElementById('data-tab-csv')?.click();
+    },
+  },
+  {
+    id: 'file-batch-rename-font',
+    title: 'Batch Rename (ZIP), Duplicate File Finder & Font Inspector',
+    desc: 'Detect exact SHA-256 duplicate files, batch-rename to ZIP & preview .ttf/.otf/.woff2 fonts',
+    kicker: 'Compression',
+    keywords: 'batch rename zip duplicate files sha256 finder font inspector ttf otf woff2 preview',
+    action: (nav) => {
+      nav('compress-studio');
+      document.getElementById('comp-tab-unzip')?.click();
     },
   },
   {

@@ -1,5 +1,6 @@
 import { CDN_LIBS, downloadBlob, ensureKatex, showToast, trackEvent } from '../utils.js';
 import { registerToolLoader } from '../handoff.js';
+import { initCsvChartsAndCleaner } from './fileDataExtras.js';
 
 function sortKeysDeep(val) {
   if (Array.isArray(val)) return val.map(sortKeysDeep);
@@ -628,6 +629,8 @@ export function initDataStudio() {
       showToast('Generated Markdown table');
     });
   }
+
+  initCsvChartsAndCleaner(csvInput, csvOutput, parseCsv);
 
   // =========================================================================
   // TAB 3: Line-by-Line Diff Checker

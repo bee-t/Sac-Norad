@@ -211,6 +211,46 @@ function buildProHtml() {
       </div>
     </div>
   </div>
+
+  <div class="panel-elevated">
+    <div class="toolbar-row">
+      <h2 class="panel-title" style="margin:0;">Social Media Exact-Size Cropper (9 Presets)</h2>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="imgsoc-dl-png" class="btn btn-primary btn-sm" disabled>Download PNG</button>
+        <button type="button" id="imgsoc-dl-jpg" class="btn btn-secondary btn-sm" disabled>Download JPG</button>
+      </div>
+    </div>
+    <div class="inv-grid-3" style="margin-bottom:10px;">
+      <div>
+        <label class="field-label" for="imgsoc-file">Choose Image (or uses Optimize tab)</label>
+        <input id="imgsoc-file" class="input" type="file" accept="image/*" />
+      </div>
+      <div>
+        <label class="field-label" for="imgsoc-preset">Platform Size</label>
+        <select id="imgsoc-preset" class="select">
+          <option value="1080x1080" selected>Instagram Post (1080 × 1080)</option>
+          <option value="1080x1920">Instagram Story / Reels (1080 × 1920)</option>
+          <option value="1200x675">X / Twitter Post (1200 × 675)</option>
+          <option value="1500x500">X / Twitter Header (1500 × 500)</option>
+          <option value="1200x627">LinkedIn / OG Post (1200 × 627)</option>
+          <option value="1584x396">LinkedIn Banner (1584 × 396)</option>
+          <option value="1280x720">YouTube Thumbnail (1280 × 720)</option>
+          <option value="2560x1440">YouTube Banner (2560 × 1440)</option>
+          <option value="512x512">Profile Avatar (512 × 512)</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="imgsoc-fit">Fit Mode</label>
+        <select id="imgsoc-fit" class="select">
+          <option value="cover" selected>Smart Cover Crop (Fill)</option>
+          <option value="blur">Blurred Backdrop (No Crop)</option>
+        </select>
+      </div>
+    </div>
+    <div class="img-pro-stage" style="min-height:220px;">
+      <canvas id="imgsoc-canvas" class="img-pro-canvas"></canvas>
+    </div>
+  </div>
 </div>
 
 <!-- TAB 4: Stitcher, Contact Sheet, Grid Splitter & Background Cutout -->
@@ -351,6 +391,7 @@ export function initImageStudioPro(getSharedOptItem) {
   let fxImg = null;
   let mockImg = null;
   let memeImg = null;
+  let socImg = null;
   let bgImg = null;
   let splitImg = null;
   let inspFile = null;
@@ -370,6 +411,7 @@ export function initImageStudioPro(getSharedOptItem) {
       } else if (key === 'mock') {
         if (!mockImg) { mockImg = shared.img; syncMock(); }
         if (!memeImg) { memeImg = shared.img; syncMeme(); }
+        if (!socImg) { socImg = shared.img; syncSocial(); }
       } else if (key === 'stitch') {
         if (!bgImg) { bgImg = shared.img; syncBgCutout(); }
         if (!splitImg) { splitImg = shared.img; document.getElementById('imgsplit-dl').disabled = false; }
@@ -639,6 +681,57 @@ export function initImageStudioPro(getSharedOptItem) {
   mockDl.addEventListener('click', async () => {
     const blob = await canvasToBlob(mockCanvas, 'image/png');
     if (blob) downloadBlob(blob, `sac-norad-${mockFrame.value}-mockup.png`);
+  });
+
+  // Social Media Exact-Size Cropper
+  const socFile = document.getElementById('imgsoc-file');
+  const socPreset = document.getElementById('imgsoc-preset');
+  const socFit = document.getElementById('imgsoc-fit');
+  const socCanvas = document.getElementById('imgsoc-canvas');
+  const socDlPng = document.getElementById('imgsoc-dl-png');
+  const socDlJpg = document.getElementById('imgsoc-dl-jpg');
+
+  function syncSocial() {
+    if (!socImg) return;
+    const [tw, th] = (socPreset.value || '1080x1080').split('x').map(Number);
+    socCanvas.width = tw;
+    socCanvas.height = th;
+    const ctx = socCanvas.getContext('2d');
+    const iw = socImg.naturalWidth || socImg.width;
+    const ih = socImg.naturalHeight || socImg.height;
+    ctx.clearRect(0, 0, tw, th);
+
+    if (socFit.value === 'blur') {
+      const cov = Math.max(tw / iw, th / ih);
+      ctx.save();
+      ctx.filter = 'blur(28px) brightness(0.85)';
+      ctx.drawImage(socImg, (tw - iw * cov) / 2, (th - ih * cov) / 2, iw * cov, ih * cov);
+      ctx.restore();
+      const con = Math.min(tw / iw, th / ih);
+      ctx.drawImage(socImg, (tw - iw * con) / 2, (th - ih * con) / 2, iw * con, ih * con);
+    } else {
+      const cov = Math.max(tw / iw, th / ih);
+      ctx.drawImage(socImg, (tw - iw * cov) / 2, (th - ih * cov) / 2, iw * cov, ih * cov);
+    }
+    socDlPng.disabled = false;
+    socDlJpg.disabled = false;
+  }
+
+  socFile.addEventListener('change', async () => {
+    const f = socFile.files?.[0];
+    if (!f) return;
+    socImg = await fileToImg(f);
+    syncSocial();
+  });
+  socPreset.addEventListener('change', syncSocial);
+  socFit.addEventListener('change', syncSocial);
+  socDlPng.addEventListener('click', async () => {
+    const blob = await canvasToBlob(socCanvas, 'image/png');
+    if (blob) downloadBlob(blob, `sac-norad-social-${socPreset.value}.png`);
+  });
+  socDlJpg.addEventListener('click', async () => {
+    const blob = await canvasToBlob(socCanvas, 'image/jpeg', 0.92);
+    if (blob) downloadBlob(blob, `sac-norad-social-${socPreset.value}.jpg`);
   });
 
   // Watermark & Meme Maker

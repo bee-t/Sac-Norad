@@ -11,6 +11,7 @@ import {
   ensureJsZip,
   trackEvent,
 } from '../utils.js';
+import { initFileUtilitiesPack } from './fileDataExtras.js';
 import { registerToolLoader, handoffFile } from '../handoff.js';
 
 const PDF_PRESETS = {
@@ -664,4 +665,6 @@ export function initCompressStudio() {
       showToast('Could not open this ZIP archive.');
     }
   }
+
+  initFileUtilitiesPack();
 }

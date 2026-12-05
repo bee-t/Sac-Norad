@@ -52,6 +52,24 @@ function buildPdfProHtml() {
       </div>
     </div>
   </div>
+
+  <div class="panel-elevated">
+    <div class="toolbar-row">
+      <h2 class="panel-title" style="margin:0;">Compare 2 PDFs (Text Diff)</h2>
+      <button type="button" id="pdfp-cmp-run" class="btn btn-primary btn-sm" disabled>Compare PDFs</button>
+    </div>
+    <div class="inv-grid-2" style="margin-bottom:10px;">
+      <div>
+        <label class="field-label" for="pdfp-cmp-a">Original PDF (A)</label>
+        <input id="pdfp-cmp-a" class="input" type="file" accept="application/pdf,.pdf" />
+      </div>
+      <div>
+        <label class="field-label" for="pdfp-cmp-b">Modified PDF (B)</label>
+        <input id="pdfp-cmp-b" class="input" type="file" accept="application/pdf,.pdf" />
+      </div>
+    </div>
+    <pre id="pdfp-cmp-out" class="code-pre" style="min-height:110px;">Select two PDFs to compare extracted page text line-by-line locally…</pre>
+  </div>
 </div>
 
 <!-- TAB 3: Header/Footer, Bates Numbering, Flatten & Interleave -->
@@ -147,6 +165,7 @@ function buildPdfProHtml() {
         <select id="pdfp-lay-mode" class="select">
           <option value="2-up" selected>2-Up (2 pages side-by-side per landscape A4)</option>
           <option value="4-up">4-Up (2×2 pages per portrait A4)</option>
+          <option value="booklet">Booklet Imposition (Saddle-Stitch Landscape A4)</option>
           <option value="resize-a4">Resize All Pages → Uniform A4</option>
           <option value="resize-letter">Resize All Pages → Uniform US Letter</option>
           <option value="margins-20">Add 20mm Printable Binding Margins</option>
@@ -317,6 +336,61 @@ export function initPdfStudioPro(getSharedDoc) {
 
   metaScrubBtn.addEventListener('click', () => exportMetadataPdf(true));
   metaSaveBtn.addEventListener('click', () => exportMetadataPdf(false));
+
+  // PDF Compare (Text Diff between 2 PDFs)
+  const cmpA = document.getElementById('pdfp-cmp-a');
+  const cmpB = document.getElementById('pdfp-cmp-b');
+  const cmpRun = document.getElementById('pdfp-cmp-run');
+  const cmpOut = document.getElementById('pdfp-cmp-out');
+  let cmpBytesA = null, cmpBytesB = null;
+
+  const syncCmpReady = () => (cmpRun.disabled = !(cmpBytesA && cmpBytesB));
+  cmpA.addEventListener('change', async () => {
+    const f = cmpA.files?.[0];
+    cmpBytesA = f ? new Uint8Array(await f.arrayBuffer()) : null;
+    syncCmpReady();
+  });
+  cmpB.addEventListener('change', async () => {
+    const f = cmpB.files?.[0];
+    cmpBytesB = f ? new Uint8Array(await f.arrayBuffer()) : null;
+    syncCmpReady();
+  });
+
+  async function extractPdfLines(bytes) {
+    const pdfjs = await loadPdfJs();
+    const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+    const lines = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      const text = tc.items.map((it) => it.str || '').join(' ').replace(/\s+/g, ' ').trim();
+      lines.push(`[Page ${p}] ${text}`);
+    }
+    return lines;
+  }
+
+  cmpRun.addEventListener('click', async () => {
+    if (!cmpBytesA || !cmpBytesB) return;
+    cmpRun.disabled = true;
+    cmpOut.textContent = 'Extracting and comparing text locally…';
+    try {
+      const [linesA, linesB] = await Promise.all([extractPdfLines(cmpBytesA), extractPdfLines(cmpBytesB)]);
+      const setA = new Set(linesA);
+      const setB = new Set(linesB);
+      const removed = linesA.filter((l) => !setB.has(l)).map((l) => `- ${l}`);
+      const added = linesB.filter((l) => !setA.has(l)).map((l) => `+ ${l}`);
+      if (!removed.length && !added.length) {
+        cmpOut.textContent = `✓ Identical extracted text across all ${linesA.length} page(s).`;
+      } else {
+        cmpOut.textContent = `Pages: A=${linesA.length}, B=${linesB.length} · Removed: ${removed.length} · Added: ${added.length}\n\n${[...removed, ...added].join('\n')}`;
+      }
+      trackEvent('pdf_pro_compare');
+    } catch (err) {
+      cmpOut.textContent = `✕ Compare failed: ${err.message}`;
+    } finally {
+      syncCmpReady();
+    }
+  });
 
   blankRunBtn.addEventListener('click', async () => {
     if (!inspDoc) return;
@@ -528,6 +602,22 @@ export function initPdfStudioPro(getSharedDoc) {
         const pg = outDoc.addPage([W, H]);
         drawFit(pg, embedded[i], M, M, cw, ch);
         if (embedded[i + 1]) drawFit(pg, embedded[i + 1], M + cw + G, M, cw, ch);
+      }
+    } else if (mode === 'booklet') {
+      // Saddle-stitch booklet imposition on landscape A4 (pads to multiple of 4)
+      const W = 841.89, H = 595.28, M = 20, G = 14;
+      const cw = (W - M * 2 - G) / 2;
+      const ch = H - M * 2;
+      const total = Math.ceil(embedded.length / 4) * 4;
+      const getSlot = (n) => (n >= 1 && n <= embedded.length ? embedded[n - 1] : null);
+      for (let i = 0; i < total / 2; i++) {
+        const pg = outDoc.addPage([W, H]);
+        const leftIdx = i % 2 === 0 ? total - i : i + 1;
+        const rightIdx = i % 2 === 0 ? i + 1 : total - i;
+        const embL = getSlot(leftIdx);
+        const embR = getSlot(rightIdx);
+        if (embL) drawFit(pg, embL, M, M, cw, ch);
+        if (embR) drawFit(pg, embR, M + cw + G, M, cw, ch);
       }
     } else if (mode === '4-up') {
       const W = 595.28, H = 841.89, M = 24, G = 14;

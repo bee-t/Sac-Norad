@@ -1940,6 +1940,61 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'Social Size Presets, CSV Charts, PDF Booklet, Batch Duplicate Finder & QR Scanner work locally',
+          fn: async () => {
+            // 1. Social Media Exact-Size Cropper (Instagram Story 1080x1920)
+            ctx.doc.querySelector('.nav-link[data-route="image-optimizer"]').click();
+            ctx.doc.getElementById('img-tab-mock').click();
+            const socSample = await makePngFile(ctx.win, 'hero.png', 200, 120, '#0071e3', '#34c759');
+            dispatchFiles(ctx.win, ctx.doc.getElementById('imgsoc-file'), [socSample]);
+            await waitFor(() => !ctx.doc.getElementById('imgsoc-dl-png').disabled, 4000, 40, 'Social cropper rendered');
+            const socPreset = ctx.doc.getElementById('imgsoc-preset');
+            socPreset.value = '1080x1920';
+            socPreset.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assertEqual(ctx.doc.getElementById('imgsoc-canvas').width, 1080, 'IG Story width');
+            assertEqual(ctx.doc.getElementById('imgsoc-canvas').height, 1920, 'IG Story height');
+
+            // 2. CSV Vector Chart Maker & Dedupe
+            ctx.doc.querySelector('.nav-link[data-route="data-studio"]').click();
+            ctx.doc.getElementById('data-tab-csv').click();
+            ctx.doc.getElementById('data-csv-input').value = 'Month,Sales\nJan,100\nFeb,250\nJan,100';
+            ctx.doc.getElementById('csv-chart-run').click();
+            assert(ctx.doc.getElementById('csv-chart-preview').innerHTML.includes('<svg'), 'CSV Bar chart SVG rendered');
+            ctx.doc.getElementById('csv-dedupe-btn').click();
+            assertEqual(ctx.doc.getElementById('data-csv-output').value.split('\n').length, 3, 'CSV dedupe removed duplicate row');
+
+            // 3. PDF Booklet Imposition (4 pages -> 2 landscape A4 spreads)
+            ctx.doc.querySelector('.nav-link[data-route="pdf-studio"]').click();
+            ctx.doc.getElementById('pdf-tab-layout').click();
+            const pdf4 = await makeTestPdfFile(ctx.win, 'book.pdf', ['Page One', 'Page Two', 'Page Three', 'Page Four']);
+            dispatchFiles(ctx.win, ctx.doc.getElementById('pdfp-lay-file'), [pdf4]);
+            await waitFor(() => !ctx.doc.getElementById('pdfp-lay-run').disabled, 4000, 40, 'PDF booklet file loaded');
+            const layMode = ctx.doc.getElementById('pdfp-lay-mode');
+            layMode.value = 'booklet';
+            layMode.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            ctx.dl.clear();
+            ctx.doc.getElementById('pdfp-lay-run').click();
+            const bkOut = await ctx.dl.waitForDownload(10000);
+            const bkDoc = await ctx.win.PDFLib.PDFDocument.load(await bkOut.blob.arrayBuffer());
+            assertEqual(bkDoc.getPageCount(), 2, '4-page saddle-stitch booklet = 2 landscape sheets');
+
+            // 4. Batch Rename & SHA-256 Duplicate File Finder + Font Inspector mounted
+            ctx.doc.querySelector('.nav-link[data-route="compress-studio"]').click();
+            ctx.doc.getElementById('comp-tab-unzip').click();
+            const f1 = new ctx.win.File(['identical-bytes-123'], 'alpha.txt', { type: 'text/plain' });
+            const f2 = new ctx.win.File(['identical-bytes-123'], 'beta.txt', { type: 'text/plain' });
+            dispatchFiles(ctx.win, ctx.doc.getElementById('futil-files'), [f1, f2]);
+            await waitFor(
+              () => ctx.doc.getElementById('futil-out').textContent.includes('1 group(s)'),
+              4000,
+              40,
+              'SHA-256 duplicate finder detected duplicate pair'
+            );
+            assert(Boolean(ctx.doc.getElementById('font-file')), 'Font inspector mounted');
+            assert(Boolean(ctx.doc.getElementById('util-scan-cam')), 'QR/Barcode scanner mounted');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(
