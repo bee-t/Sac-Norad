@@ -783,6 +783,35 @@ function buildSuites(ctx) {
             assertEqual(mp3Out.filename, 'tone-440hz.mp3');
             assertEqual(mp3Out.blob.type, 'audio/mpeg');
             assert(mp3Out.blob.size > 1500, `MP3 output too small: ${mp3Out.blob.size}`);
+
+            // Wave 5: Audio FX (Reverse + Speed -> WAV), Tone Synth WAV & Pure-JS Animated GIF89a
+            ctx.doc.getElementById('aud-tab-fx').click();
+            await waitFor(() => !ctx.doc.getElementById('audfx-export').disabled, 4000, 40, 'Audio FX ready');
+            ctx.doc.getElementById('audfx-rev').checked = true;
+            ctx.doc.getElementById('audfx-spd').value = '1.5';
+            ctx.dl.clear();
+            ctx.doc.getElementById('audfx-export').click();
+            const fxWav = await ctx.dl.waitForDownload(6000);
+            assertEqual(fxWav.filename, 'sac-norad-fx-audio.wav');
+            assert(fxWav.blob.size > 1000, 'Audio FX WAV output');
+
+            ctx.doc.getElementById('aud-tab-synth').click();
+            ctx.dl.clear();
+            ctx.doc.getElementById('synth-wav').click();
+            const toneWav = await ctx.dl.waitForDownload(6000);
+            assert(toneWav.filename.endsWith('.wav') && toneWav.blob.size > 40000, 'Synthesized 3s WAV output');
+
+            ctx.doc.getElementById('aud-tab-video').click();
+            const f1 = await makePngFile(ctx.win, 'f1.png', 120, 80, '#0071e3', '#38bdf8');
+            const f2 = await makePngFile(ctx.win, 'f2.png', 120, 80, '#f97316', '#ec4899');
+            dispatchFiles(ctx.win, ctx.doc.getElementById('gif-files'), [f1, f2]);
+            await waitFor(() => !ctx.doc.getElementById('gif-make').disabled, 4000, 40, 'GIF frames ready');
+            ctx.dl.clear();
+            ctx.doc.getElementById('gif-make').click();
+            const gifOut = await ctx.dl.waitForDownload(8000);
+            assertEqual(gifOut.filename, 'sac-norad-animation.gif');
+            const gifBytes = new Uint8Array(await gifOut.blob.arrayBuffer());
+            assertEqual(String.fromCharCode(...gifBytes.slice(0, 6)), 'GIF89a', 'GIF89a header');
           },
         },
         {
@@ -1869,8 +1898,11 @@ function buildSuites(ctx) {
 
             ctx.doc.querySelector('.nav-link[data-route="screen-recorder"]').click();
             const recMode = ctx.doc.getElementById('rec-mode');
+            recMode.value = 'webcam-mic';
+            assertEqual(recMode.value, 'webcam-mic', 'Webcam mode switch');
             recMode.value = 'mic-only';
             assertEqual(recMode.value, 'mic-only', 'Recorder mode switch');
+            assert(Boolean(ctx.doc.getElementById('cam-open-btn')), 'Webcam Photo Booth mounted');
             assert(!ctx.doc.getElementById('rec-start-btn').disabled, 'Recorder start button should be enabled');
           },
         },

@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=42" />
+  <link rel="stylesheet" href="./css/styles.css?v=43" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=42"></script>
+  <script type="module" src="./js/app.js?v=43"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -1219,10 +1219,20 @@
       <div class="container workspace">
         <div class="tool-header">
           <div class="tool-eyebrow rose">Media</div>
-          <h1 class="tool-title">Audio Studio</h1>
-          <p class="tool-subtitle">Extract audio from videos or convert music &amp; voice memos to MP3 or lossless WAV with waveform trimming.</p>
+          <h1 class="tool-title">Audio &amp; Video Lab</h1>
+          <p class="tool-subtitle">Extract &amp; trim audio, change speed/volume/reverse/join tracks, synthesize tones/noise/metronome, inspect video frames, and build animated GIFs locally.</p>
         </div>
 
+        <div class="comp-tabs-wrap" style="max-width:780px;">
+          <div class="segmented data-segmented">
+            <button type="button" id="aud-tab-trim" class="active">Extract &amp; Trim</button>
+            <button type="button" id="aud-tab-fx">Audio FX &amp; Joiner</button>
+            <button type="button" id="aud-tab-synth">Tones, Noise &amp; Metronome</button>
+            <button type="button" id="aud-tab-video">Video Frames &amp; GIF</button>
+          </div>
+        </div>
+
+        <div id="aud-pane-trim">
         <div id="audio-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop audio or video file">
           <div class="dropzone-main">
             <div class="dropzone-icon rose">
@@ -1361,6 +1371,9 @@
             </div>
           </aside>
         </div>
+        </div>
+
+        <div id="aud-pro-host"></div>
       </div>
     </section>
 
@@ -3562,6 +3575,7 @@ document.getElementById('btn').onclick = (e) => {
               <select id="rec-mode" class="select" style="width:auto;" aria-label="Recording mode">
                 <option value="screen-mic" selected>Screen + Microphone</option>
                 <option value="screen-only">Screen Only (with tab audio)</option>
+                <option value="webcam-mic">Webcam + Microphone</option>
                 <option value="mic-only">Microphone Audio Only</option>
               </select>
               <span id="rec-status-badge" class="badge badge-neutral">Ready</span>
@@ -3588,6 +3602,8 @@ document.getElementById('btn').onclick = (e) => {
             <video id="rec-result-video" class="rec-video" controls playsinline></video>
           </div>
         </div>
+
+        <div id="rec-webcam-host" style="margin-top:20px;max-width:860px;margin-left:auto;margin-right:auto;"></div>
       </div>
     </section>
 

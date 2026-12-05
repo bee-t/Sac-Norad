@@ -70,6 +70,16 @@ export function initScreenRecorder() {
         const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
         streams.push(mic);
         combinedStream = mic;
+      } else if (mode === 'webcam-mic') {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          showToast('Webcam capture is unavailable here.');
+          return;
+        }
+        const cam = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        streams.push(cam);
+        combinedStream = cam;
+        liveVideo.srcObject = cam;
+        liveVideo.classList.remove('hidden');
       } else {
         if (!navigator.mediaDevices?.getDisplayMedia) {
           showToast('Screen capture requires a desktop browser on HTTPS or localhost.');
@@ -211,4 +221,59 @@ export function initScreenRecorder() {
     const file = new File([outputBlob], outputName, { type: outputBlob.type || 'video/webm' });
     await handoffFile('audio-studio', file, 'screen-recorder');
   });
+
+  // Local Webcam Photo Booth (Snap PNG directly in browser)
+  const camHost = document.getElementById('rec-webcam-host');
+  if (camHost) {
+    camHost.innerHTML = `
+      <div class="panel-elevated">
+        <div class="toolbar-row">
+          <h2 class="panel-title" style="margin:0;">Webcam Photo Booth (Local Snapshot)</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="cam-open-btn" class="btn btn-secondary btn-sm">Open Camera</button>
+            <button type="button" id="cam-snap-btn" class="btn btn-primary btn-sm" disabled>Snap Photo PNG</button>
+            <button type="button" id="cam-stop-btn" class="btn btn-ghost btn-sm" disabled>Close</button>
+          </div>
+        </div>
+        <video id="cam-video" class="rec-video hidden" autoplay playsinline muted></video>
+      </div>
+    `;
+    const openBtn = document.getElementById('cam-open-btn');
+    const snapBtn = document.getElementById('cam-snap-btn');
+    const closeBtn = document.getElementById('cam-stop-btn');
+    const camVideo = document.getElementById('cam-video');
+    let camStream = null;
+
+    const stopCam = () => {
+      if (camStream) camStream.getTracks().forEach((t) => t.stop());
+      camStream = null;
+      camVideo.srcObject = null;
+      camVideo.classList.add('hidden');
+      snapBtn.disabled = true;
+      closeBtn.disabled = true;
+    };
+
+    openBtn.addEventListener('click', async () => {
+      if (!navigator.mediaDevices?.getUserMedia) return showToast('Webcam unavailable in this browser');
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        camVideo.srcObject = camStream;
+        camVideo.classList.remove('hidden');
+        snapBtn.disabled = false;
+        closeBtn.disabled = false;
+      } catch {
+        showToast('Camera permission denied');
+      }
+    });
+    snapBtn.addEventListener('click', () => {
+      if (!camStream || !camVideo.videoWidth) return;
+      const c = document.createElement('canvas');
+      c.width = camVideo.videoWidth;
+      c.height = camVideo.videoHeight;
+      c.getContext('2d').drawImage(camVideo, 0, 0);
+      c.toBlob((b) => b && downloadBlob(b, `sac-norad-webcam-${Date.now()}.png`), 'image/png');
+      trackEvent('webcam_snapshot');
+    });
+    closeBtn.addEventListener('click', stopCam);
+  }
 }

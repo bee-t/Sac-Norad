@@ -170,11 +170,47 @@ const COMMANDS = [
   },
   {
     id: 'audio-studio',
-    title: 'Audio Studio — Extract from Video & Trim',
+    title: 'Audio & Video Lab — Extract, Trim, MP3 / WAV',
     desc: 'Pull audio from MP4/MOV/WebM videos, trim on waveform, export MP3/WAV',
     kicker: 'Media',
     keywords: 'mp3 wav mp4 video extract audio convert music voice trim fade',
-    action: (nav) => nav('audio-studio'),
+    action: (nav) => {
+      nav('audio-studio');
+      document.getElementById('aud-tab-trim')?.click();
+    },
+  },
+  {
+    id: 'audio-fx-joiner',
+    title: 'Audio FX (Speed, Volume, Reverse, Normalize) & Joiner',
+    desc: 'Change speed/pitch, reverse, normalize peak, trim silence & merge audio tracks to WAV',
+    kicker: 'Media',
+    keywords: 'audio speed pitch volume reverse normalize remove silence join merge concatenate spectrogram wav',
+    action: (nav) => {
+      nav('audio-studio');
+      document.getElementById('aud-tab-fx')?.click();
+    },
+  },
+  {
+    id: 'audio-synth-metronome',
+    title: 'Tone Generator, White/Pink Noise, Binaural & Metronome',
+    desc: 'Synthesize sine/square/saw waves, binaural alpha beats, focus noise, BPM metronome & DTMF',
+    kicker: 'Media',
+    keywords: 'tone generator frequency sweep white noise pink noise brown noise binaural beats metronome bpm dtmf keypad',
+    action: (nav) => {
+      nav('audio-studio');
+      document.getElementById('aud-tab-synth')?.click();
+    },
+  },
+  {
+    id: 'video-frames-gif',
+    title: 'Video Frame Extractor, Thumbnail Sheet & Animated GIF Maker',
+    desc: 'Inspect video resolution/duration, capture HD PNG frames, 6-frame sheets & encode GIF89a',
+    kicker: 'Media',
+    keywords: 'video inspector frames capture screenshot thumbnail contact sheet gif maker animated gif89a',
+    action: (nav) => {
+      nav('audio-studio');
+      document.getElementById('aud-tab-video')?.click();
+    },
   },
   {
     id: 'qr-studio',
@@ -271,10 +307,10 @@ const COMMANDS = [
   },
   {
     id: 'screen-recorder',
-    title: 'Screen & Mic Recorder',
-    desc: 'Record screen, tab, window, or voice memo locally with zero uploads',
+    title: 'Screen, Webcam & Mic Recorder + Photo Booth',
+    desc: 'Record screen, tab, webcam, or voice memo & snap local webcam PNG photos with zero uploads',
     kicker: 'Media',
-    keywords: 'screen record recorder video capture mic voice memo loom webm',
+    keywords: 'screen record recorder webcam camera photo snapshot video capture mic voice memo loom webm',
     action: (nav) => nav('screen-recorder'),
   },
   {

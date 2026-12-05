@@ -10,6 +10,7 @@ import {
   trackEvent,
 } from '../utils.js';
 import { registerToolLoader } from '../handoff.js';
+import { initAudioStudioPro } from './audioStudioPro.js';
 
 export function initAudioStudio() {
   const dropzone = document.getElementById('audio-dropzone');
@@ -497,4 +498,6 @@ export function initAudioStudio() {
   registerToolLoader('audio-studio', (files) => {
     if (files[0]) return loadMediaFile(files[0]);
   });
+
+  initAudioStudioPro(() => audioBuffer);
 }
