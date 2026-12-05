@@ -672,6 +672,8 @@ export function initDataStudio() {
   const mdCopyHtml = document.getElementById('data-md-copy-html');
   const mdDlHtml = document.getElementById('data-md-dl-html');
   const mdPrintPdf = document.getElementById('data-md-print-pdf');
+  const mdTocBtn = document.getElementById('data-md-toc');
+  const mdFromHtmlBtn = document.getElementById('data-md-from-html');
 
   function syncMarkdown() {
     if (!mdInput || !mdPreview) return;
@@ -689,6 +691,46 @@ export function initDataStudio() {
   if (mdInput) {
     mdInput.addEventListener('input', syncMarkdown);
     syncMarkdown();
+  }
+  if (mdTocBtn && mdInput) {
+    mdTocBtn.addEventListener('click', () => {
+      const headings = [];
+      for (const line of mdInput.value.split(/\r?\n/)) {
+        const m = line.match(/^(#{1,3})\s+(.+)$/);
+        if (m) {
+          const slug = m[2].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+          headings.push(`${'  '.repeat(m[1].length - 1)}- [${m[2].trim()}](#${slug})`);
+        }
+      }
+      if (!headings.length) {
+        showToast('No # headings found to build TOC');
+        return;
+      }
+      mdInput.value = `## Table of Contents\n\n${headings.join('\n')}\n\n${mdInput.value}`;
+      syncMarkdown();
+      showToast(`Inserted TOC (${headings.length} headings)`);
+    });
+  }
+  if (mdFromHtmlBtn && mdInput) {
+    mdFromHtmlBtn.addEventListener('click', () => {
+      const md = mdInput.value
+        .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '# $1\n\n')
+        .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, '## $1\n\n')
+        .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, '### $1\n\n')
+        .replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
+        .replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*')
+        .replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, '`$1`')
+        .replace(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)')
+        .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '- $1\n')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/p>/gi, '\n\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+      mdInput.value = md;
+      syncMarkdown();
+      showToast('Converted HTML → Markdown');
+    });
   }
   if (mdCopyHtml) {
     mdCopyHtml.addEventListener('click', async () => {

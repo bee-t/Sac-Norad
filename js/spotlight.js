@@ -334,10 +334,10 @@ const COMMANDS = [
   },
   {
     id: 'dev-text-case',
-    title: 'Text Utilities, Whitespace View & 12 Case Converters',
-    desc: 'camelCase, snake_case, kebab-case, slugify, sort, deduplicate, whitespace visualizer & extractors',
+    title: 'Text, 12 Case Converters, Fancy Unicode & X Thread Splitter',
+    desc: 'camelCase, snake_case, 9 fancy Unicode fonts, Find/Replace, Lorem Ipsum, Social Counters & Thread Splitter',
     kicker: 'Developer',
-    keywords: 'case converter camelcase pascalcase snakecase kebabcase constantcase titlecase slugify sort deduplicate strip html extract emails urls whitespace visualizer word counter',
+    keywords: 'case converter camelcase snakecase kebabcase fancy text bold italic cursive bubble upside down small caps find replace lorem ipsum hashtags mentions social character counter twitter x thread splitter',
     action: (nav) => {
       nav('dev-studio');
       document.getElementById('dev-tab-text')?.click();
@@ -356,10 +356,10 @@ const COMMANDS = [
   },
   {
     id: 'color-cron',
-    title: 'WCAG Contrast, CSS Calculators (px/rem/clamp) & Cron',
-    desc: 'WCAG AA/AAA contrast, px↔rem, fluid clamp(), viewport, grid, golden ratio & cron schedules',
-    kicker: 'Developer',
-    keywords: 'color contrast wcag hex rgb hsl px to rem clamp generator viewport grid golden ratio cron schedule explainer',
+    title: 'CSS Studio (Gradients, Glass, Shadows, SVG) & WCAG Contrast',
+    desc: 'Gradients, Glassmorphism, Shadows, Blobs, Patterns, Color Harmonies, Type Scale, SVG Optimizer & Cron',
+    kicker: 'Design',
+    keywords: 'color contrast wcag palette harmony gradient glassmorphism box shadow text shadow blob border radius css pattern neubrutalism type scale svg optimizer svg to png px to rem clamp cron',
     action: (nav) => {
       nav('dev-studio');
       document.getElementById('dev-tab-color')?.click();

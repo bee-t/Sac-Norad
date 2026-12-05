@@ -2,6 +2,8 @@ import { formatBytes, showToast, bindDropzone, trackEvent } from '../utils.js';
 import { initDevStudioExtra } from './devStudioExtra.js';
 import { initDevStudioPro } from './devStudioPro.js';
 import { initDevStudioAssets } from './devStudioAssets.js';
+import { initDesignCssPro } from './designCssPro.js';
+import { initTextSocialPro } from './textSocialPro.js';
 
 function encodeBase64Utf8(str) {
   const bytes = new TextEncoder().encode(str);
@@ -850,6 +852,8 @@ export function initDevStudio() {
   initDevStudioExtra();
   initDevStudioPro();
   initDevStudioAssets();
+  initDesignCssPro();
+  initTextSocialPro();
 
   // =========================================================================
   // TAB 9: WCAG Color Contrast / HEX-RGB-HSL Converter & Cron Explainer

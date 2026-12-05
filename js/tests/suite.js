@@ -1384,6 +1384,11 @@ function buildSuites(ctx) {
             mdIn.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
             assert(ctx.doc.getElementById('data-md-preview').innerHTML.includes('<h1>Hello</h1>'), 'Markdown H1 missing');
             assert(ctx.doc.getElementById('data-md-preview').innerHTML.includes('<strong>Bold</strong>'), 'Markdown bold missing');
+            ctx.doc.getElementById('data-md-toc').click();
+            assert(mdIn.value.includes('## Table of Contents') && mdIn.value.includes('#hello'), 'Markdown TOC generator');
+            mdIn.value = '<h2>Title</h2><p><b>Strong</b></p>';
+            ctx.doc.getElementById('data-md-from-html').click();
+            assert(mdIn.value.includes('## Title') && mdIn.value.includes('**Strong**'), 'HTML -> Markdown converter');
           },
         },
         {
@@ -1727,6 +1732,21 @@ function buildSuites(ctx) {
             const phSvg = await ctx.dl.waitForDownload(5000);
             assert(phSvg.filename.endsWith('.svg'), 'Placeholder SVG download');
             assert((await phSvg.blob.text()).includes('640 × 360'), 'Placeholder SVG dimensions');
+
+            // Wave 4: Visual CSS Studio, Color Harmony, Type Scale, SVG Optimizer & Fancy Text / Thread Splitter
+            ctx.doc.getElementById('dev-tab-color').click();
+            assert(ctx.doc.getElementById('cssg-out').textContent.includes('linear-gradient'), 'CSS Gradient generator');
+            assertEqual(ctx.doc.querySelectorAll('#pal-swatches .img-swatch-chip').length, 7, 'Color harmony 7 swatches');
+            assert(ctx.doc.getElementById('ts-out').textContent.includes('h1'), 'Type scale output');
+            const svgBefore = ctx.doc.getElementById('svg-in').value.length;
+            ctx.doc.getElementById('svg-opt-btn').click();
+            assert(ctx.doc.getElementById('svg-in').value.length < svgBefore, 'SVG Optimizer reduced bytes');
+
+            ctx.doc.getElementById('dev-tab-text').click();
+            assertEqual(ctx.doc.querySelectorAll('#txtp-fancy-grid .dev-case-card').length, 9, '9 Fancy Unicode cards');
+            ctx.doc.getElementById('txtp-lorem').click();
+            ctx.doc.getElementById('txtp-thread-btn').click();
+            assert(ctx.doc.getElementById('txtp-thread-out').textContent.includes('1/2 '), 'X Thread splitter');
           },
         },
       ],

@@ -1,6 +1,6 @@
 // Sac-Norad Service Worker — Full Offline PWA Support (sac-norad.net)
 
-const APP_CACHE = 'sac-norad-app-v37';
+const APP_CACHE = 'sac-norad-app-v38';
 const CDN_CACHE = 'sac-norad-cdn-v1';
 
 const APP_ASSETS = [
@@ -12,9 +12,9 @@ const APP_ASSETS = [
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './css/styles.css',
-  './css/styles.css?v=41',
+  './css/styles.css?v=42',
   './js/app.js',
-  './js/app.js?v=41',
+  './js/app.js?v=42',
   './js/i18n.js',
   './js/i18nDeep.js',
   './js/studioRail.js',
@@ -42,6 +42,8 @@ const APP_ASSETS = [
   './js/tools/devStudioExtra.js',
   './js/tools/devStudioPro.js',
   './js/tools/devStudioAssets.js',
+  './js/tools/designCssPro.js',
+  './js/tools/textSocialPro.js',
   './js/tools/qrStudio.js',
   './js/tools/calcEngine.js',
   './js/tools/utilitiesPro.js',
