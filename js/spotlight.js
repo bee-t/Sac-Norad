@@ -567,6 +567,7 @@ export function initSpotlightAndUniversalDrop(navigate) {
   }
 
   if (triggerBtn) triggerBtn.addEventListener('click', openSpotlight);
+  document.getElementById('hero-explore-spotlight')?.addEventListener('click', openSpotlight);
 
   modal.addEventListener('click', (e) => {
     if (e.target === modal) closeSpotlight();
