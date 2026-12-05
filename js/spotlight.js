@@ -36,10 +36,10 @@ const COMMANDS = [
   },
   {
     id: 'dev-studio',
-    title: 'Dev Studio — 55+ Developer Utilities',
-    desc: 'Encoders (Base64/Hex/Base32/Morse), JWT HS256, Regex, SHA/UUIDv7/NanoID, cURL, SQL, Case, CIDR & chmod',
+    title: 'Dev Studio — 130+ Developer Utilities',
+    desc: 'Encoders, Base/ASCII/Unicode, JWT/TOTP/SSH Keys, Regex, SHA/Hex, cURL/HTTP, SQL/Schema, Case, CIDR/IPv6, Git, Playground & Dev Assets',
     kicker: 'Developer',
-    keywords: 'base64 url html hex binary base32 unicode rot13 morse encode decode jwt hs256 token regex regexp sha1 sha256 sha384 sha512 hash checksum uuid uuid7 nanoid secret unix timestamp',
+    keywords: 'base64 url html hex binary base32 ascii octal codepoint number base unicode table rot13 morse encode decode jwt hs256 totp 2fa rsa ssh keypair regex split sha1 sha256 sha384 sha512 hash hex viewer uuid uuid7 nanoid secret unix timestamp',
     action: (nav) => nav('dev-studio'),
   },
   {
@@ -159,11 +159,22 @@ const COMMANDS = [
     },
   },
   {
-    id: 'dev-http-curl',
-    title: 'URL Tracking Cleaner, UTM Builder & cURL → fetch',
-    desc: 'Strip utm_/fbclid trackers, build UTM links, convert cURL to fetch/axios & search HTTP/MIME',
+    id: 'dev-auth-keys',
+    title: 'JWT Sign/Inspect, TOTP 2FA & RSA / SSH Keypair',
+    desc: 'Decode & sign HS256 JWTs, generate 6-digit TOTP codes & Web Crypto RSA/ECDSA/SSH keys',
     kicker: 'Developer',
-    keywords: 'url parser strip tracking utm fbclid gclid builder curl fetch axios http status code mime type',
+    keywords: 'jwt decode sign verify hs256 totp 2fa authenticator rsa ecdsa ssh keypair pem public private key',
+    action: (nav) => {
+      nav('dev-studio');
+      document.getElementById('dev-tab-jwt')?.click();
+    },
+  },
+  {
+    id: 'dev-http-curl',
+    title: 'URL Cleaner, cURL / HTTPie, Live Fetch & User-Agent',
+    desc: 'Strip utm_/fbclid trackers, build queries, convert cURL/HTTPie, test fetch() & parse UA',
+    kicker: 'Developer',
+    keywords: 'url parser strip tracking utm fbclid gclid query string builder curl fetch axios httpie http client headers status code mime type user agent browser info',
     action: (nav) => {
       nav('dev-studio');
       document.getElementById('dev-tab-http')?.click();
@@ -171,10 +182,10 @@ const COMMANDS = [
   },
   {
     id: 'dev-code-sql',
-    title: 'SQL Formatter, JSON → TypeScript & XML/CSS',
-    desc: 'Format/minify SQL & CSS, generate TypeScript interfaces, flatten JSON, run JSON Path & format XML',
+    title: 'SQL / HTML / XML / CSS, JSON Schema & SQL INSERT',
+    desc: 'Format/minify SQL/HTML/XML/CSS, CSV/JSON → SQL INSERT, SQL IN(), JSON → TypeScript & Schema',
     kicker: 'Developer',
-    keywords: 'sql format minify json to typescript interface flatten unflatten jsonpath xml css beautify',
+    keywords: 'sql format minify insert in clause csv to sql json to sql typescript schema escape unescape flatten unflatten jsonpath html xml css beautify',
     action: (nav) => {
       nav('dev-studio');
       document.getElementById('dev-tab-code')?.click();
@@ -182,10 +193,10 @@ const COMMANDS = [
   },
   {
     id: 'dev-text-case',
-    title: 'Text Utilities & 12 Live Case Converters',
-    desc: 'camelCase, snake_case, kebab-case, slugify, sort, deduplicate, strip HTML & extract emails/URLs',
+    title: 'Text Utilities, Whitespace View & 12 Case Converters',
+    desc: 'camelCase, snake_case, kebab-case, slugify, sort, deduplicate, whitespace visualizer & extractors',
     kicker: 'Developer',
-    keywords: 'case converter camelcase pascalcase snakecase kebabcase constantcase titlecase slugify sort deduplicate strip html extract emails urls word counter',
+    keywords: 'case converter camelcase pascalcase snakecase kebabcase constantcase titlecase slugify sort deduplicate strip html extract emails urls whitespace visualizer word counter',
     action: (nav) => {
       nav('dev-studio');
       document.getElementById('dev-tab-text')?.click();
@@ -193,10 +204,10 @@ const COMMANDS = [
   },
   {
     id: 'dev-net-unix',
-    title: 'CIDR Subnet, chmod, SemVer & Key Inspector',
-    desc: 'IPv4 CIDR subnet calculator, Unix chmod 755 permissions, SemVer compare & keyboard event tester',
+    title: 'CIDR Split, IPv4/IPv6, chmod, SemVer & Key Inspector',
+    desc: 'Subnet/CIDR splitter, IP range → CIDR, IPv6 expand/compress, chmod 755, SemVer & keyboard tester',
     kicker: 'Developer',
-    keywords: 'cidr subnet ipv4 netmask broadcast chmod unix permissions 755 semver version compare keyboard keycode event inspector',
+    keywords: 'cidr subnet splitter ipv4 range ipv6 expand compress netmask broadcast chmod unix permissions 755 semver version compare keyboard keycode event inspector',
     action: (nav) => {
       nav('dev-studio');
       document.getElementById('dev-tab-net')?.click();
@@ -204,13 +215,46 @@ const COMMANDS = [
   },
   {
     id: 'color-cron',
-    title: 'Color Contrast (WCAG) & Cron Explainer',
-    desc: 'Check WCAG AA/AAA color contrast, HEX/RGB/HSL, and decode cron schedules',
+    title: 'WCAG Contrast, CSS Calculators (px/rem/clamp) & Cron',
+    desc: 'WCAG AA/AAA contrast, px↔rem, fluid clamp(), viewport, grid, golden ratio & cron schedules',
     kicker: 'Developer',
-    keywords: 'color contrast wcag hex rgb hsl cron schedule explainer',
+    keywords: 'color contrast wcag hex rgb hsl px to rem clamp generator viewport grid golden ratio cron schedule explainer',
     action: (nav) => {
       nav('dev-studio');
       document.getElementById('dev-tab-color')?.click();
+    },
+  },
+  {
+    id: 'dev-git-mock',
+    title: 'Git Helpers (.gitignore, Commits) & Mock Data (JSON/CSV/SQL)',
+    desc: 'Generate .gitignore, conventional commits, branch slugs, GitHub URLs & realistic mock rows',
+    kicker: 'Developer',
+    keywords: 'git gitignore conventional commit branch name github url parser cheat sheet mock data json csv sql fake generator',
+    action: (nav) => {
+      nav('dev-studio');
+      document.getElementById('dev-tab-git')?.click();
+    },
+  },
+  {
+    id: 'dev-playground',
+    title: 'Live HTML / CSS / JS Playground & HTML → PDF',
+    desc: 'Run sandboxed HTML/CSS/JS with console capture, download .html or print to PDF',
+    kicker: 'Developer',
+    keywords: 'html css js javascript playground sandbox live preview console html to pdf',
+    action: (nav) => {
+      nav('dev-studio');
+      document.getElementById('dev-tab-play')?.click();
+    },
+  },
+  {
+    id: 'dev-assets',
+    title: 'Code-to-Image, Favicon (.ico), OG Image & Sprite Sheet',
+    desc: 'Code PNG screenshots, 1200×630 OG cards, placeholders, favicon.ico/App Icon ZIP, Image→Base64 & sprites',
+    kicker: 'Developer',
+    keywords: 'code to image carbon ray screenshot favicon ico app icon zip og image meta social placeholder svg png image to base64 data uri sprite sheet css',
+    action: (nav) => {
+      nav('dev-studio');
+      document.getElementById('dev-tab-assets')?.click();
     },
   },
   {

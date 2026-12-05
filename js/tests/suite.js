@@ -1436,6 +1436,132 @@ function buildSuites(ctx) {
             assert(ctx.doc.getElementById('dev-sv-out').textContent.includes('1.4.2-beta.1  <  1.4.2'), 'SemVer prerelease compare');
           },
         },
+        {
+          name: 'Dev Studio 134/134 Pro & Assets: Base/Unicode, TOTP/ECDSA, Hex Dump, HTTPie/Headers, SQL INSERT/Schema, IPv6, CSS Calc, Git/Mock, Playground & Favicon .ico',
+          fn: async () => {
+            ctx.doc.querySelector('.nav-link[data-route="dev-studio"]').click();
+
+            // Tab 1: ASCII Decimal + Number Base + Unicode/ASCII Table
+            ctx.doc.getElementById('dev-tab-codec').click();
+            ctx.doc.getElementById('dev-codec-in').value = 'AB';
+            ctx.doc.getElementById('dev-codec-extra').value = 'ascii';
+            ctx.doc.getElementById('dev-extra-enc').click();
+            assertEqual(ctx.doc.getElementById('dev-codec-out').value, '65 66', 'ASCII decimal encode');
+            const bDec = ctx.doc.getElementById('dev-base-dec');
+            bDec.value = '42';
+            bDec.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assertEqual(ctx.doc.getElementById('dev-base-hex').value, '2A', 'Number base Hex');
+            assertEqual(ctx.doc.getElementById('dev-base-bin').value, '101010', 'Number base Binary');
+            ctx.doc.getElementById('dev-ascii-toggle').click();
+            assert(ctx.doc.getElementById('dev-uni-out').textContent.includes('0x41'), 'ASCII table toggle');
+
+            // Tab 2: TOTP 6-digit + Web Crypto ECDSA P-256 keypair
+            ctx.doc.getElementById('dev-tab-jwt').click();
+            await waitFor(
+              () => /^\d{3} \d{3}$/.test(ctx.doc.getElementById('dev-totp-code').textContent.trim()),
+              4000,
+              40,
+              'TOTP 6-digit code'
+            );
+            ctx.doc.getElementById('dev-key-algo').value = 'ecdsa-p256';
+            ctx.doc.getElementById('dev-key-gen').click();
+            await waitFor(
+              () => ctx.doc.getElementById('dev-key-pub').value.includes('BEGIN PUBLIC KEY'),
+              6000,
+              50,
+              'ECDSA PEM keypair generated'
+            );
+
+            // Tab 3 & 4: Regex Splitter + Hex Dump Viewer
+            ctx.doc.getElementById('dev-tab-regex').click();
+            ctx.doc.getElementById('dev-rx-pattern').value = ',\\s*';
+            ctx.doc.getElementById('dev-rx-text').value = 'one, two, three';
+            ctx.doc.getElementById('dev-rx-split').click();
+            assertEqual(JSON.parse(ctx.doc.getElementById('dev-rx-split-out').textContent).length, 3, 'Regex split count');
+            ctx.doc.getElementById('dev-tab-hash').click();
+            assert(ctx.doc.getElementById('dev-hexview-out').textContent.includes('00000000'), 'Hex dump viewer offset');
+
+            // Tab 5: HTTPie + Headers Search + Request Builder -> cURL + UA
+            ctx.doc.getElementById('dev-tab-http').click();
+            const curlTarget = ctx.doc.getElementById('dev-curl-target');
+            curlTarget.value = 'httpie';
+            curlTarget.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assert(ctx.doc.getElementById('dev-curl-out').textContent.includes('http POST '), 'cURL -> HTTPie');
+            const httpSearch = ctx.doc.getElementById('dev-http-search');
+            httpSearch.value = 'cache-control';
+            httpSearch.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(ctx.doc.getElementById('dev-http-results').textContent.includes('Cache-Control'), 'HTTP Header lookup');
+            ctx.doc.getElementById('dev-req-tocurl').click();
+            assert(ctx.doc.getElementById('dev-req-out').textContent.includes('curl -X GET'), 'Request Builder -> cURL');
+            assert(ctx.doc.getElementById('dev-ua-out').textContent.includes('Viewport:'), 'Browser/UA Info');
+
+            // Tab 6: CSV->SQL INSERT, SQL IN(), JSON Schema, HTML Minify
+            ctx.doc.getElementById('dev-tab-code').click();
+            const codeIn = ctx.doc.getElementById('dev-code-in');
+            const codeOut = ctx.doc.getElementById('dev-code-out');
+            codeIn.value = 'name,age\nAino,29';
+            ctx.doc.getElementById('dev-jpath-in').value = 'members';
+            ctx.doc.getElementById('dev-sql-insert').click();
+            assert(codeOut.value.includes("INSERT INTO members (name, age) VALUES ('Aino', 29);"), 'CSV -> SQL INSERT');
+            codeIn.value = 'alpha\nbeta';
+            ctx.doc.getElementById('dev-sql-in').click();
+            assertEqual(codeOut.value, "('alpha', 'beta')", 'SQL IN clause');
+            codeIn.value = '{"ok":true,"count":3}';
+            ctx.doc.getElementById('dev-json-schema').click();
+            assert(codeOut.value.includes('draft/2020-12/schema'), 'JSON Schema generator');
+            codeIn.value = '<div>  <span>hi</span>  </div>';
+            ctx.doc.getElementById('dev-html-min').click();
+            assertEqual(codeOut.value, '<div><span>hi</span></div>', 'HTML minify');
+
+            // Tab 7: Whitespace Visualizer
+            ctx.doc.getElementById('dev-tab-text').click();
+            ctx.doc.getElementById('dev-txt-in').value = 'a b';
+            ctx.doc.getElementById('dev-txt-ws').click();
+            assert(ctx.doc.getElementById('dev-txt-ws-out').textContent.includes('a·b'), 'Whitespace visualizer');
+
+            // Tab 8: CIDR Splitter, IP Range -> CIDR & IPv6 Expand
+            ctx.doc.getElementById('dev-tab-net').click();
+            const splitSel = ctx.doc.getElementById('dev-cidr-split');
+            splitSel.value = '26';
+            splitSel.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            assert(ctx.doc.getElementById('dev-cidr-out').textContent.includes('4 blocks'), 'CIDR /24 -> /26 split');
+            assert(ctx.doc.getElementById('dev-iprange-out').textContent.includes('192.168.1.0/24'), 'IP Range -> CIDR');
+            assert(ctx.doc.getElementById('dev-ipv6-out').textContent.includes('2001:0db8:0000:0000:0000:0000:0000:0001'), 'IPv6 expand');
+
+            // Tab 9: CSS Calculators (px->rem, clamp, golden ratio)
+            ctx.doc.getElementById('dev-tab-color').click();
+            const calcTxt = ctx.doc.getElementById('dev-css-calc-out').textContent;
+            assert(calcTxt.includes('1.5rem') && calcTxt.includes('clamp(') && calcTxt.includes('1.618'), 'CSS calculators');
+
+            // Tab 10: .gitignore, Conventional Commit, GitHub URL, Mock Data
+            ctx.doc.getElementById('dev-tab-git').click();
+            assert(ctx.doc.getElementById('dev-gi-out').value.includes('node_modules/'), '.gitignore output');
+            assert(ctx.doc.getElementById('dev-git-out').textContent.includes('feat(dev-studio):'), 'Conventional commit');
+            assert(ctx.doc.getElementById('dev-gh-out').textContent.includes('raw.githubusercontent.com'), 'GitHub raw URL');
+            assertEqual(JSON.parse(ctx.doc.getElementById('dev-mock-out').value).length, 5, 'Mock JSON 5 rows');
+
+            // Tab 11: Playground Preview & HTML Download
+            ctx.doc.getElementById('dev-tab-play').click();
+            ctx.doc.getElementById('dev-play-run').click();
+            assert(ctx.doc.getElementById('dev-play-frame').srcdoc.includes('Hello from Sac-Norad'), 'Playground srcdoc');
+
+            // Tab 12: Dev Assets — Favicon .ico binary + Code-to-Image PNG + Placeholder SVG
+            ctx.doc.getElementById('dev-tab-assets').click();
+            ctx.dl.clear();
+            ctx.doc.getElementById('dev-fav-ico').click();
+            const icoOut = await ctx.dl.waitForDownload(6000);
+            assertEqual(icoOut.filename, 'favicon.ico');
+            const icoBytes = new Uint8Array(await icoOut.blob.arrayBuffer());
+            assertEqual(icoBytes[2], 1, 'ICO header type = 1');
+            assertEqual(icoBytes[4], 3, 'ICO contains 3 sizes (16/32/48)');
+
+            ctx.dl.clear();
+            ctx.doc.getElementById('dev-ph-svg').click();
+            const phSvg = await ctx.dl.waitForDownload(5000);
+            assert(phSvg.filename.endsWith('.svg'), 'Placeholder SVG download');
+            assert((await phSvg.blob.text()).includes('640 × 360'), 'Placeholder SVG dimensions');
+          },
+        },
       ],
     },
     {

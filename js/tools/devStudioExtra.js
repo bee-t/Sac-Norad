@@ -69,6 +69,25 @@ const MIME_LIST = [
   ['sql', 'application/sql', 'SQL query script'],
 ];
 
+const HTTP_HEADERS_LIST = [
+  ['Authorization', 'Credentials for authenticating client (Bearer token / Basic)'],
+  ['Cache-Control', 'Directives for browser and CDN caching (max-age, no-store)'],
+  ['Content-Type', 'Media type of request/response body (application/json)'],
+  ['Accept', 'Preferred response MIME types from client'],
+  ['Access-Control-Allow-Origin', 'CORS header specifying allowed requesting origins'],
+  ['Content-Security-Policy', 'Controls allowed script/style/connect sources to prevent XSS'],
+  ['Strict-Transport-Security', 'HSTS — forces browsers to connect only over HTTPS'],
+  ['ETag', 'Entity tag version identifier for conditional caching'],
+  ['If-None-Match', 'Conditional GET using previous ETag to return 304 Not Modified'],
+  ['Set-Cookie', 'Server directive to store an HTTP cookie (HttpOnly, Secure, SameSite)'],
+  ['X-Forwarded-For', 'Originating client IP chain passed by proxies / load balancers'],
+  ['User-Agent', 'Client software/browser identification string'],
+  ['Content-Encoding', 'Compression algorithm applied to payload (gzip, br, zstd)'],
+  ['Location', 'Target URL for 3xx redirects or 201 Created resources'],
+  ['Vary', 'Cache key headers (e.g. Accept-Encoding, Origin)'],
+  ['Retry-After', 'Seconds or HTTP-date to wait after 429 / 503 response'],
+];
+
 const TRACKING_PARAMS = new Set([
   'fbclid', 'gclid', 'dclid', 'gbraid', 'wbraid', 'msclkid',
   'mc_eid', 'mc_cid', 'igshid', 'si', 'ref', 'ref_src',
@@ -167,6 +186,20 @@ function renderCurlCode(parsed, target) {
     }
   }
   const hasHeaders = Object.keys(headers).length > 0;
+
+  if (target === 'httpie') {
+    const parts = [`http ${method} ${url}`];
+    for (const [k, v] of Object.entries(headers)) parts.push(`  '${k}:${v}'`);
+    if (parsedJsonBody && typeof parsedJsonBody === 'object' && !Array.isArray(parsedJsonBody)) {
+      for (const [k, v] of Object.entries(parsedJsonBody)) {
+        const sep = typeof v === 'string' ? '=' : ':=';
+        parts.push(`  ${k}${sep}${typeof v === 'string' ? JSON.stringify(v) : JSON.stringify(v)}`);
+      }
+    } else if (body !== null) {
+      return `echo ${JSON.stringify(body)} | ${parts.join(' \\\n')}`;
+    }
+    return parts.join(' \\\n');
+  }
 
   if (target === 'axios') {
     const cfg = [`  method: ${JSON.stringify(method.toLowerCase())},`, `  url: ${JSON.stringify(url)},`];
@@ -601,6 +634,7 @@ export function initDevStudioExtra() {
   const utmSrc = document.getElementById('dev-utm-src');
   const utmMed = document.getElementById('dev-utm-med');
   const utmCmp = document.getElementById('dev-utm-cmp');
+  const qsExtra = document.getElementById('dev-qs-extra');
   const utmBuildBtn = document.getElementById('dev-utm-build');
   const utmOut = document.getElementById('dev-utm-out');
 
@@ -675,6 +709,16 @@ export function initDevStudioExtra() {
         if (utmSrc?.value.trim()) u.searchParams.set('utm_source', utmSrc.value.trim());
         if (utmMed?.value.trim()) u.searchParams.set('utm_medium', utmMed.value.trim());
         if (utmCmp?.value.trim()) u.searchParams.set('utm_campaign', utmCmp.value.trim());
+        if (qsExtra?.value.trim()) {
+          qsExtra.value
+            .split(/[,&\n]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .forEach((pair) => {
+              const eq = pair.indexOf('=');
+              if (eq > 0) u.searchParams.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+            });
+        }
         utmOut.textContent = u.toString();
         copyText(u.toString(), 'Built & copied UTM URL');
       } catch {
@@ -715,6 +759,9 @@ export function initDevStudioExtra() {
       ([code, title, desc]) =>
         !q || String(code).includes(q) || title.toLowerCase().includes(q) || desc.toLowerCase().includes(q)
     );
+    const headerHits = HTTP_HEADERS_LIST.filter(
+      ([name, desc]) => !q || name.toLowerCase().includes(q) || desc.toLowerCase().includes(q)
+    );
     const mimeHits = MIME_LIST.filter(
       ([ext, mime, desc]) =>
         !q || ext.includes(q.replace(/^\./, '')) || mime.toLowerCase().includes(q) || desc.toLowerCase().includes(q)
@@ -723,14 +770,19 @@ export function initDevStudioExtra() {
     const lines = [];
     if (statusHits.length) {
       lines.push('HTTP Status Codes:');
-      statusHits.slice(0, q ? 12 : 6).forEach(([c, t, d]) => lines.push(`  ${c} ${t} — ${d}`));
+      statusHits.slice(0, q ? 10 : 5).forEach(([c, t, d]) => lines.push(`  ${c} ${t} — ${d}`));
+    }
+    if (headerHits.length) {
+      if (lines.length) lines.push('');
+      lines.push('HTTP Headers:');
+      headerHits.slice(0, q ? 10 : 4).forEach(([n, d]) => lines.push(`  ${n} — ${d}`));
     }
     if (mimeHits.length) {
       if (lines.length) lines.push('');
       lines.push('MIME Types:');
-      mimeHits.slice(0, q ? 12 : 6).forEach(([e, m, d]) => lines.push(`  .${e.padEnd(5)} → ${m} (${d})`));
+      mimeHits.slice(0, q ? 10 : 5).forEach(([e, m, d]) => lines.push(`  .${e.padEnd(5)} → ${m} (${d})`));
     }
-    httpResults.textContent = lines.length ? lines.join('\n') : 'No matching HTTP status codes or MIME types.';
+    httpResults.textContent = lines.length ? lines.join('\n') : 'No matching HTTP status codes, headers, or MIME types.';
   }
 
   if (httpSearch) httpSearch.addEventListener('input', syncHttpSearch);
@@ -848,7 +900,24 @@ export function initDevStudioExtra() {
   const txtStripHtmlBtn = document.getElementById('dev-txt-striphtml');
   const txtEmailsBtn = document.getElementById('dev-txt-emails');
   const txtUrlsBtn = document.getElementById('dev-txt-urls');
+  const txtWsBtn = document.getElementById('dev-txt-ws');
+  const txtWsOut = document.getElementById('dev-txt-ws-out');
   const txtCopyBtn = document.getElementById('dev-txt-copy');
+
+  function syncWhitespace() {
+    if (!txtWsOut || txtWsOut.classList.contains('hidden') || !txtIn) return;
+    const raw = txtIn.value;
+    const spaces = (raw.match(/ /g) || []).length;
+    const tabs = (raw.match(/\t/g) || []).length;
+    const crlf = (raw.match(/\r\n/g) || []).length;
+    const lf = (raw.match(/(?<!\r)\n/g) || []).length;
+    const vis = raw
+      .replace(/\r\n/g, '␍↵\n')
+      .replace(/\n/g, '↵\n')
+      .replace(/\t/g, '→   ')
+      .replace(/ /g, '·');
+    txtWsOut.textContent = `[spaces=${spaces} · tabs=${tabs} · LF=${lf} · CRLF=${crlf}]\n${vis}`;
+  }
 
   function syncTextTools() {
     if (!txtIn) return;
@@ -882,8 +951,17 @@ export function initDevStudioExtra() {
   }
 
   if (txtIn) {
-    txtIn.addEventListener('input', syncTextTools);
+    txtIn.addEventListener('input', () => {
+      syncTextTools();
+      syncWhitespace();
+    });
     syncTextTools();
+  }
+  if (txtWsBtn && txtWsOut) {
+    txtWsBtn.addEventListener('click', () => {
+      txtWsOut.classList.toggle('hidden');
+      syncWhitespace();
+    });
   }
   if (txtSortBtn && txtIn) {
     txtSortBtn.addEventListener('click', () => {
@@ -948,15 +1026,40 @@ export function initDevStudioExtra() {
   // TAB 8: Network & Unix (CIDR, chmod, SemVer, Keyboard Inspector)
   // -----------------------------------------------------------------------
   const cidrIn = document.getElementById('dev-cidr-in');
+  const cidrSplit = document.getElementById('dev-cidr-split');
   const cidrOut = document.getElementById('dev-cidr-out');
 
   function syncCidr() {
     if (!cidrIn || !cidrOut) return;
     const res = calcIpv4Cidr(cidrIn.value);
-    cidrOut.textContent = res || '✕ Enter valid IPv4/CIDR (e.g. 192.168.1.42/24 or 10.0.0.0/16)';
+    if (!res) {
+      cidrOut.textContent = '✕ Enter valid IPv4/CIDR (e.g. 192.168.1.42/24 or 10.0.0.0/16)';
+      return;
+    }
+    const splitPrefix = cidrSplit && cidrSplit.value ? Number(cidrSplit.value) : 0;
+    const m = cidrIn.value.trim().match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/);
+    if (m && splitPrefix > Number(m[5]) && splitPrefix <= 32) {
+      const basePrefix = Number(m[5]);
+      const ipInt = (((Number(m[1]) << 24) | (Number(m[2]) << 16) | (Number(m[3]) << 8) | Number(m[4])) >>> 0);
+      const baseMask = basePrefix === 0 ? 0 : ((0xffffffff << (32 - basePrefix)) >>> 0);
+      const netInt = (ipInt & baseMask) >>> 0;
+      const count = Math.pow(2, splitPrefix - basePrefix);
+      const step = Math.pow(2, 32 - splitPrefix);
+      const list = [];
+      for (let i = 0; i < Math.min(count, 16); i++) {
+        const subNet = (netInt + i * step) >>> 0;
+        const subBcast = (subNet + step - 1) >>> 0;
+        list.push(`  #${i + 1}: ${intToIpv4(subNet)}/${splitPrefix} (${intToIpv4(subNet)} – ${intToIpv4(subBcast)})`);
+      }
+      if (count > 16) list.push(`  ... (${count} subnets total)`);
+      cidrOut.textContent = `${res}\n\nSubnets (/${splitPrefix} · ${count} blocks):\n${list.join('\n')}`;
+      return;
+    }
+    cidrOut.textContent = res;
   }
   if (cidrIn) {
     cidrIn.addEventListener('input', syncCidr);
+    if (cidrSplit) cidrSplit.addEventListener('change', syncCidr);
     syncCidr();
   }
 

@@ -1,5 +1,7 @@
 import { formatBytes, showToast, bindDropzone, trackEvent } from '../utils.js';
 import { initDevStudioExtra } from './devStudioExtra.js';
+import { initDevStudioPro } from './devStudioPro.js';
+import { initDevStudioAssets } from './devStudioAssets.js';
 
 function encodeBase64Utf8(str) {
   const bytes = new TextEncoder().encode(str);
@@ -273,6 +275,68 @@ function generateUrlSafeToken(byteLen = 32) {
   return bytesToBase64Url(b);
 }
 
+function encodeAsciiDec(str) {
+  return Array.from(new TextEncoder().encode(str), (b) => String(b)).join(' ');
+}
+
+function decodeAsciiDec(str) {
+  const nums = str.trim().split(/[\s,;]+/).filter(Boolean).map((n) => parseInt(n, 10));
+  if (!nums.length || nums.some((n) => !Number.isFinite(n) || n < 0 || n > 255)) throw new Error('Invalid ASCII decimal bytes (0–255)');
+  return new TextDecoder().decode(new Uint8Array(nums));
+}
+
+function encodeOctalUtf8(str) {
+  return Array.from(new TextEncoder().encode(str), (b) => b.toString(8).padStart(3, '0')).join(' ');
+}
+
+function decodeOctalUtf8(str) {
+  const nums = str.trim().split(/[\s,;]+/).filter(Boolean).map((n) => parseInt(n, 8));
+  if (!nums.length || nums.some((n) => !Number.isFinite(n) || n < 0 || n > 255)) throw new Error('Invalid octal bytes');
+  return new TextDecoder().decode(new Uint8Array(nums));
+}
+
+function encodeCodePoints(str) {
+  return Array.from(str, (ch) => `U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`).join(' ');
+}
+
+function decodeCodePoints(str) {
+  const tokens = str.trim().split(/[\s,;]+/).filter(Boolean);
+  if (!tokens.length) return '';
+  return tokens
+    .map((t) => {
+      const hex = t.replace(/^U\+/i, '').replace(/^0x/i, '');
+      const cp = parseInt(hex, 16);
+      if (!Number.isFinite(cp) || cp < 0 || cp > 0x10ffff) throw new Error(`Invalid code point: ${t}`);
+      return String.fromCodePoint(cp);
+    })
+    .join('');
+}
+
+function formatHexDump(buffer, maxBytes = 4096) {
+  const bytes = new Uint8Array(buffer instanceof ArrayBuffer ? buffer : buffer.buffer || buffer);
+  const len = Math.min(bytes.length, maxBytes);
+  if (!len) return '(empty)';
+  const lines = [];
+  for (let off = 0; off < len; off += 16) {
+    const addr = off.toString(16).padStart(8, '0');
+    const hexParts = [];
+    let ascii = '';
+    for (let i = 0; i < 16; i++) {
+      if (off + i < len) {
+        const b = bytes[off + i];
+        hexParts.push(b.toString(16).padStart(2, '0'));
+        ascii += b >= 32 && b <= 126 ? String.fromCharCode(b) : '.';
+      } else {
+        hexParts.push('  ');
+        ascii += ' ';
+      }
+    }
+    lines.push(`${addr}  ${hexParts.slice(0, 8).join(' ')}  ${hexParts.slice(8).join(' ')}  |${ascii}|`);
+  }
+  if (bytes.length > maxBytes) lines.push(`... (${bytes.length - maxBytes} more bytes truncated)`);
+  return lines.join('\n');
+}
+
 export function initDevStudio() {
   const tabs = {
     codec: [document.getElementById('dev-tab-codec'), document.getElementById('dev-pane-codec')],
@@ -284,6 +348,9 @@ export function initDevStudio() {
     text: [document.getElementById('dev-tab-text'), document.getElementById('dev-pane-text')],
     net: [document.getElementById('dev-tab-net'), document.getElementById('dev-pane-net')],
     color: [document.getElementById('dev-tab-color'), document.getElementById('dev-pane-color')],
+    git: [document.getElementById('dev-tab-git'), document.getElementById('dev-pane-git')],
+    play: [document.getElementById('dev-tab-play'), document.getElementById('dev-pane-play')],
+    assets: [document.getElementById('dev-tab-assets'), document.getElementById('dev-pane-assets')],
   };
 
   function setTab(key) {
@@ -348,6 +415,9 @@ export function initDevStudio() {
       else if (mode === 'hex') codecOut.value = direction === 'enc' ? encodeHexUtf8(val) : decodeHexUtf8(val);
       else if (mode === 'bin') codecOut.value = direction === 'enc' ? encodeBinaryUtf8(val) : decodeBinaryUtf8(val);
       else if (mode === 'b32') codecOut.value = direction === 'enc' ? encodeBase32Utf8(val) : decodeBase32Utf8(val);
+      else if (mode === 'ascii') codecOut.value = direction === 'enc' ? encodeAsciiDec(val) : decodeAsciiDec(val);
+      else if (mode === 'octal') codecOut.value = direction === 'enc' ? encodeOctalUtf8(val) : decodeOctalUtf8(val);
+      else if (mode === 'codepoint') codecOut.value = direction === 'enc' ? encodeCodePoints(val) : decodeCodePoints(val);
       else if (mode === 'uni') codecOut.value = direction === 'enc' ? encodeUnicodeEscapes(val) : decodeUnicodeEscapes(val);
       else if (mode === 'rot13') codecOut.value = rot13(val);
       else if (mode === 'morse') codecOut.value = direction === 'enc' ? encodeMorse(val) : decodeMorse(val);
@@ -542,6 +612,8 @@ export function initDevStudio() {
   const rxPresets = document.getElementById('dev-rx-presets');
   const rxExtractBtn = document.getElementById('dev-rx-extract');
   const rxEscapeBtn = document.getElementById('dev-rx-escape');
+  const rxSplitBtn = document.getElementById('dev-rx-split');
+  const rxSplitOut = document.getElementById('dev-rx-split-out');
   let lastRxMatches = [];
 
   function escapeHtml(s) {
@@ -632,6 +704,19 @@ export function initDevStudio() {
     });
   }
 
+  if (rxSplitBtn && rxSplitOut) {
+    rxSplitBtn.addEventListener('click', () => {
+      try {
+        const cleanFlags = (rxFlags.value || '').replace(/[^imsu]/g, '');
+        const parts = rxText.value.split(new RegExp(rxPattern.value, cleanFlags));
+        rxSplitOut.textContent = JSON.stringify(parts, null, 2);
+        rxSplitOut.classList.remove('hidden');
+      } catch (err) {
+        showToast(err.message || 'Invalid regex for split');
+      }
+    });
+  }
+
   runRegex();
 
   // =========================================================================
@@ -645,8 +730,11 @@ export function initDevStudio() {
   const hashDropzone = document.getElementById('dev-hash-dropzone');
   const hashFileInput = document.getElementById('dev-hash-file');
   const hashFileLabel = document.getElementById('dev-hash-file-label');
+  const hexViewOut = document.getElementById('dev-hexview-out');
+  const hexViewCopy = document.getElementById('dev-hexview-copy');
 
   async function writeHashes(buffer) {
+    if (hexViewOut) hexViewOut.textContent = formatHexDump(buffer);
     if (!window.crypto?.subtle) return;
     const [s1, s256, s384, s512] = await Promise.all([
       digestHex('SHA-1', buffer),
@@ -745,10 +833,23 @@ export function initDevStudio() {
   tsInput.value = String(Math.floor(Date.now() / 1000));
   updateTimestamp();
 
+  if (hexViewCopy && hexViewOut) {
+    hexViewCopy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(hexViewOut.textContent);
+        showToast('Copied hex dump');
+      } catch {
+        showToast('Select and copy manually');
+      }
+    });
+  }
+
   // =========================================================================
-  // TABS 5–8: URL/HTTP, Code/SQL, Text/Case, Network/Unix
+  // TABS 5–12: Extended Developer Utilities, Git/Mock, Playground & Dev Assets
   // =========================================================================
   initDevStudioExtra();
+  initDevStudioPro();
+  initDevStudioAssets();
 
   // =========================================================================
   // TAB 9: WCAG Color Contrast / HEX-RGB-HSL Converter & Cron Explainer
