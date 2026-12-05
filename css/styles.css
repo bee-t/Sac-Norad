@@ -3563,6 +3563,70 @@ input[type="checkbox"]:disabled {
   border-color: rgba(255, 255, 255, 0.16);
 }
 
+/* Overview Hero Capabilities Metric Strip */
+.hero-metrics {
+  max-width: 720px;
+  margin: 28px auto 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+}
+
+.hero-metric {
+  padding: 16px 12px;
+  text-align: center;
+  position: relative;
+}
+
+.hero-metric + .hero-metric::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 1px;
+  background: var(--border-hairline);
+}
+
+[dir="rtl"] .hero-metric + .hero-metric::before {
+  left: auto;
+  right: 0;
+}
+
+.hero-metric-val {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.hero-metric-lbl {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .hero-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-metric:nth-child(3)::before {
+    display: none;
+  }
+
+  .hero-metric:nth-child(n + 3) {
+    border-top: 1px solid var(--border-hairline);
+  }
+}
+
 /* Overview Bento Category Filter Pills */
 .bento-filter-wrap {
   display: flex;

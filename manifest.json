@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Sac-Norad — Local File Studio",
   "short_name": "Sac-Norad",
-  "description": "450+ individual tools consolidated into 15 private, offline-ready browser studios for PDFs, OCR, business docs, screen & webcam capture, redaction, AES-256 encryption, image filters & mockups, audio FX & GIF89a, barcodes & calculators, data/LaTeX, CSS/SVG & dev tools at sac-norad.net. Zero uploads.",
+  "description": "500+ individual tools consolidated into 15 private, offline-ready browser studios for PDFs, OCR, business docs, screen & webcam capture, redaction, AES-256 encryption, image filters & social presets, audio FX & GIF89a, barcodes & QR scanner, CSV charts, data/LaTeX, CSS/SVG & dev tools at sac-norad.net. Zero uploads.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
