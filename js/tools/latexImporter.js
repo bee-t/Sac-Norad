@@ -455,9 +455,26 @@ export function initLatexImporter(onLoadLatex, onInsertSnippet) {
       </div>`;
     pane.insertBefore(strip, pane.firstChild);
 
+    // Subtle restore pill shown only when the What's New strip is hidden
+    const restoreWrap = document.createElement('div');
+    restoreWrap.id = 'lx-wn-restore-wrap';
+    restoreWrap.className = dismissed ? '' : 'hidden';
+    restoreWrap.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:8px;';
+    restoreWrap.innerHTML = `<button type="button" id="lx-wn-restore" class="whats-new-pill" style="border:1px solid rgba(0,113,227,0.22);cursor:pointer;">What’s New · Word → LaTeX ▾</button>`;
+    pane.insertBefore(restoreWrap, strip.nextSibling);
+    if (!dismissed) restoreWrap.style.display = 'none';
+
     document.getElementById('lx-wn-dismiss')?.addEventListener('click', () => {
       strip.classList.add('hidden');
+      restoreWrap.classList.remove('hidden');
+      restoreWrap.style.display = 'flex';
       try { localStorage.setItem(DISMISS_KEY, '1'); } catch {}
+    });
+    document.getElementById('lx-wn-restore')?.addEventListener('click', () => {
+      strip.classList.remove('hidden');
+      restoreWrap.classList.add('hidden');
+      restoreWrap.style.display = 'none';
+      try { localStorage.removeItem(DISMISS_KEY); } catch {}
     });
   }
 
