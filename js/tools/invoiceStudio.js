@@ -11,14 +11,14 @@ import { handoffFile } from '../handoff.js';
 import { initBusinessCalculators } from './businessCalc.js';
 
 const DOC_TYPE_META = {
-  invoice: { label: 'INVOICE', dateLabel: 'Due Date' },
-  receipt: { label: 'RECEIPT', dateLabel: 'Paid Date' },
-  quote: { label: 'QUOTE', dateLabel: 'Valid Until' },
-  'purchase-order': { label: 'PURCHASE ORDER', dateLabel: 'Delivery Date' },
-  proforma: { label: 'PROFORMA INVOICE', dateLabel: 'Valid Until' },
-  'packing-slip': { label: 'PACKING SLIP', dateLabel: 'Ship Date' },
-  'credit-note': { label: 'CREDIT NOTE', dateLabel: 'Ref Date' },
-  'expense-report': { label: 'EXPENSE REPORT', dateLabel: 'Period End' },
+  invoice: { label: 'INVOICE', dateLabel: 'Due Date', totalLabel: 'Total Due' },
+  receipt: { label: 'RECEIPT', dateLabel: 'Paid Date', totalLabel: 'Amount Paid' },
+  quote: { label: 'QUOTE', dateLabel: 'Valid Until', totalLabel: 'Estimated Total' },
+  'purchase-order': { label: 'PURCHASE ORDER', dateLabel: 'Delivery Date', totalLabel: 'Order Total' },
+  proforma: { label: 'PROFORMA INVOICE', dateLabel: 'Valid Until', totalLabel: 'Proforma Total' },
+  'packing-slip': { label: 'PACKING SLIP', dateLabel: 'Ship Date', totalLabel: 'Declared Value' },
+  'credit-note': { label: 'CREDIT NOTE', dateLabel: 'Ref Date', totalLabel: 'Credit Total' },
+  'expense-report': { label: 'EXPENSE REPORT', dateLabel: 'Period End', totalLabel: 'Total Expenses' },
 };
 
 const STORAGE_KEY = 'sac-norad-invoice-draft-v1';
@@ -125,7 +125,10 @@ export function initInvoiceStudio() {
 
   function formatMoney(amount) {
     const sym = CURRENCIES[currencySelect.value] || '$';
-    const fixed = currencySelect.value === 'JPY' ? Math.round(amount).toLocaleString() : amount.toFixed(2);
+    const fixed =
+      currencySelect.value === 'JPY'
+        ? Math.round(amount).toLocaleString('en-US')
+        : amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return `${sym}${fixed}`;
   }
 
@@ -205,7 +208,7 @@ export function initInvoiceStudio() {
         <div><span>Subtotal</span><span>${esc(formatMoney(subtotal))}</span></div>
         ${discPct > 0 ? `<div><span>Discount (${discPct}%)</span><span>−${esc(formatMoney(discountAmt))}</span></div>` : ''}
         ${taxPct > 0 ? `<div><span>Tax (${taxPct}%)</span><span>${esc(formatMoney(taxAmt))}</span></div>` : ''}
-        <div class="inv-paper-grand"><span>Total</span><span>${esc(formatMoney(total))}</span></div>
+        <div class="inv-paper-grand"><span>${esc(meta.totalLabel || 'Total Due')}</span><span>${esc(formatMoney(total))}</span></div>
       </div>
 
       ${notesInput.value.trim() ? `<div class="inv-paper-notes"><div class="inv-paper-kicker">Notes</div><div>${esc(notesInput.value).replace(/\n/g, '<br/>')}</div></div>` : ''}
@@ -322,6 +325,29 @@ export function initInvoiceStudio() {
       .replace(/[^\x20-\x7E]/g, ' ');
   }
 
+  function wrapPdfLines(text, font, size, maxWidth) {
+    const out = [];
+    for (const para of String(text || '').split(/\r?\n/)) {
+      const clean = pdfSafe(para).trim();
+      if (!clean) {
+        out.push('');
+        continue;
+      }
+      let cur = '';
+      for (const word of clean.split(/\s+/)) {
+        const test = cur ? `${cur} ${word}` : word;
+        if (font.widthOfTextAtSize(test, size) > maxWidth && cur) {
+          out.push(cur);
+          cur = word;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) out.push(cur);
+    }
+    return out;
+  }
+
   async function buildInvoicePdf() {
     const { PDFDocument, StandardFonts, rgb } = await ensurePdfLib();
     const doc = await PDFDocument.create();
@@ -334,14 +360,28 @@ export function initInvoiceStudio() {
     const ink = rgb(0.11, 0.11, 0.12);
     const muted = rgb(0.43, 0.43, 0.45);
     const accent = rgb(0, 0.44, 0.89);
+    const accentBg = rgb(0.94, 0.97, 1.0);
     const lineCol = rgb(0.88, 0.88, 0.9);
     const softBg = rgb(0.96, 0.96, 0.97);
 
     const M = 48;
     const W = 595.28;
-    let y = 792;
+    const H = 841.89;
+    const R = W - M;
 
-    // Optional Logo
+    const drawRight = (txt, rightX, yPos, size, font, color) => {
+      const safe = pdfSafe(txt);
+      const tw = font.widthOfTextAtSize(safe, size);
+      page.drawText(safe, { x: rightX - tw, y: yPos, size, font, color });
+    };
+
+    // Crisp 4pt top Apple-blue accent bar
+    page.drawRectangle({ x: 0, y: H - 4, width: W, height: 4, color: accent });
+
+    const topY = 786;
+    let leftY = topY;
+
+    // Optional Logo (top-left)
     if (logoDataUrl && logoMime) {
       const b64 = logoDataUrl.split(',')[1];
       const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -350,53 +390,37 @@ export function initInvoiceStudio() {
       const scale = Math.min(maxH / emb.height, 130 / emb.width);
       const dw = emb.width * scale;
       const dh = emb.height * scale;
-      page.drawImage(emb, { x: M, y: y - dh, width: dw, height: dh });
-      y -= dh + 14;
+      page.drawImage(emb, { x: M, y: leftY + 12 - dh, width: dw, height: dh });
+      leftY -= dh + 8;
     }
 
-    // Top-right badge & meta
-    const meta = DOC_TYPE_META[typeSelect.value] || DOC_TYPE_META.invoice;
-    const docLabel = meta.label;
-    const labelSz = docLabel.length > 10 ? 17 : 22;
-    const labelW = fontBold.widthOfTextAtSize(docLabel, labelSz);
-    page.drawText(docLabel, { x: W - M - labelW, y: 772, size: labelSz, font: fontBold, color: accent });
-
-    const invNo = pdfSafe(numInput.value || 'INV-001');
-    const invNoW = fontBold.widthOfTextAtSize(invNo, 11);
-    page.drawText(invNo, { x: W - M - invNoW, y: 752, size: 11, font: fontBold, color: ink });
-
-    const issuedTxt = `Issued: ${pdfSafe(issueInput.value)}`;
-    page.drawText(issuedTxt, {
-      x: W - M - fontReg.widthOfTextAtSize(issuedTxt, 9.5),
-      y: 736,
-      size: 9.5,
-      font: fontReg,
-      color: muted,
-    });
-
-    const dueTxt = `${typeSelect.value === 'receipt' ? 'Paid' : 'Due'}: ${pdfSafe(dueInput.value)}`;
-    page.drawText(dueTxt, {
-      x: W - M - fontReg.widthOfTextAtSize(dueTxt, 9.5),
-      y: 722,
-      size: 9.5,
-      font: fontReg,
-      color: muted,
-    });
-
-    // Sender block (top-left)
-    page.drawText(pdfSafe(fromName.value || 'Your Studio Name'), { x: M, y, size: 15, font: fontBold, color: ink });
-    y -= 16;
+    // Sender block (top-left, aligned cleanly with right header)
+    page.drawText(pdfSafe(fromName.value || 'Your Studio Name'), { x: M, y: leftY, size: 15, font: fontBold, color: ink });
+    leftY -= 17;
     for (const ln of (fromDetails.value || '').split(/\r?\n/).slice(0, 4)) {
       if (!ln.trim()) continue;
-      page.drawText(pdfSafe(ln), { x: M, y, size: 9.5, font: fontReg, color: muted });
-      y -= 13;
+      page.drawText(pdfSafe(ln), { x: M, y: leftY, size: 9.5, font: fontReg, color: muted });
+      leftY -= 13.5;
     }
 
-    // Divider
-    y = Math.min(y - 16, 696);
-    page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: lineCol });
+    // Top-right document badge & metadata (same top baseline as sender block)
+    const meta = DOC_TYPE_META[typeSelect.value] || DOC_TYPE_META.invoice;
+    const docLabel = meta.label;
+    const labelSz = docLabel.length > 10 ? 16 : 21;
+    let rightY = topY - 3;
+    drawRight(docLabel, R, rightY, labelSz, fontBold, accent);
+    rightY -= 20;
+    drawRight(numInput.value || 'INV-001', R, rightY, 11, fontBold, ink);
+    rightY -= 16;
+    drawRight(`Issued: ${issueInput.value}`, R, rightY, 9.5, fontReg, muted);
+    rightY -= 13.5;
+    drawRight(`${meta.dateLabel}: ${dueInput.value}`, R, rightY, 9.5, fontReg, muted);
 
-    // Bill To
+    // Header Divider
+    let y = Math.min(leftY, rightY) - 18;
+    page.drawLine({ start: { x: M, y }, end: { x: R, y }, thickness: 0.8, color: lineCol });
+
+    // Bill To block
     y -= 24;
     page.drawText('BILLED TO', { x: M, y, size: 8.5, font: fontBold, color: muted });
     y -= 16;
@@ -405,59 +429,84 @@ export function initInvoiceStudio() {
     for (const ln of (toDetails.value || '').split(/\r?\n/).slice(0, 4)) {
       if (!ln.trim()) continue;
       page.drawText(pdfSafe(ln), { x: M, y, size: 9.5, font: fontReg, color: muted });
-      y -= 13;
+      y -= 13.5;
     }
 
-    // Table Header
-    y -= 24;
-    page.drawRectangle({ x: M, y: y - 8, width: W - M * 2, height: 24, color: softBg });
-    page.drawText('DESCRIPTION', { x: M + 10, y, size: 8.5, font: fontBold, color: muted });
-    page.drawText('QTY', { x: 360, y, size: 8.5, font: fontBold, color: muted });
-    page.drawText('RATE', { x: 420, y, size: 8.5, font: fontBold, color: muted });
-    page.drawText('AMOUNT', { x: 492, y, size: 8.5, font: fontBold, color: muted });
-    y -= 24;
+    // Line Items Table — right-aligned financial columns aligned straight down to Subtotal & Total
+    const padX = 12;
+    const colDescX = M + padX;
+    const colAmtR = R - padX;
+    const colRateR = colAmtR - 92;
+    const colQtyR = colRateR - 72;
+    const descMaxW = colQtyR - 36 - colDescX;
+
+    y -= 22;
+    const hdrH = 26;
+    page.drawRectangle({ x: M, y: y - 8, width: R - M, height: hdrH, color: softBg });
+    const hdrTextY = y + 2;
+    page.drawText('DESCRIPTION', { x: colDescX, y: hdrTextY, size: 8.5, font: fontBold, color: muted });
+    drawRight('QTY', colQtyR, hdrTextY, 8.5, fontBold, muted);
+    drawRight('RATE', colRateR, hdrTextY, 8.5, fontBold, muted);
+    drawRight('AMOUNT', colAmtR, hdrTextY, 8.5, fontBold, muted);
+    y -= 26;
 
     for (const it of items) {
-      if (y < 150) break;
+      if (y < 165) break;
       const qty = Number(it.qty) || 0;
       const rate = Number(it.rate) || 0;
       const lineAmt = qty * rate;
-      page.drawText(pdfSafe(it.desc || 'Item').slice(0, 56), { x: M + 10, y, size: 10, font: fontReg, color: ink });
-      page.drawText(String(qty), { x: 360, y, size: 10, font: fontReg, color: ink });
-      page.drawText(pdfSafe(formatMoney(rate)), { x: 420, y, size: 10, font: fontReg, color: ink });
-      page.drawText(pdfSafe(formatMoney(lineAmt)), { x: 492, y, size: 10, font: fontBold, color: ink });
-      y -= 10;
-      page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: lineCol });
-      y -= 18;
+      const descLines = wrapPdfLines(it.desc || 'Item', fontReg, 10, descMaxW).slice(0, 3);
+      const firstLineY = y;
+
+      for (let li = 0; li < descLines.length; li++) {
+        page.drawText(descLines[li], { x: colDescX, y: firstLineY - li * 13.5, size: 10, font: fontReg, color: ink });
+      }
+      drawRight(String(qty), colQtyR, firstLineY, 10, fontReg, ink);
+      drawRight(formatMoney(rate), colRateR, firstLineY, 10, fontReg, ink);
+      drawRight(formatMoney(lineAmt), colAmtR, firstLineY, 10, fontBold, ink);
+
+      const bottomY = firstLineY - (descLines.length - 1) * 13.5 - 12;
+      page.drawLine({ start: { x: M, y: bottomY }, end: { x: R, y: bottomY }, thickness: 0.5, color: lineCol });
+      y = bottomY - 19;
     }
 
-    // Totals block
+    // Totals block (right-aligned identically to colAmtR)
     const { subtotal, discPct, discountAmt, taxPct, taxAmt, total } = computeTotals();
-    y -= 8;
-    const drawTotalRow = (label, val, bold = false) => {
-      const f = bold ? fontBold : fontReg;
-      const sz = bold ? 12.5 : 10;
-      page.drawText(pdfSafe(label), { x: 365, y, size: sz, font: f, color: bold ? ink : muted });
-      const valStr = pdfSafe(val);
-      const vw = f.widthOfTextAtSize(valStr, sz);
-      page.drawText(valStr, { x: W - M - vw, y, size: sz, font: f, color: bold ? accent : ink });
-      y -= bold ? 24 : 18;
+    const totBoxX = 336;
+    const totLabelX = totBoxX + padX;
+    y -= 4;
+
+    const drawSubRow = (label, val) => {
+      page.drawText(pdfSafe(label), { x: totLabelX, y, size: 10, font: fontReg, color: muted });
+      drawRight(val, colAmtR, y, 10, fontReg, ink);
+      y -= 19;
     };
 
-    drawTotalRow('Subtotal', formatMoney(subtotal));
-    if (discPct > 0) drawTotalRow(`Discount (${discPct}%)`, `-${formatMoney(discountAmt)}`);
-    if (taxPct > 0) drawTotalRow(`Tax (${taxPct}%)`, formatMoney(taxAmt));
-    page.drawLine({ start: { x: 365, y: y + 10 }, end: { x: W - M, y: y + 10 }, thickness: 0.8, color: lineCol });
-    drawTotalRow('Total Due', formatMoney(total), true);
+    drawSubRow('Subtotal', formatMoney(subtotal));
+    if (discPct > 0) drawSubRow(`Discount (${discPct}%)`, `-${formatMoney(discountAmt)}`);
+    if (taxPct > 0) drawSubRow(`Tax (${taxPct}%)`, formatMoney(taxAmt));
 
-    // Notes
-    if (notesInput.value.trim()) {
-      y -= 16;
-      page.drawText('NOTES', { x: M, y, size: 8.5, font: fontBold, color: muted });
-      y -= 14;
-      for (const ln of notesInput.value.split(/\r?\n/).slice(0, 5)) {
-        page.drawText(pdfSafe(ln).slice(0, 95), { x: M, y, size: 9.5, font: fontReg, color: muted });
-        y -= 13;
+    // Shaded Apple-blue Total Band with generous spacing
+    y -= 10;
+    const bandH = 34;
+    const bandBottom = y - 10;
+    page.drawRectangle({ x: totBoxX, y: bandBottom, width: R - totBoxX, height: bandH, color: accentBg });
+    const totTextY = bandBottom + 12;
+    page.drawText(pdfSafe(meta.totalLabel || 'Total Due'), { x: totLabelX, y: totTextY, size: 11.5, font: fontBold, color: ink });
+    drawRight(formatMoney(total), colAmtR, totTextY, 13.5, fontBold, accent);
+    y = bandBottom - 26;
+
+    // Wrapped Notes block with subtle left accent rule
+    if (notesInput.value.trim() && y > 70) {
+      const noteLines = wrapPdfLines(notesInput.value.trim(), fontReg, 9.5, R - M - 16).slice(0, 8);
+      const noteBlockH = 16 + noteLines.length * 13.5;
+      page.drawRectangle({ x: M, y: y - noteBlockH + 8, width: 2.5, height: noteBlockH, color: accent });
+      page.drawText('NOTES', { x: M + 12, y, size: 8.5, font: fontBold, color: muted });
+      y -= 15;
+      for (const ln of noteLines) {
+        if (y < 42) break;
+        if (ln) page.drawText(ln, { x: M + 12, y, size: 9.5, font: fontReg, color: muted });
+        y -= 13.5;
       }
     }
 
