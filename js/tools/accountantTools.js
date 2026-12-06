@@ -63,7 +63,7 @@ Tue, 09:00, 18:00, 30
 Wed, 08:30, 17:30, 30
 Thu, 09:00, 17:30, 30
 Fri, 09:00, 16:30, 30</textarea>
-      <pre id="ts-out" class="code-pre" style="min-height:66px;">—</pre>
+      <pre id="acct-ts-out" class="code-pre" style="min-height:66px;">—</pre>
     </div>
   </div>
 
@@ -146,7 +146,7 @@ Fri, 09:00, 16:30, 30</textarea>
   const tsOtAfter = document.getElementById('ts-ot-after');
   const tsOtMult = document.getElementById('ts-ot-mult');
   const tsRows = document.getElementById('ts-rows');
-  const tsOut = document.getElementById('ts-out');
+  const tsOut = document.getElementById('acct-ts-out');
   let lastTsSummary = { regHrs: 0, otHrs: 0, rate: 0, otRate: 0 };
 
   function parseHm(str) {
