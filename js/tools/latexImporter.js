@@ -395,43 +395,126 @@ export async function pdfToLatex(file) {
 
 export function initLatexImporter(onLoadLatex, onInsertSnippet) {
   const host = document.getElementById('data-latex-import-host');
-  if (!host) return;
+  const pane = document.getElementById('data-pane-latex');
+  if (!host || !pane) return;
 
+  // 1. Highlighted "What's New in LaTeX Studio" Strip at the top of LaTeX Studio (matching Overview style)
+  const DISMISS_KEY = 'sac-norad-lx-whatsnew-hidden';
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(DISMISS_KEY) === '1'; } catch {}
+  if (!pane.querySelector('#lx-whats-new')) {
+    const strip = document.createElement('div');
+    strip.id = 'lx-whats-new';
+    strip.className = `whats-new lx-whats-new${dismissed ? ' hidden' : ''}`;
+    strip.setAttribute('aria-label', "What's new in LaTeX Studio");
+    strip.innerHTML = `
+      <div class="whats-new-head">
+        <span class="whats-new-pill">What’s New</span>
+        <span class="whats-new-sub">New to LaTeX? Bring your Word, Google Docs or PDF straight into the offline IDE</span>
+        <button type="button" id="lx-wn-dismiss" class="btn btn-ghost btn-sm" style="margin-left:auto;padding:3px 9px;font-size:11.5px;">Hide</button>
+      </div>
+      <div class="whats-new-grid">
+        <button type="button" id="lx-wn-docx" class="whats-new-card">
+          <span class="whats-new-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/>
+            </svg>
+          </span>
+          <span class="whats-new-body">
+            <span class="whats-new-title">Word (.docx) &amp; PDF → LaTeX</span>
+            <span class="whats-new-desc">Headings, tables &amp; Word equations</span>
+          </span>
+          <span class="whats-new-arrow">→</span>
+        </button>
+
+        <button type="button" id="lx-wn-paste" class="whats-new-card">
+          <span class="whats-new-icon emerald">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </span>
+          <span class="whats-new-body">
+            <span class="whats-new-title">Paste from Google Docs</span>
+            <span class="whats-new-desc">Copy-paste rich text, lists &amp; tables</span>
+          </span>
+          <span class="whats-new-arrow">→</span>
+        </button>
+
+        <button type="button" id="lx-wn-table" class="whats-new-card">
+          <span class="whats-new-icon purple">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>
+            </svg>
+          </span>
+          <span class="whats-new-body">
+            <span class="whats-new-title">Visual LaTeX Table Builder</span>
+            <span class="whats-new-desc">Type like Excel → \\begin{tabular}</span>
+          </span>
+          <span class="whats-new-arrow">→</span>
+        </button>
+      </div>`;
+    pane.insertBefore(strip, pane.firstChild);
+
+    document.getElementById('lx-wn-dismiss')?.addEventListener('click', () => {
+      strip.classList.add('hidden');
+      try { localStorage.setItem(DISMISS_KEY, '1'); } catch {}
+    });
+  }
+
+  // 2. Highlighted Dedicated Word -> LaTeX Bridge Section below the IDE
   host.innerHTML = `
-  <div class="divider" style="margin:22px 0;"></div>
-  <div class="two-col-io">
-    <div class="panel" style="padding:18px;">
-      <div class="toolbar-row" style="margin-bottom:10px;">
-        <h3 class="panel-title" style="margin:0;">Switch from Word, Google Docs or PDF → LaTeX</h3>
-        <span id="lximp-status" class="badge badge-neutral">100% Local</span>
-      </div>
-      <div class="field" style="margin-bottom:10px;">
-        <label class="field-label" for="lximp-file">Upload Word (.docx) or Text PDF — preserves headings, bold/italic, lists, tables &amp; Word equations</label>
-        <input id="lximp-file" class="input" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
-      </div>
-      <div class="field" style="margin-bottom:0;">
-        <label class="field-label" for="lximp-paste">Or Copy-Paste Directly From Word / Google Docs / Notion Here</label>
-        <div id="lximp-paste" class="input" contenteditable="true" role="textbox" aria-label="Paste rich text from Word or Google Docs" style="min-height:66px;height:auto;padding:10px 12px;line-height:1.45;color:var(--text-secondary);">Paste formatted text, lists, or tables from Word / Google Docs here — auto-converts to LaTeX…</div>
-      </div>
+  <div class="lx-bridge-section">
+    <div class="whats-new-head" style="margin-bottom:14px;">
+      <span class="whats-new-pill">New · Word → LaTeX Bridge</span>
+      <span class="whats-new-sub">Convert existing Word (.docx), Google Docs &amp; PDFs or build tables visually — 100% locally</span>
     </div>
-
-    <div class="panel" style="padding:18px;">
-      <div class="toolbar-row" style="margin-bottom:10px;">
-        <h3 class="panel-title" style="margin:0;">No-Code Visual LaTeX Table Builder</h3>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" id="lxtbl-add-row" class="btn btn-ghost btn-sm">+ Row</button>
-          <button type="button" id="lxtbl-add-col" class="btn btn-ghost btn-sm">+ Col</button>
-          <button type="button" id="lxtbl-insert" class="btn btn-primary btn-sm">Insert into IDE ↑</button>
+    <div class="two-col-io">
+      <div class="panel-elevated" style="padding:18px;">
+        <div class="toolbar-row" style="margin-bottom:10px;">
+          <h3 class="panel-title" style="margin:0;">Import Word (.docx), Google Docs or PDF</h3>
+          <span id="lximp-status" class="badge badge-neutral">100% Local</span>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label class="field-label" for="lximp-file">Upload Word (.docx) or Text PDF — preserves headings, bold/italic, lists, tables &amp; Word equations</label>
+          <input id="lximp-file" class="input" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label class="field-label" for="lximp-paste">Or Copy-Paste Directly From Word / Google Docs / Notion Here</label>
+          <div id="lximp-paste" class="input" contenteditable="true" role="textbox" aria-label="Paste rich text from Word or Google Docs" style="min-height:66px;height:auto;padding:10px 12px;line-height:1.45;color:var(--text-secondary);">Paste formatted text, lists, or tables from Word / Google Docs here — auto-converts to LaTeX…</div>
         </div>
       </div>
-      <div id="lxtbl-grid-host" style="overflow-x:auto;"></div>
-      <div class="grid-meta" style="margin-top:8px;">Type plain values like a spreadsheet — generates a clean <code>\\begin{tabular}</code> block automatically.</div>
+
+      <div class="panel-elevated" style="padding:18px;">
+        <div class="toolbar-row" style="margin-bottom:10px;">
+          <h3 class="panel-title" style="margin:0;">No-Code Visual LaTeX Table Builder</h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="lxtbl-add-row" class="btn btn-ghost btn-sm">+ Row</button>
+            <button type="button" id="lxtbl-add-col" class="btn btn-ghost btn-sm">+ Col</button>
+            <button type="button" id="lxtbl-insert" class="btn btn-primary btn-sm">Insert into IDE ↑</button>
+          </div>
+        </div>
+        <div id="lxtbl-grid-host" style="overflow-x:auto;"></div>
+        <div class="grid-meta" style="margin-top:8px;">Type plain values like a spreadsheet — generates a clean <code>\\begin{tabular}</code> block automatically.</div>
+      </div>
     </div>
   </div>`;
 
   const fileIn = document.getElementById('lximp-file');
   const statusEl = document.getElementById('lximp-status');
   const pasteBox = document.getElementById('lximp-paste');
+
+  document.getElementById('lx-wn-docx')?.addEventListener('click', () => {
+    host.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    fileIn.click();
+  });
+  document.getElementById('lx-wn-paste')?.addEventListener('click', () => {
+    host.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => pasteBox.focus(), 220);
+  });
+  document.getElementById('lx-wn-table')?.addEventListener('click', () => {
+    host.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => document.querySelector('#lxtbl-grid-host input')?.focus(), 220);
+  });
 
   async function handleImportFile(file) {
     if (!file) return;

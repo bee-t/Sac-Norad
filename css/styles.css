@@ -5012,6 +5012,35 @@ input[type="color"].input::-webkit-color-swatch {
   cursor: help;
 }
 
+/* LaTeX Studio "What's New" Strip & Highlighted Word -> LaTeX Bridge */
+.lx-whats-new {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--bg-subtle) 65%);
+  border: 1px solid rgba(0, 113, 227, 0.22);
+}
+
+[data-theme="dark"] .lx-whats-new {
+  border-color: rgba(41, 151, 255, 0.26);
+}
+
+.lx-whats-new .whats-new-card {
+  background: var(--bg-elevated);
+}
+
+.lx-bridge-section {
+  margin-top: 22px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--bg-subtle) 38%);
+  border: 1px solid rgba(0, 113, 227, 0.22);
+}
+
+[data-theme="dark"] .lx-bridge-section {
+  border-color: rgba(41, 151, 255, 0.26);
+}
+
 .latex-preview h1,
 .latex-preview h2,
 .latex-preview h3 {
