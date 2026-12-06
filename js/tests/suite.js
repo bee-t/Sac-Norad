@@ -1482,6 +1482,34 @@ function buildSuites(ctx) {
             ctx.doc.querySelector('#data-pane-latex .lx-view-btn[data-layout="editor"]').click();
             assertEqual(ctx.win.getComputedStyle(lxSplit.children[1]).display, 'none', 'Editor mode hides preview pane');
             ctx.doc.querySelector('#data-pane-latex .lx-view-btn[data-layout="split"]').click();
+
+            // Verify Word (.docx + OMML equation + table) -> LaTeX converter & Visual Table Builder
+            const docZip = new ctx.win.JSZip();
+            docZip.file(
+              'word/document.xml',
+              `<?xml version="1.0" encoding="UTF-8"?>
+              <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">
+                <w:body>
+                  <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Physics Assignment</w:t></w:r></w:p>
+                  <w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Result:</w:t></w:r><m:oMath><m:f><m:num><m:r><m:t>a</m:t></m:r></m:num><m:den><m:r><m:t>b</m:t></m:r></m:den></m:f></m:oMath></w:p>
+                  <w:tbl><w:tr><w:tc><w:p><w:r><w:t>X</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Y</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+                </w:body>
+              </w:document>`
+            );
+            const docxBlob = await docZip.generateAsync({ type: 'blob' });
+            const docxFile = new ctx.win.File([docxBlob], 'assignment.docx', {
+              type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            });
+            dispatchFiles(ctx.win, ctx.doc.getElementById('lximp-file'), [docxFile]);
+            await waitFor(
+              () => lxIn.value.includes('\\section{Physics Assignment}') && lxIn.value.includes('\\frac{a}{b}') && lxIn.value.includes('\\begin{tabular}'),
+              6000,
+              40,
+              'Word .docx with OMML equation & table converted to LaTeX'
+            );
+            assert(lxIn.value.includes('\\textbf{Result:}'), 'Word bold converted to \\textbf');
+            ctx.doc.getElementById('lxtbl-insert').click();
+            assert(lxIn.value.includes('Measured'), 'Visual Table Builder inserted tabular block');
           },
         },
         {

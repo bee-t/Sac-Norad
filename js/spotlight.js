@@ -451,6 +451,18 @@ const COMMANDS = [
     },
   },
   {
+    id: 'word-to-latex',
+    title: 'Word (.docx), Google Docs & PDF → LaTeX Converter',
+    desc: 'Convert Word files (with equations & tables), pasted Google Docs, or PDFs into clean LaTeX + Visual Table Builder',
+    kicker: 'Students',
+    keywords: 'word docx to latex google docs paste pdf to latex converter omml equation visual table builder student',
+    action: (nav) => {
+      nav('data-studio');
+      document.getElementById('data-tab-latex')?.click();
+      setTimeout(() => document.getElementById('data-latex-import-host')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+    },
+  },
+  {
     id: 'dev-auth-keys',
     title: 'JWT Sign/Inspect, TOTP 2FA & RSA / SSH Keypair',
     desc: 'Decode & sign HS256 JWTs, generate 6-digit TOTP codes & Web Crypto RSA/ECDSA/SSH keys',
@@ -742,7 +754,7 @@ export function initSpotlightAndUniversalDrop(navigate) {
     const singleVault =
       files.length === 1 && files[0].name.toLowerCase().endsWith('.sacvault');
     const singleData =
-      files.length === 1 && /\.(json|csv|md|markdown|yaml|yml|tex|latex)$/i.test(files[0].name);
+      files.length === 1 && /\.(json|csv|md|markdown|yaml|yml|tex|latex|docx)$/i.test(files[0].name);
 
     if (singleVault) {
       handoffFiles('file-vault', files, source, { tab: 'unlock' });

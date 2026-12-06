@@ -375,6 +375,7 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
         <option value="cheatsheet">Exam Math Cheat Sheet</option>
       </select>
       <button type="button" id="lx-fmt-btn" class="btn btn-secondary btn-sm" title="Auto-indent & format LaTeX (Ctrl+Shift+F)">Format Code</button>
+      <button type="button" id="lx-import-jump" class="btn btn-secondary btn-sm" title="Convert Word (.docx), Google Docs or PDF to LaTeX">Import .docx / PDF</button>
       <button type="button" id="lx-bold-btn" class="btn btn-ghost btn-sm" title="Bold (Ctrl+B)"><strong>B</strong></button>
       <button type="button" id="lx-italic-btn" class="btn btn-ghost btn-sm" title="Italic (Ctrl+I)"><em>I</em></button>
       <button type="button" id="lx-math-btn" class="btn btn-ghost btn-sm" title="Inline Math (Ctrl+M)">$x$</button>
@@ -782,6 +783,9 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   });
 
   document.getElementById('lx-fmt-btn').addEventListener('click', runFormat);
+  document.getElementById('lx-import-jump').addEventListener('click', () => {
+    document.getElementById('data-latex-import-host')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
   document.getElementById('lx-bold-btn').addEventListener('click', () => wrapSelection('\\textbf{', '}', 'bold'));
   document.getElementById('lx-italic-btn').addEventListener('click', () => wrapSelection('\\textit{', '}', 'italic'));
   document.getElementById('lx-math-btn').addEventListener('click', () => wrapSelection('$', '$', 'x^2'));

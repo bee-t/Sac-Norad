@@ -4,6 +4,7 @@ import { initCsvChartsAndCleaner } from './fileDataExtras.js';
 import { initBankCsvAnalyzer } from './accountantTools.js';
 import { initCitationGenerator } from './studentTools.js';
 import { initLatexIde } from './latexIde.js';
+import { initLatexImporter } from './latexImporter.js';
 
 function sortKeysDeep(val) {
   if (Array.isArray(val)) return val.map(sortKeysDeep);
@@ -935,6 +936,25 @@ export function initDataStudio() {
     });
   }
   initLatexIde(latexInput, latexPreview, syncLatex);
+  initLatexImporter(
+    (tex) => {
+      if (!latexInput) return;
+      latexInput.value = tex;
+      latexInput._refreshLatexIde?.();
+      syncLatex();
+      document.getElementById('data-pane-latex')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    (snippet) => {
+      if (!latexInput) return;
+      const start = latexInput.selectionStart ?? latexInput.value.length;
+      const end = latexInput.selectionEnd ?? latexInput.value.length;
+      latexInput.value = latexInput.value.slice(0, start) + snippet + latexInput.value.slice(end);
+      latexInput.focus();
+      latexInput.setSelectionRange(start + snippet.length, start + snippet.length);
+      latexInput._refreshLatexIde?.();
+      syncLatex();
+    }
+  );
   if (latexCopyBtn && latexInput) {
     latexCopyBtn.addEventListener('click', async () => {
       try {
@@ -989,6 +1009,12 @@ export function initDataStudio() {
       if (mdInput) {
         mdInput.value = text;
         syncMarkdown();
+      }
+    } else if (lower.endsWith('.docx')) {
+      setTab('latex');
+      const impHost = document.getElementById('data-latex-import-host');
+      if (impHost && typeof impHost._importDocxFile === 'function') {
+        await impHost._importDocxFile(f);
       }
     } else if (lower.endsWith('.tex') || lower.endsWith('.latex')) {
       setTab('latex');
