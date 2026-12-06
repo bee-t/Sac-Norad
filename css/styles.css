@@ -1917,13 +1917,15 @@ input[type="number"].input {
   appearance: textfield;
 }
 
-input[type="date"].input::-webkit-calendar-picker-indicator {
+input[type="date"].input::-webkit-calendar-picker-indicator,
+input[type="time"].input::-webkit-calendar-picker-indicator {
   opacity: 0.65;
   cursor: pointer;
   transition: opacity 0.15s;
 }
 
-input[type="date"].input::-webkit-calendar-picker-indicator:hover {
+input[type="date"].input::-webkit-calendar-picker-indicator:hover,
+input[type="time"].input::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
 
@@ -5047,6 +5049,30 @@ input[type="color"].input::-webkit-color-swatch {
 
 [data-theme="dark"] .lx-bridge-section {
   border-color: rgba(41, 151, 255, 0.26);
+}
+
+/* Keep LaTeX IDE & syntax overlay strictly LTR even under Arabic/Urdu RTL */
+[dir="rtl"] .lx-editor-shell,
+[dir="rtl"] .lx-ac-menu,
+[dir="rtl"] .lx-statusbar,
+[dir="rtl"] .latex-preview {
+  direction: ltr;
+  text-align: left;
+}
+
+@media (max-width: 680px) {
+  .lx-editor-box {
+    height: 320px;
+  }
+
+  .lx-whats-new .whats-new-head,
+  .lx-bridge-section .whats-new-head {
+    flex-wrap: wrap;
+  }
+
+  .lx-bridge-section {
+    padding: 14px;
+  }
 }
 
 .latex-preview h1,

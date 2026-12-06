@@ -21,22 +21,22 @@ import { initInvoiceStudio } from './tools/invoiceStudio.js';
 import { initScreenRecorder } from './tools/screenRecorder.js';
 
 const ROUTE_TITLES = {
-  overview: 'Sac-Norad — Local File Studio',
+  overview: 'Sac-Norad — Local File Studio (500+ Offline Tools)',
   'images-to-pdf': 'Images to PDF — Sac-Norad',
-  'pdf-studio': 'PDF Studio (Merge, Split, Text & Images) — Sac-Norad',
-  'compress-studio': 'Compress Studio (PDF & Lossless ZIP) — Sac-Norad',
+  'pdf-studio': 'PDF Studio (Merge, Split, Booklet, Bates & Compare) — Sac-Norad',
+  'compress-studio': 'Compress Studio (PDF, ZIP, Batch Rename & Font Inspector) — Sac-Norad',
   'redact-studio': 'Redact Studio (Permanent PDF & Photo Redaction) — Sac-Norad',
   'file-vault': 'File Vault (AES-256 Encryption) — Sac-Norad',
   'pdf-sign': 'PDF Sign, Watermark & Page Numbers — Sac-Norad',
   'pdf-reader': 'PDF Reader — Sac-Norad',
-  'invoice-studio': 'Invoice & Receipt PDF Studio — Sac-Norad',
-  'image-optimizer': 'Image Optimizer, Crop & EXIF Stripper — Sac-Norad',
-  'audio-studio': 'Audio Studio (Extract, Trim, WAV & MP3) — Sac-Norad',
-  'screen-recorder': 'Screen & Mic Recorder — Sac-Norad',
-  'ocr-studio': 'OCR Studio (Image & PDF to Text) — Sac-Norad',
-  'data-studio': 'Data Studio (JSON, YAML, CSV, Diff & Markdown) — Sac-Norad',
-  'dev-studio': 'Dev Studio (JWT, Regex, Base64, SHA, Color & Cron) — Sac-Norad',
-  'qr-studio': 'QR & Wi-Fi Card Studio — Sac-Norad',
+  'invoice-studio': 'Invoice, Accounting, SEPA QR & ATS CV Studio — Sac-Norad',
+  'image-optimizer': 'Image Studio (Filters, Mockups, Social & Passport 4×6) — Sac-Norad',
+  'audio-studio': 'Audio & Video Lab (Trim, FX, Synth & GIF89a) — Sac-Norad',
+  'screen-recorder': 'Screen, Mic & Webcam Studio — Sac-Norad',
+  'ocr-studio': 'OCR Studio (Image & Searchable PDF OCR) — Sac-Norad',
+  'data-studio': 'Data Studio (JSON, CSV Charts, Bank Cashflow, Markdown & LaTeX IDE) — Sac-Norad',
+  'dev-studio': 'Dev Studio (134+ Dev, Visual CSS/SVG & Text Tools) — Sac-Norad',
+  'qr-studio': 'QR, Barcodes, Calculators & Student Tools — Sac-Norad',
   contact: 'Contact — Sac-Norad',
 };
 

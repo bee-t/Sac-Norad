@@ -268,22 +268,26 @@ export function initAtsCvBuilder() {
       <button type="button" id="cv-export-pdf" class="btn btn-primary btn-sm">Download Crisp A4 CV PDF</button>
     </div>
     <div class="inv-grid-3" style="margin-bottom:8px;">
-      <div><label class="field-label" for="cv-name">Full Name</label><input id="cv-name" class="input" type="text" value="${d.name}" /></div>
-      <div><label class="field-label" for="cv-role">Headline / Role</label><input id="cv-role" class="input" type="text" value="${d.role}" /></div>
-      <div><label class="field-label" for="cv-contact">Contact Line</label><input id="cv-contact" class="input" type="text" value="${d.contact}" /></div>
+      <div><label class="field-label" for="cv-name">Full Name</label><input id="cv-name" class="input" type="text" /></div>
+      <div><label class="field-label" for="cv-role">Headline / Role</label><input id="cv-role" class="input" type="text" /></div>
+      <div><label class="field-label" for="cv-contact">Contact Line</label><input id="cv-contact" class="input" type="text" /></div>
     </div>
     <div class="inv-grid-2" style="margin-bottom:8px;">
-      <div><label class="field-label" for="cv-summary">Professional Summary</label><textarea id="cv-summary" class="input" rows="2">${d.summary}</textarea></div>
-      <div><label class="field-label" for="cv-skills">Core Skills</label><textarea id="cv-skills" class="input" rows="2">${d.skills}</textarea></div>
+      <div><label class="field-label" for="cv-summary">Professional Summary</label><textarea id="cv-summary" class="input" rows="2"></textarea></div>
+      <div><label class="field-label" for="cv-skills">Core Skills</label><textarea id="cv-skills" class="input" rows="2"></textarea></div>
     </div>
     <div class="inv-grid-2">
-      <div><label class="field-label" for="cv-exp">Experience (Role lines + "- " bullets)</label><textarea id="cv-exp" class="input" style="min-height:110px;">${d.exp}</textarea></div>
-      <div><label class="field-label" for="cv-edu">Education &amp; Certifications</label><textarea id="cv-edu" class="input" style="min-height:110px;">${d.edu}</textarea></div>
+      <div><label class="field-label" for="cv-exp">Experience (Role lines + "- " bullets)</label><textarea id="cv-exp" class="input" style="min-height:110px;"></textarea></div>
+      <div><label class="field-label" for="cv-edu">Education &amp; Certifications</label><textarea id="cv-edu" class="input" style="min-height:110px;"></textarea></div>
     </div>
   </div>`;
 
   const fields = ['name', 'role', 'contact', 'summary', 'exp', 'edu', 'skills'];
   const getEl = (k) => document.getElementById(`cv-${k}`);
+  fields.forEach((k) => {
+    const el = getEl(k);
+    if (el) el.value = String(d[k] ?? '');
+  });
   const save = () => {
     const obj = {};
     fields.forEach((k) => (obj[k] = getEl(k).value));

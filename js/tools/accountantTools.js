@@ -42,7 +42,7 @@ export function initAccountantTools(onPushToInvoice) {
         <div><label class="field-label" for="sepa-ref">Payment Ref</label><input id="sepa-ref" class="input" type="text" value="INV-001" /></div>
       </div>
       <div class="two-col-io" style="align-items:center;">
-        <div id="sepa-qr-box" class="img-pro-stage" style="min-height:146px;background:#ffffff;"></div>
+        <div id="sepa-qr-box" class="img-pro-stage" style="min-height:146px;background:#ffffff;color:#1d1d1f;"></div>
         <pre id="sepa-out" class="code-pre" style="min-height:146px;">—</pre>
       </div>
     </div>

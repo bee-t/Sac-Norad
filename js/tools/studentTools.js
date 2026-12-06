@@ -165,12 +165,13 @@ HTTP 429 :: Too Many Requests (rate limit exceeded)`;
       </div>
       <div>
         <label class="field-label" for="fc-input">Deck Editor (Term :: Definition, one per line)</label>
-        <textarea id="fc-input" class="code-area" style="min-height:150px;">${savedText}</textarea>
+        <textarea id="fc-input" class="code-area" style="min-height:150px;"></textarea>
       </div>
     </div>
   </div>`;
 
   const inp = document.getElementById('fc-input');
+  inp.value = savedText;
   const cardBtn = document.getElementById('fc-card');
   const sideEl = document.getElementById('fc-side');
   const textEl = document.getElementById('fc-text');
