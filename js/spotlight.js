@@ -441,10 +441,10 @@ const COMMANDS = [
   },
   {
     id: 'latex-studio',
-    title: 'LaTeX Math & Document Studio (KaTeX)',
-    desc: 'Live split-pane LaTeX equation & document editor with .tex, HTML & Print PDF export',
+    title: 'LaTeX IDE & Document Studio (KaTeX)',
+    desc: 'Offline LaTeX IDE with syntax highlighting, IntelliSense autocomplete, formatter, linter & student templates',
     kicker: 'Data',
-    keywords: 'latex tex math equation formula katex overleaf integral matrix pdf academic paper',
+    keywords: 'latex ide tex math equation formula katex overleaf autocomplete formatter linter lab report homework paper pdf',
     action: (nav) => {
       nav('data-studio');
       document.getElementById('data-tab-latex')?.click();

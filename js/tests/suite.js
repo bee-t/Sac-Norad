@@ -1447,6 +1447,34 @@ function buildSuites(ctx) {
             const texOut = await ctx.dl.waitForDownload(5000);
             assertEqual(texOut.filename, 'sac-norad-document.tex');
             assert((await texOut.blob.text()).includes('\\frac{a}{b}'), 'Exported .tex includes inserted chip');
+
+            // Verify Lightweight LaTeX IDE: Linter, Formatter, IntelliSense Autocomplete & Lab Report Template
+            const lxIn = ctx.doc.getElementById('data-latex-input');
+            assert(Boolean(ctx.doc.getElementById('lx-fmt-btn')), 'LaTeX IDE Format button mounted');
+            lxIn.value = '\\begin{aligned}\nx &= 1 \\\\\ny &= 2\n\\end{aligned}\n\\frac{a}{b';
+            lxIn.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(ctx.doc.getElementById('lx-lint').textContent.includes('unclosed'), 'LaTeX IDE linter caught unclosed brace');
+            lxIn.value = '\\begin{aligned}\nx &= 1\n\\end{aligned}';
+            ctx.doc.getElementById('lx-fmt-btn').click();
+            assert(lxIn.value.includes('  x &= 1'), 'LaTeX IDE formatter auto-indented environment');
+            lxIn.value = '\\fr';
+            lxIn.setSelectionRange(3, 3);
+            lxIn.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+            assert(!ctx.doc.getElementById('lx-ac-menu').classList.contains('hidden'), 'LaTeX IDE IntelliSense opened on \\fr');
+            const fracOpt = ctx.doc.querySelector('#lx-ac-menu .lx-ac-item[data-cmd="\\frac"]');
+            assert(fracOpt, 'IntelliSense suggested \\frac');
+            fracOpt.dispatchEvent(new ctx.win.MouseEvent('mousedown', { bubbles: true }));
+            assertEqual(lxIn.value, '\\frac{}{}', 'IntelliSense inserted \\frac{}{}');
+            const tplSel = ctx.doc.getElementById('lx-template-sel');
+            tplSel.value = 'lab';
+            tplSel.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+            await waitFor(
+              () => Boolean(ctx.doc.querySelector('#data-latex-preview table.data-table')) &&
+                Boolean(ctx.doc.querySelector('#data-latex-preview .lx-abstract')),
+              5000,
+              40,
+              'LaTeX Lab Report template rendered abstract & tabular table'
+            );
           },
         },
         {

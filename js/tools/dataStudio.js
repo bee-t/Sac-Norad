@@ -3,6 +3,7 @@ import { registerToolLoader } from '../handoff.js';
 import { initCsvChartsAndCleaner } from './fileDataExtras.js';
 import { initBankCsvAnalyzer } from './accountantTools.js';
 import { initCitationGenerator } from './studentTools.js';
+import { initLatexIde } from './latexIde.js';
 
 function sortKeysDeep(val) {
   if (Array.isArray(val)) return val.map(sortKeysDeep);
@@ -821,15 +822,52 @@ export function initDataStudio() {
     body = body.replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => stashMath(m, false));
     body = body.replace(/(?<!\\)\$([^$\n]+?)(?<!\\)\$/g, (_, m) => stashMath(m, false));
 
-    // 3. Escape remaining prose and convert common LaTeX document commands
+    // 3. Escape remaining prose and convert rich academic LaTeX document commands
     let html = esc(body)
-      .replace(/\\title\{([^}]+)\}/g, '<h1>$1</h1>')
+      .replace(/\\title\{([^}]+)\}/g, '<h1 class="lx-doc-title">$1</h1>')
+      .replace(/\\author\{([^}]+)\}/g, '<div class="lx-doc-meta">$1</div>')
+      .replace(/\\date\{([^}]+)\}/g, '<div class="lx-doc-date">$1</div>')
       .replace(/\\section\*?\{([^}]+)\}/g, '<h2>$1</h2>')
       .replace(/\\subsection\*?\{([^}]+)\}/g, '<h3>$1</h3>')
+      .replace(/\\subsubsection\*?\{([^}]+)\}/g, '<h4>$1</h4>')
       .replace(/\\textbf\{([^}]+)\}/g, '<strong>$1</strong>')
       .replace(/\\textit\{([^}]+)\}/g, '<em>$1</em>')
       .replace(/\\emph\{([^}]+)\}/g, '<em>$1</em>')
       .replace(/\\texttt\{([^}]+)\}/g, '<code>$1</code>')
+      .replace(/\\underline\{([^}]+)\}/g, '<u>$1</u>')
+      .replace(/\\cite\{([^}]+)\}/g, '<span class="lx-cite">[$1]</span>')
+      .replace(/\\footnote\{([^}]+)\}/g, '<span class="lx-fn" title="$1">[*]</span>')
+      .replace(/\\begin\{abstract\}([\s\S]*?)\\end\{abstract\}/g, '<div class="lx-abstract"><div class="lx-box-lbl">Abstract</div>$1</div>')
+      .replace(/\\begin\{theorem\}([\s\S]*?)\\end\{theorem\}/g, '<div class="lx-theorem"><div class="lx-box-lbl">Theorem</div>$1</div>')
+      .replace(/\\begin\{proof\}([\s\S]*?)\\end\{proof\}/g, '<div class="lx-proof"><div class="lx-box-lbl">Proof</div>$1<span class="lx-qed">∎</span></div>')
+      .replace(/\\begin\{tabular\}\{[^}]*\}([\s\S]*?)\\end\{tabular\}/g, (_, inner) => {
+        const cleanRows = inner
+          .replace(/\\hline/g, '')
+          .split(/\\\\/)
+          .map((r) => r.trim())
+          .filter(Boolean);
+        if (!cleanRows.length) return '';
+        const toCells = (r, tag) =>
+          r
+            .split('&amp;')
+            .map((c) => `<${tag}>${c.trim()}</${tag}>`)
+            .join('');
+        const head = `<thead><tr>${toCells(cleanRows[0], 'th')}</tr></thead>`;
+        const rowsHtml = cleanRows
+          .slice(1)
+          .map((r) => `<tr>${toCells(r, 'td')}</tr>`)
+          .join('');
+        return `<div class="data-table-wrap"><table class="data-table">${head}<tbody>${rowsHtml}</tbody></table></div>`;
+      })
+      .replace(/\\begin\{enumerate\}([\s\S]*?)\\end\{enumerate\}/g, (_, inner) => {
+        const items = inner
+          .split(/\\item\b/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => `<li>${s}</li>`)
+          .join('');
+        return `<ol>${items}</ol>`;
+      })
       .replace(/\\begin\{itemize\}([\s\S]*?)\\end\{itemize\}/g, (_, inner) => {
         const items = inner
           .split(/\\item\b/)
@@ -844,7 +882,7 @@ export function initDataStudio() {
       .split(/\n{2,}/)
       .map((blk) => blk.trim())
       .filter(Boolean)
-      .map((blk) => (/^<(h[1-3]|ul|div)\b|^@@LATEX_TOKEN_\d+@@$/.test(blk) ? blk : `<p>${blk.replace(/\n/g, ' ')}</p>`))
+      .map((blk) => (/^<(h[1-4]|ul|ol|div)\b|^@@LATEX_TOKEN_\d+@@$/.test(blk) ? blk : `<p>${blk.replace(/\n/g, ' ')}</p>`))
       .join('\n');
 
     html = html.replace(/@@LATEX_TOKEN_(\d+)@@/g, (_, idx) => placeholders[Number(idx)] || '');
@@ -875,7 +913,7 @@ export function initDataStudio() {
   }
 
   function buildLatexStandaloneHtml(innerHtml) {
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LaTeX Document — Sac-Norad</title><link rel="stylesheet" href="${CDN_LIBS.katexCss.url}" integrity="${CDN_LIBS.katexCss.integrity}" crossorigin="anonymous"><style>body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",sans-serif;max-width:760px;margin:48px auto;padding:0 24px;color:#1d1d1f;line-height:1.7;}h1,h2,h3{letter-spacing:-0.02em;}.latex-block{margin:16px 0;text-align:center;}@media print{body{margin:20px auto;}}</style></head><body>${innerHtml}</body></html>`;
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LaTeX Document — Sac-Norad</title><link rel="stylesheet" href="${CDN_LIBS.katexCss.url}" integrity="${CDN_LIBS.katexCss.integrity}" crossorigin="anonymous"><style>body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",sans-serif;max-width:760px;margin:48px auto;padding:0 24px;color:#1d1d1f;line-height:1.7;}h1,h2,h3,h4{letter-spacing:-0.02em;}.lx-doc-title{text-align:center;font-size:26px;margin-bottom:4px;}.lx-doc-meta,.lx-doc-date{text-align:center;color:#6e6e73;font-size:13.5px;margin-bottom:4px;}.lx-doc-date{margin-bottom:22px;}.latex-block{margin:16px 0;text-align:center;}.lx-abstract,.lx-theorem,.lx-proof{padding:12px 16px;border-radius:10px;margin:14px 0;background:#f5f5f7;}.lx-theorem{background:#eef6ff;border-left:3px solid #0071e3;}.lx-proof{border-left:3px solid #6e6e73;}.lx-box-lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#0071e3;margin-bottom:4px;}.lx-qed{float:right;font-weight:700;}.lx-cite{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#0071e3;}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;}th,td{border:1px solid #d2d2d7;padding:8px 10px;text-align:left;}th{background:#f5f5f7;}@media print{body{margin:20px auto;}}</style></head><body>${innerHtml}</body></html>`;
   }
 
   if (latexInput) {
@@ -892,9 +930,11 @@ export function initDataStudio() {
       latexInput.value = latexInput.value.slice(0, start) + insert + latexInput.value.slice(end);
       latexInput.focus();
       latexInput.setSelectionRange(start + insert.length, start + insert.length);
+      latexInput._refreshLatexIde?.();
       syncLatex();
     });
   }
+  initLatexIde(latexInput, latexPreview, syncLatex);
   if (latexCopyBtn && latexInput) {
     latexCopyBtn.addEventListener('click', async () => {
       try {
@@ -954,6 +994,7 @@ export function initDataStudio() {
       setTab('latex');
       if (latexInput) {
         latexInput.value = text;
+        latexInput._refreshLatexIde?.();
         syncLatex();
       }
     } else {
