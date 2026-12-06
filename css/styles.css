@@ -5029,6 +5029,14 @@ input[type="color"].input::-webkit-color-swatch {
   background: var(--bg-elevated);
 }
 
+.lx-whats-new.collapsed {
+  padding: 10px 16px;
+}
+
+.lx-whats-new.collapsed .whats-new-head {
+  margin-bottom: 0;
+}
+
 .lx-bridge-section {
   margin-top: 22px;
   padding: 18px 20px;

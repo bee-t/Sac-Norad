@@ -405,15 +405,15 @@ export function initLatexImporter(onLoadLatex, onInsertSnippet) {
   if (!pane.querySelector('#lx-whats-new')) {
     const strip = document.createElement('div');
     strip.id = 'lx-whats-new';
-    strip.className = `whats-new lx-whats-new${dismissed ? ' hidden' : ''}`;
+    strip.className = `whats-new lx-whats-new${dismissed ? ' collapsed' : ''}`;
     strip.setAttribute('aria-label', "What's new in LaTeX Studio");
     strip.innerHTML = `
       <div class="whats-new-head">
         <span class="whats-new-pill">What’s New</span>
         <span class="whats-new-sub">New to LaTeX? Bring your Word, Google Docs or PDF straight into the offline IDE</span>
-        <button type="button" id="lx-wn-dismiss" class="btn btn-ghost btn-sm" style="margin-left:auto;padding:3px 9px;font-size:11.5px;">Hide</button>
+        <button type="button" id="lx-wn-toggle" class="btn btn-ghost btn-sm" aria-expanded="${String(!dismissed)}" style="margin-left:auto;padding:3px 10px;font-size:12px;">${dismissed ? 'Show ▾' : 'Hide ▴'}</button>
       </div>
-      <div class="whats-new-grid">
+      <div class="whats-new-grid${dismissed ? ' hidden' : ''}">
         <button type="button" id="lx-wn-docx" class="whats-new-card">
           <span class="whats-new-icon">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -455,26 +455,18 @@ export function initLatexImporter(onLoadLatex, onInsertSnippet) {
       </div>`;
     pane.insertBefore(strip, pane.firstChild);
 
-    // Subtle restore pill shown only when the What's New strip is hidden
-    const restoreWrap = document.createElement('div');
-    restoreWrap.id = 'lx-wn-restore-wrap';
-    restoreWrap.className = dismissed ? '' : 'hidden';
-    restoreWrap.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:8px;';
-    restoreWrap.innerHTML = `<button type="button" id="lx-wn-restore" class="whats-new-pill" style="border:1px solid rgba(0,113,227,0.22);cursor:pointer;">What’s New · Word → LaTeX ▾</button>`;
-    pane.insertBefore(restoreWrap, strip.nextSibling);
-    if (!dismissed) restoreWrap.style.display = 'none';
-
-    document.getElementById('lx-wn-dismiss')?.addEventListener('click', () => {
-      strip.classList.add('hidden');
-      restoreWrap.classList.remove('hidden');
-      restoreWrap.style.display = 'flex';
-      try { localStorage.setItem(DISMISS_KEY, '1'); } catch {}
-    });
-    document.getElementById('lx-wn-restore')?.addEventListener('click', () => {
-      strip.classList.remove('hidden');
-      restoreWrap.classList.add('hidden');
-      restoreWrap.style.display = 'none';
-      try { localStorage.removeItem(DISMISS_KEY); } catch {}
+    const toggleBtn = document.getElementById('lx-wn-toggle');
+    const gridEl = strip.querySelector('.whats-new-grid');
+    toggleBtn?.addEventListener('click', () => {
+      const nextCollapsed = !strip.classList.contains('collapsed');
+      strip.classList.toggle('collapsed', nextCollapsed);
+      gridEl?.classList.toggle('hidden', nextCollapsed);
+      toggleBtn.textContent = nextCollapsed ? 'Show ▾' : 'Hide ▴';
+      toggleBtn.setAttribute('aria-expanded', String(!nextCollapsed));
+      try {
+        if (nextCollapsed) localStorage.setItem(DISMISS_KEY, '1');
+        else localStorage.removeItem(DISMISS_KEY);
+      } catch {}
     });
   }
 
