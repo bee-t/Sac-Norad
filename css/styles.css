@@ -4927,21 +4927,26 @@ input[type="color"].input::-webkit-color-swatch {
 .lx-lint-ok { color: var(--success); font-weight: 600; }
 .lx-lint-err { color: var(--danger); font-weight: 600; }
 
-/* Focus Editor / Focus Preview layouts */
-.two-col-io.lx-mode-editor {
+/* Focus Editor / Focus Preview layouts (higher specificity than #data-pane-latex .two-col-io > div) */
+#data-pane-latex .two-col-io.lx-mode-editor,
+#data-pane-latex .two-col-io.lx-mode-preview {
   grid-template-columns: minmax(0, 1fr);
 }
-.two-col-io.lx-mode-editor > div:last-child {
+#data-pane-latex .two-col-io.lx-mode-editor > div:last-child {
   display: none;
 }
-.two-col-io.lx-mode-preview {
-  grid-template-columns: minmax(0, 1fr);
-}
-.two-col-io.lx-mode-preview > div:first-child {
+#data-pane-latex .two-col-io.lx-mode-preview > div:first-child {
   display: none;
 }
-.two-col-io.lx-mode-preview .latex-preview {
+#data-pane-latex .two-col-io.lx-mode-preview > div:last-child {
+  max-width: 860px;
+  width: 100%;
+  margin: 0 auto;
+}
+#data-pane-latex .two-col-io.lx-mode-preview .latex-preview {
   max-height: none;
+  min-height: 540px;
+  padding: 32px 38px;
 }
 
 /* Academic LaTeX Preview Elements */

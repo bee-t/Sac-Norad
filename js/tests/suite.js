@@ -1475,6 +1475,13 @@ function buildSuites(ctx) {
               40,
               'LaTeX Lab Report template rendered abstract & tabular table'
             );
+            // Verify Preview & Editor focus buttons actually hide the opposite pane
+            const lxSplit = ctx.doc.querySelector('#data-pane-latex .two-col-io');
+            ctx.doc.querySelector('#data-pane-latex .lx-view-btn[data-layout="preview"]').click();
+            assertEqual(ctx.win.getComputedStyle(lxSplit.children[0]).display, 'none', 'Preview mode hides editor pane');
+            ctx.doc.querySelector('#data-pane-latex .lx-view-btn[data-layout="editor"]').click();
+            assertEqual(ctx.win.getComputedStyle(lxSplit.children[1]).display, 'none', 'Editor mode hides preview pane');
+            ctx.doc.querySelector('#data-pane-latex .lx-view-btn[data-layout="split"]').click();
           },
         },
         {
