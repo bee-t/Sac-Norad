@@ -98,7 +98,7 @@ Fri, 09:00, 16:30, 30</textarea>
   const sepaOut = document.getElementById('sepa-out');
   let lastSepaSvg = '';
 
-  async function syncSepa() {
+  async function syncSepa(loadQr = true) {
     const check = validateIban(sepaIban.value);
     sepaBadge.textContent = check.valid ? `✓ Valid ${check.country} IBAN` : '✕ Invalid IBAN Checksum';
     sepaBadge.className = check.valid ? 'badge badge-success' : 'badge badge-danger';
@@ -121,6 +121,7 @@ Fri, 09:00, 16:30, 30</textarea>
       `ISO 7064 Mod-97: ${check.valid ? 'PASS' : 'FAIL'}\n` +
       `EPC GiroCode Payload:\n${epcPayload}`;
 
+    if (!loadQr) return;
     try {
       const qrFactory = await ensureQrCode();
       const qr = qrFactory(0, 'M');
@@ -132,8 +133,11 @@ Fri, 09:00, 16:30, 30</textarea>
       sepaQrBox.textContent = 'QR engine loading…';
     }
   }
-  [sepaName, sepaIban, sepaBic, sepaAmt, sepaRef].forEach((el) => el.addEventListener('input', syncSepa));
-  syncSepa();
+  [sepaName, sepaIban, sepaBic, sepaAmt, sepaRef].forEach((el) => el.addEventListener('input', () => syncSepa(true)));
+  window.addEventListener('sac-norad:route', (e) => {
+    if (e.detail?.route === 'invoice-studio' && !lastSepaSvg) syncSepa(true);
+  });
+  syncSepa(false);
 
   document.getElementById('sepa-svg-dl').addEventListener('click', () => {
     if (!lastSepaSvg) return;
