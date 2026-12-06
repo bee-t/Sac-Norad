@@ -274,13 +274,13 @@ export function initCitationGenerator() {
         <option value="web">Website / Report</option>
       </select>
     </div>
-    <div><label class="field-label" for="cite-author">Author(s) (Last, First)</label><input id="cite-author" class="input" type="text" value="Vaswani, Ashish" /></div>
-    <div><label class="field-label" for="cite-year">Year</label><input id="cite-year" class="input tabular" type="text" value="2017" /></div>
+    <div><label class="field-label" for="cite-author">Author(s) (Last, First)</label><input id="cite-author" class="input" type="text" value="Norad, Sac" placeholder="Last, First" /></div>
+    <div><label class="field-label" for="cite-year">Year</label><input id="cite-year" class="input tabular" type="text" value="2026" placeholder="2026" /></div>
   </div>
   <div class="inv-grid-3" style="margin-bottom:10px;">
-    <div><label class="field-label" for="cite-title">Title</label><input id="cite-title" class="input" type="text" value="Attention Is All You Need" /></div>
-    <div><label class="field-label" for="cite-pub">Journal / Publisher / Site</label><input id="cite-pub" class="input" type="text" value="Advances in Neural Information Processing Systems" /></div>
-    <div><label class="field-label" for="cite-url">DOI or URL (optional)</label><input id="cite-url" class="input" type="text" value="https://arxiv.org/abs/1706.03762" /></div>
+    <div><label class="field-label" for="cite-title">Title</label><input id="cite-title" class="input" type="text" value="Private Browser-Native Document Workflows" placeholder="Document or article title" /></div>
+    <div><label class="field-label" for="cite-pub">Journal / Publisher / Site</label><input id="cite-pub" class="input" type="text" value="Journal of Local-First Computing" placeholder="Journal, publisher, or site" /></div>
+    <div><label class="field-label" for="cite-url">DOI or URL (optional)</label><input id="cite-url" class="input" type="text" value="https://sac-norad.net" placeholder="https://example.org" /></div>
   </div>
   <pre id="cite-out" class="code-pre" style="min-height:132px;">—</pre>`;
 

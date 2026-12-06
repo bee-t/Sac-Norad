@@ -159,7 +159,7 @@ $$
 Linear regression of $T^2$ vs. $L$ yields $g = 9.77 \\pm 0.05\\,\\text{m/s}^2$, within $0.4\\%$ of the standard value \\cite{nist2024}.`,
 
   paper: `\\title{Privacy-First Browser Computation for Academic Workflows}
-\\author{J. Doe · University Computer Science Lab}
+\\author{Sac Norad · University Computer Science Lab}
 \\date{2026}
 
 \\begin{abstract}
@@ -167,7 +167,7 @@ Modern WebAssembly and client-side JavaScript engines enable zero-upload scienti
 \\end{abstract}
 
 \\section{Introduction}
-Cloud-hosted editors introduce latency, account walls, and privacy risks for unpublished manuscripts \\cite{vaswani2017}.
+Cloud-hosted editors introduce latency, account walls, and privacy risks for unpublished manuscripts \\cite{norad2026}.
 
 \\begin{theorem}
 For any bounded local workload of size $N$, zero-upload client execution eliminates network transfer latency $T_{\\text{net}} = \\frac{2N}{B} + \\text{RTT}$.

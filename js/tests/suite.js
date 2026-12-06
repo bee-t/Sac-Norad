@@ -2076,7 +2076,7 @@ function buildSuites(ctx) {
             // 2. Academic Citations & BibTeX + Private Bank CSV Cashflow Analyzer
             ctx.doc.querySelector('.nav-link[data-route="data-studio"]').click();
             ctx.doc.getElementById('data-tab-latex').click();
-            assert(ctx.doc.getElementById('cite-out').textContent.includes('@article{vaswani2017'), 'BibTeX citation generated');
+            assert(ctx.doc.getElementById('cite-out').textContent.includes('@article{norad2026'), 'BibTeX citation generated');
             ctx.doc.getElementById('data-tab-csv').click();
             ctx.doc.getElementById('bank-run').click();
             assert(ctx.doc.getElementById('bank-out').textContent.includes('Potential Duplicate Charges: 1'), 'Bank CSV detected duplicate charge');
