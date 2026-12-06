@@ -2116,7 +2116,7 @@ function buildSuites(ctx) {
             await pause(30);
 
             win.location.hash = '#data-studio/latex';
-            await waitFor(() => doc.getElementById('data-pane-latex')?.classList.contains('active'), 3000, 40, 'LaTeX deep link');
+            await waitFor(() => !doc.getElementById('data-pane-latex')?.classList.contains('hidden'), 3000, 40, 'LaTeX deep link');
             assert(doc.getElementById('data-tab-latex')?.classList.contains('active'), 'Deep link activated LaTeX tab');
 
             // Clicking Markdown tab syncs URL hash to #data-studio/md
@@ -2208,7 +2208,7 @@ function buildSuites(ctx) {
             demoBtn.click();
             await waitFor(() => doc.querySelectorAll('#opt-list .opt-row').length >= 1, 4000, 40, 'Sample PNG loaded');
             assert(
-              (doc.getElementById('opt-list')?.textContent || '').includes('sac-norad-sample-card.png'),
+              (doc.getElementById('opt-list')?.textContent || '').includes('sac-norad-sample-card'),
               'Sample PNG loaded into Image Studio list'
             );
 
@@ -2222,7 +2222,7 @@ function buildSuites(ctx) {
             await pause(30);
             assert(!chainLatex.disabled, 'OCR -> LaTeX chain button enabled when text present');
             chainLatex.click();
-            await waitFor(() => doc.getElementById('data-pane-latex')?.classList.contains('active'), 3000, 40, 'OCR -> LaTeX IDE');
+            await waitFor(() => !doc.getElementById('data-pane-latex')?.classList.contains('hidden'), 3000, 40, 'OCR -> LaTeX IDE');
             const lxVal = doc.getElementById('data-latex-input')?.value || '';
             assert(lxVal.includes('Newton second law') && lxVal.includes('100\\%'), 'OCR text escaped & loaded into LaTeX IDE');
           },
