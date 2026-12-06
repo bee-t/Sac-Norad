@@ -579,6 +579,332 @@ const COMMANDS = [
   },
 ];
 
+// =========================================================================
+// Raycast-Style Instant Inline Answers (Math, Units, Generators, Hex Color)
+// 100% safe recursive-descent parser — ZERO eval() / Function().
+// =========================================================================
+function escapeSpotlightHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function evalSafeMath(raw) {
+  let s = String(raw || '').trim();
+  const explicit = s.startsWith('=');
+  if (explicit) s = s.slice(1).trim();
+  if (!s || s.length > 120) return null;
+
+  // Support natural "20% of 450" shorthand
+  s = s.replace(/(\d+(?:\.\d+)?)\s*%\s+of\s+(-?\d+(?:\.\d+)?)/gi, '(($1)/100)*($2)');
+
+  // Require an operator or math function unless prefixed with '='
+  if (!explicit && !/[+\-*/^%]|\b(?:sqrt|abs|sin|cos|tan|log|ln|exp|round|floor|ceil)\s*\(/i.test(s)) {
+    return null;
+  }
+
+  // Must start like a math expression
+  if (!/^[0-9.(+\-]|^(?:pi|e|sqrt|abs|sin|cos|tan|log|ln|exp|round|floor|ceil)\b/i.test(s)) {
+    return null;
+  }
+
+  const tokens = [];
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+    if (/[0-9.]/.test(ch)) {
+      const start = i;
+      while (i < s.length && /[0-9.]/.test(s[i])) i += 1;
+      const num = Number(s.slice(start, i));
+      if (!Number.isFinite(num)) return null;
+      tokens.push({ type: 'num', val: num });
+      continue;
+    }
+    if (/[a-z]/i.test(ch)) {
+      const start = i;
+      while (i < s.length && /[a-z]/i.test(s[i])) i += 1;
+      tokens.push({ type: 'id', val: s.slice(start, i).toLowerCase() });
+      continue;
+    }
+    if ('+-*/%^()'.includes(ch)) {
+      tokens.push({ type: 'op', val: ch });
+      i += 1;
+      continue;
+    }
+    return null;
+  }
+
+  if (!tokens.length) return null;
+  let pos = 0;
+  const peek = () => tokens[pos] || null;
+  const consume = () => tokens[pos++];
+
+  const FUNCS = {
+    sqrt: Math.sqrt,
+    abs: Math.abs,
+    round: Math.round,
+    floor: Math.floor,
+    ceil: Math.ceil,
+    sin: Math.sin,
+    cos: Math.cos,
+    tan: Math.tan,
+    log: Math.log10,
+    ln: Math.log,
+    exp: Math.exp,
+  };
+
+  function parseExpr() {
+    let val = parseTerm();
+    while (peek()?.type === 'op' && (peek().val === '+' || peek().val === '-')) {
+      const op = consume().val;
+      const rhs = parseTerm();
+      val = op === '+' ? val + rhs : val - rhs;
+    }
+    return val;
+  }
+
+  function parseTerm() {
+    let val = parsePower();
+    while (peek()?.type === 'op' && (peek().val === '*' || peek().val === '/' || peek().val === '%')) {
+      const op = consume().val;
+      const rhs = parsePower();
+      if (op === '*') val *= rhs;
+      else if (op === '/') val = rhs === 0 ? NaN : val / rhs;
+      else val = rhs === 0 ? NaN : val % rhs;
+    }
+    return val;
+  }
+
+  function parsePower() {
+    let base = parseUnary();
+    if (peek()?.type === 'op' && peek().val === '^') {
+      consume();
+      const exp = parsePower();
+      base = Math.pow(base, exp);
+    }
+    return base;
+  }
+
+  function parseUnary() {
+    if (peek()?.type === 'op' && (peek().val === '+' || peek().val === '-')) {
+      const op = consume().val;
+      const v = parseUnary();
+      return op === '-' ? -v : v;
+    }
+    return parsePrimary();
+  }
+
+  function parsePrimary() {
+    const tok = peek();
+    if (!tok) return NaN;
+    if (tok.type === 'num') {
+      consume();
+      return tok.val;
+    }
+    if (tok.type === 'id') {
+      consume();
+      if (tok.val === 'pi') return Math.PI;
+      if (tok.val === 'e') return Math.E;
+      if (FUNCS[tok.val] && peek()?.type === 'op' && peek().val === '(') {
+        consume();
+        const arg = parseExpr();
+        if (peek()?.type !== 'op' || peek().val !== ')') return NaN;
+        consume();
+        return FUNCS[tok.val](arg);
+      }
+      return NaN;
+    }
+    if (tok.type === 'op' && tok.val === '(') {
+      consume();
+      const inner = parseExpr();
+      if (peek()?.type !== 'op' || peek().val !== ')') return NaN;
+      consume();
+      return inner;
+    }
+    return NaN;
+  }
+
+  const result = parseExpr();
+  if (pos !== tokens.length || !Number.isFinite(result)) return null;
+
+  const clean = Number(result.toPrecision(12));
+  const formatted = Math.abs(clean) >= 1e9 || (Math.abs(clean) > 0 && Math.abs(clean) < 1e-6)
+    ? clean.toExponential(6)
+    : clean.toLocaleString(undefined, { maximumFractionDigits: 8 });
+  return {
+    id: 'instant-math',
+    badge: 'Instant Math',
+    title: `= ${formatted}`,
+    desc: `${s} · Press Enter to copy ${clean}`,
+    copyValue: String(clean),
+  };
+}
+
+function evalUnitConversion(raw) {
+  const m = String(raw || '')
+    .trim()
+    .match(/^([+-]?\d+(?:\.\d+)?)\s*(°?[a-z]+)\s+(?:to|in)\s+(°?[a-z]+)$/i);
+  if (!m) return null;
+
+  const val = Number(m[1]);
+  const from = m[2].toLowerCase().replace(/^°/, '');
+  const to = m[3].toLowerCase().replace(/^°/, '');
+  if (!Number.isFinite(val)) return null;
+
+  // Temperature
+  const tempUnits = new Set(['c', 'f', 'k']);
+  if (tempUnits.has(from) && tempUnits.has(to)) {
+    let c = val;
+    if (from === 'f') c = (val - 32) * (5 / 9);
+    else if (from === 'k') c = val - 273.15;
+    let out = c;
+    if (to === 'f') out = c * (9 / 5) + 32;
+    else if (to === 'k') out = c + 273.15;
+    const rounded = Number(out.toFixed(4));
+    const sym = to === 'k' ? 'K' : `°${to.toUpperCase()}`;
+    return {
+      id: 'instant-unit',
+      badge: 'Unit Convert',
+      title: `${rounded} ${sym}`,
+      desc: `${val} ${from === 'k' ? 'K' : `°${from.toUpperCase()}`} = ${rounded} ${sym} · Enter to copy`,
+      copyValue: `${rounded} ${sym}`,
+    };
+  }
+
+  const GROUPS = [
+    { km: 1000, m: 1, cm: 0.01, mm: 0.001, mi: 1609.344, yd: 0.9144, ft: 0.3048, in: 0.0254 },
+    { kg: 1000, g: 1, mg: 0.001, lb: 453.59237, lbs: 453.59237, oz: 28.349523125 },
+    { b: 1, kb: 1024, mb: 1048576, gb: 1073741824, tb: 1099511627776 },
+    { l: 1, ml: 0.001, gal: 3.785411784, cup: 0.2365882365, floz: 0.0295735296 },
+    { kmh: 1 / 3.6, kph: 1 / 3.6, mph: 0.44704, ms: 1, kn: 0.514444 },
+  ];
+
+  for (const grp of GROUPS) {
+    if (grp[from] !== undefined && grp[to] !== undefined) {
+      const out = (val * grp[from]) / grp[to];
+      const rounded = Number(out.toPrecision(8));
+      const pretty = Number(out.toFixed(Math.abs(out) >= 100 ? 2 : 4));
+      const labelTo = to === 'lbs' ? 'lb' : to;
+      return {
+        id: 'instant-unit',
+        badge: 'Unit Convert',
+        title: `${pretty} ${labelTo}`,
+        desc: `${val} ${from} = ${rounded} ${labelTo} · Press Enter to copy`,
+        copyValue: `${rounded} ${labelTo}`,
+      };
+    }
+  }
+  return null;
+}
+
+function makeInstantUuid() {
+  if (crypto?.randomUUID) return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function makeInstantPassword(len = 20) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_';
+  const buf = new Uint32Array(len);
+  crypto.getRandomValues(buf);
+  return Array.from(buf, (n) => chars[n % chars.length]).join('');
+}
+
+function evalHexColor(raw) {
+  const m = String(raw || '').trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return null;
+  let hex = m[1].toLowerCase();
+  if (hex.length === 3) hex = hex.split('').map((c) => c + c).join('');
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+    else if (max === gn) h = (bn - rn) / d + 2;
+    else h = (rn - gn) / d + 4;
+    h *= 60;
+  }
+  const rgbStr = `rgb(${r}, ${g}, ${b})`;
+  const hslStr = `hsl(${Math.round(h)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
+  return {
+    id: 'instant-color',
+    badge: 'Color',
+    title: `#${hex.toUpperCase()}  ·  ${rgbStr}`,
+    desc: `${hslStr} · Press Enter to copy ${rgbStr}`,
+    copyValue: rgbStr,
+    swatchColor: `#${hex}`,
+  };
+}
+
+function computeSpotlightInstants(rawQuery) {
+  const q = String(rawQuery || '').trim();
+  if (!q) return [];
+  const lower = q.toLowerCase();
+  const out = [];
+
+  const color = evalHexColor(q);
+  if (color) out.push(color);
+
+  const unit = evalUnitConversion(q);
+  if (unit) out.push(unit);
+
+  const math = evalSafeMath(q);
+  if (math) out.push(math);
+
+  if (lower === 'uuid' || lower === 'guid') {
+    const id = makeInstantUuid();
+    out.push({
+      id: 'instant-uuid',
+      badge: 'Instant UUID',
+      title: id,
+      desc: 'CSPRNG UUID v4 generated locally · Press Enter to copy',
+      copyValue: id,
+    });
+  } else if (lower === 'pass' || lower === 'password' || lower === 'pwd') {
+    const pw = makeInstantPassword(20);
+    out.push({
+      id: 'instant-pass',
+      badge: 'Instant Password',
+      title: pw,
+      desc: '20-char CSPRNG local password · Press Enter to copy',
+      copyValue: pw,
+    });
+  } else if (lower === 'now' || lower === 'epoch' || lower === 'timestamp') {
+    const now = new Date();
+    const sec = Math.floor(now.getTime() / 1000);
+    out.push({
+      id: 'instant-now',
+      badge: 'Unix Epoch',
+      title: String(sec),
+      desc: `${now.toISOString()} · Press Enter to copy epoch`,
+      copyValue: String(sec),
+    });
+  }
+
+  return out;
+}
+
 export function initSpotlightAndUniversalDrop(navigate) {
   // =========================================================================
   // 1. Cmd/Ctrl+K Spotlight Launcher
@@ -603,9 +929,29 @@ export function initSpotlightAndUniversalDrop(navigate) {
     modal.classList.add('hidden');
   }
 
+  function makeInstantCommand(item) {
+    return {
+      id: item.id,
+      title: item.title,
+      desc: item.desc,
+      kicker: item.badge,
+      isInstant: true,
+      swatchColor: item.swatchColor || null,
+      action: async () => {
+        try {
+          await navigator.clipboard.writeText(item.copyValue);
+          showToast(`Copied ${item.copyValue}`);
+        } catch {
+          showToast(`Result: ${item.copyValue}`);
+        }
+      },
+    };
+  }
+
   function renderCommands(query) {
     const q = (query || '').trim().toLowerCase();
-    filtered = q
+    const instants = computeSpotlightInstants(query).map(makeInstantCommand);
+    const matches = q
       ? COMMANDS.filter((c) => {
           const hay = `${c.title} ${c.desc} ${c.kicker} ${c.keywords}`.toLowerCase();
           const compact = hay.replace(/\s+/g, '');
@@ -613,24 +959,33 @@ export function initSpotlightAndUniversalDrop(navigate) {
         })
       : [...COMMANDS];
 
+    filtered = [...instants, ...matches];
+
     if (activeIdx >= filtered.length) activeIdx = 0;
     listEl.innerHTML = '';
 
     if (!filtered.length) {
-      listEl.innerHTML = '<div class="spotlight-empty">No matching tools — try “pdf”, “2mb”, “redact”, “wifi”, or “mp3”.</div>';
+      listEl.innerHTML =
+        '<div class="spotlight-empty">No matching tools — try “pdf”, “= 42*18”, “100 km to mi”, “uuid”, or “#0071e3”.</div>';
       return;
     }
 
     filtered.forEach((cmd, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `spotlight-item ${idx === activeIdx ? 'active' : ''}`;
+      btn.className = `spotlight-item${cmd.isInstant ? ' spotlight-instant' : ''} ${idx === activeIdx ? 'active' : ''}`;
+      const swatchHtml = cmd.swatchColor
+        ? `<span class="spotlight-swatch" style="background:${escapeSpotlightHtml(cmd.swatchColor)};" aria-hidden="true"></span>`
+        : '';
       btn.innerHTML = `
-        <div>
-          <div class="spotlight-item-title">${cmd.title}</div>
-          <div class="spotlight-item-desc">${cmd.desc}</div>
+        <div class="spotlight-item-main">
+          ${swatchHtml}
+          <div>
+            <div class="spotlight-item-title">${escapeSpotlightHtml(cmd.title)}</div>
+            <div class="spotlight-item-desc">${escapeSpotlightHtml(cmd.desc)}</div>
+          </div>
         </div>
-        <span class="format-chip">${cmd.kicker}</span>
+        <span class="format-chip${cmd.isInstant ? ' instant-chip' : ''}">${escapeSpotlightHtml(cmd.kicker)}</span>
       `;
       btn.addEventListener('mouseenter', () => {
         activeIdx = idx;

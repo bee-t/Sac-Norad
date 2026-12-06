@@ -280,5 +280,5 @@ export function initStudioRail(navigate) {
   });
 
   setExpanded(expanded, false);
-  syncRoute(window.location.hash.replace(/^#/, '') || 'overview');
+  syncRoute(window.location.hash.replace(/^#/, '').split('/')[0] || 'overview');
 }

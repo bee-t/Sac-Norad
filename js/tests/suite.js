@@ -2107,6 +2107,123 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'Deep-Link Sub-Tab URL (#data-studio/latex) & Breadcrumb Pinning',
+          fn: async () => {
+            const { win, doc } = ctx;
+            await openRoute(doc, 'overview');
+            doc.getElementById('data-tab-json')?.click();
+            await sleep(20);
+
+            win.location.hash = '#data-studio/latex';
+            await waitFor(() => doc.getElementById('data-pane-latex')?.classList.contains('active'), 3000);
+            assert(doc.getElementById('data-tab-latex')?.classList.contains('active'), 'Deep link activated LaTeX tab');
+
+            // Clicking Markdown tab syncs URL hash to #data-studio/md
+            doc.getElementById('data-tab-md').click();
+            await sleep(40);
+            assertEqual(win.location.hash, '#data-studio/md', 'Sub-tab click updated deep-link hash');
+
+            // Pin data-studio via breadcrumb button -> appears on Overview Pinned Strip
+            const pinBtn = doc.querySelector('#view-data-studio .crumb-pin-btn');
+            assert(pinBtn, 'Breadcrumb Pin button exists');
+            pinBtn.click();
+            await sleep(40);
+            assert(pinBtn.classList.contains('pinned'), 'Pin button marked active');
+
+            const pinnedStrip = doc.getElementById('overview-pinned');
+            assert(pinnedStrip && !pinnedStrip.classList.contains('hidden'), 'Overview pinned strip revealed');
+            assert(pinnedStrip.textContent.includes('Data Studio'), 'Pinned strip lists Data Studio');
+
+            // Clean up pin toggle
+            pinBtn.click();
+            await sleep(30);
+            assert(pinnedStrip.classList.contains('hidden'), 'Unpinning hides overview pinned strip');
+          },
+        },
+        {
+          name: 'Spotlight Instant Answers: safe math, unit convert, UUID & hex color',
+          fn: async () => {
+            const { doc } = ctx;
+            doc.getElementById('spotlight-trigger').click();
+            await sleep(40);
+            const spInput = doc.getElementById('spotlight-input');
+            const spList = doc.getElementById('spotlight-list');
+
+            // Math
+            spInput.value = '= 25 * 4 + 10';
+            spInput.dispatchEvent(new Event('input', { bubbles: true }));
+            await sleep(30);
+            let instant = spList.querySelector('.spotlight-instant');
+            assert(instant && instant.textContent.includes('110'), 'Spotlight math evaluated = 25 * 4 + 10 -> 110');
+
+            // Unit conversion
+            spInput.value = '100 km to mi';
+            spInput.dispatchEvent(new Event('input', { bubbles: true }));
+            await sleep(30);
+            instant = spList.querySelector('.spotlight-instant');
+            assert(instant && instant.textContent.includes('62.13'), 'Spotlight converted 100 km to mi');
+
+            // UUID
+            spInput.value = 'uuid';
+            spInput.dispatchEvent(new Event('input', { bubbles: true }));
+            await sleep(30);
+            instant = spList.querySelector('.spotlight-instant');
+            assert(
+              instant && /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i.test(instant.textContent),
+              'Spotlight generated valid UUID v4'
+            );
+
+            // Hex color swatch
+            spInput.value = '#0071e3';
+            spInput.dispatchEvent(new Event('input', { bubbles: true }));
+            await sleep(30);
+            instant = spList.querySelector('.spotlight-instant');
+            assert(
+              instant && instant.textContent.includes('rgb(0, 113, 227)') && instant.querySelector('.spotlight-swatch'),
+              'Spotlight displayed RGB + color swatch for #0071e3'
+            );
+
+            // Close Spotlight
+            spInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            await sleep(30);
+          },
+        },
+        {
+          name: '1-Click "Try With Sample" Demo Pill & OCR → LaTeX IDE chaining',
+          fn: async () => {
+            const { doc } = ctx;
+            // Sample PNG pill in Image Optimizer
+            await openRoute(doc, 'image-optimizer');
+            const optClear = doc.getElementById('opt-clear');
+            if (optClear && doc.querySelectorAll('#opt-list .opt-row').length > 0) {
+              optClear.click();
+              await sleep(40);
+            }
+            const demoBtn = doc.querySelector('#opt-dropzone .sample-demo-btn');
+            assert(demoBtn, 'Image Studio sample demo button exists');
+            demoBtn.click();
+            await waitFor(() => doc.querySelectorAll('#opt-list .opt-row').length >= 1, 4000);
+            assert(
+              (doc.getElementById('opt-list')?.textContent || '').includes('sac-norad-sample-card.png'),
+              'Sample PNG loaded into Image Studio list'
+            );
+
+            // OCR -> LaTeX IDE chaining
+            await openRoute(doc, 'ocr-studio');
+            const ocrOut = doc.getElementById('ocr-output');
+            const chainLatex = doc.getElementById('ocr-chain-latex');
+            assert(ocrOut && chainLatex, 'OCR -> LaTeX chain button exists');
+            ocrOut.value = 'Newton second law: F = m * a (100% local)';
+            ocrOut.dispatchEvent(new Event('input', { bubbles: true }));
+            await sleep(30);
+            assert(!chainLatex.disabled, 'OCR -> LaTeX chain button enabled when text present');
+            chainLatex.click();
+            await waitFor(() => doc.getElementById('data-pane-latex')?.classList.contains('active'), 3000);
+            const lxVal = doc.getElementById('data-latex-input')?.value || '';
+            assert(lxVal.includes('Newton second law') && lxVal.includes('100\\%'), 'OCR text escaped & loaded into LaTeX IDE');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

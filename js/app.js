@@ -4,6 +4,13 @@ import { initStudioRail } from './studioRail.js';
 import { registerRouter } from './handoff.js';
 import { initSpotlightAndUniversalDrop } from './spotlight.js';
 import { initCustomSelects } from './customSelect.js';
+import {
+  initUxEnhancements,
+  parseRouteHash,
+  resolveSubTabButton,
+  getSavedSubTab,
+  SUBTAB_MAPS,
+} from './uxEnhancements.js';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';
@@ -49,8 +56,12 @@ function closeAllNavPopovers() {
   });
 }
 
-function navigate(route, pushHash = true) {
-  const target = ROUTES.has(route) ? route : 'overview';
+function navigate(routeInput, pushHash = true, explicitSubTab = null) {
+  const parsed = typeof routeInput === 'string' && routeInput.includes('/')
+    ? parseRouteHash(routeInput)
+    : { route: routeInput, subTab: null };
+  const target = ROUTES.has(parsed.route) ? parsed.route : 'overview';
+  const requestedSub = explicitSubTab || parsed.subTab || null;
 
   closeAllNavPopovers();
 
@@ -70,10 +81,23 @@ function navigate(route, pushHash = true) {
 
   document.title = getLocalizedTitle(target);
   preloadForRoute(target);
-  window.dispatchEvent(new CustomEvent('sac-norad:route', { detail: { route: target } }));
+  window.dispatchEvent(new CustomEvent('sac-norad:route', { detail: { route: target, subTab: requestedSub } }));
+
+  const effectiveSub = requestedSub || getSavedSubTab(target);
+  const subMap = SUBTAB_MAPS[target];
+  const defaultSlug = subMap ? Object.keys(subMap)[0] : null;
+  let activeSubSlug = null;
+
+  if (effectiveSub && subMap && subMap[effectiveSub]) {
+    const subBtn = resolveSubTabButton(target, effectiveSub);
+    if (subBtn) {
+      subBtn.click();
+      activeSubSlug = effectiveSub;
+    }
+  }
 
   if (pushHash) {
-    const nextHash = `#${target}`;
+    const nextHash = activeSubSlug && activeSubSlug !== defaultSlug ? `#${target}/${activeSubSlug}` : `#${target}`;
     if (window.location.hash !== nextHash) {
       history.pushState(null, '', nextHash);
     }
@@ -123,12 +147,12 @@ function initRouting() {
   });
 
   window.addEventListener('hashchange', () => {
-    const route = window.location.hash.replace(/^#/, '') || 'overview';
-    navigate(route, false);
+    const { route, subTab } = parseRouteHash(window.location.hash);
+    navigate(route, false, subTab);
   });
 
-  const initial = window.location.hash.replace(/^#/, '') || 'overview';
-  navigate(initial, false);
+  const { route: initialRoute, subTab: initialSub } = parseRouteHash(window.location.hash);
+  navigate(initialRoute, false, initialSub);
 }
 
 function initPlatformShortcuts() {
@@ -418,7 +442,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initBentoFilter();
   initStudioBreadcrumbs();
   initShortcutsModal();
-  initRouting();
   initImagesToPdf();
   initPdfStudio();
   initCompressStudio();
@@ -435,5 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initInvoiceStudio();
   initScreenRecorder();
   initSpotlightAndUniversalDrop(navigate);
+  initUxEnhancements(navigate);
+  initRouting();
   initCustomSelects();
 });

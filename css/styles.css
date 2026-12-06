@@ -5652,3 +5652,229 @@ input[type="color"].input::-webkit-color-swatch {
     justify-content: flex-end;
   }
 }
+
+/* ==========================================================================
+   Native-App UX Enhancements: Breadcrumb Pin/Copy, Pinned Strip,
+   Sample Demo Pills & Raycast-Style Spotlight Instant Answers
+   ========================================================================== */
+.studio-crumb {
+  flex-wrap: wrap;
+}
+
+.crumb-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 10px;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--border-hairline);
+}
+
+.crumb-pill-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-text);
+  font-size: 11.5px;
+  font-weight: 550;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: color 0.15s var(--ease-apple), border-color 0.15s var(--ease-apple), background-color 0.15s var(--ease-apple), transform 0.15s var(--ease-apple);
+}
+
+.crumb-pill-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+.crumb-pill-btn.pinned {
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+[data-theme="dark"] .crumb-pill-btn.pinned {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.14);
+}
+
+/* Overview Pinned Studios Strip */
+.overview-pinned {
+  max-width: 960px;
+  margin: 0 auto 28px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.overview-pinned-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.overview-pinned-label {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: #b45309;
+  text-transform: uppercase;
+}
+
+[data-theme="dark"] .overview-pinned-label {
+  color: #fbbf24;
+}
+
+.overview-pinned-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+}
+
+.overview-pin-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  overflow: hidden;
+  transition: border-color 0.15s var(--ease-apple), box-shadow 0.15s var(--ease-apple);
+}
+
+.overview-pin-pill:hover {
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.1);
+}
+
+.overview-pin-go {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-text);
+  font-size: 12.5px;
+  font-weight: 550;
+  padding: 5px 10px 5px 12px;
+  cursor: pointer;
+}
+
+.overview-pin-go:hover {
+  color: var(--accent);
+}
+
+.overview-pin-rm {
+  appearance: none;
+  border: none;
+  border-inline-start: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 13px;
+  line-height: 1;
+  padding: 5px 9px 5px 7px;
+  cursor: pointer;
+  transition: color 0.14s, background-color 0.14s;
+}
+
+.overview-pin-rm:hover {
+  color: var(--danger);
+  background: rgba(255, 59, 48, 0.08);
+}
+
+.rail-pin-chip {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+/* 1-Click "Try With Sample" Local Demo Pills */
+.sample-demo-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  margin-top: 12px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--accent);
+  font-family: var(--font-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: background-color 0.16s var(--ease-apple), border-color 0.16s var(--ease-apple), transform 0.16s var(--ease-apple);
+}
+
+.sample-demo-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.sample-demo-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+/* Raycast-Style Spotlight Instant Answers */
+.spotlight-item-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.spotlight-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+[data-theme="dark"] .spotlight-swatch {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.spotlight-item.spotlight-instant {
+  background: linear-gradient(135deg, rgba(0, 113, 227, 0.11), rgba(88, 86, 214, 0.08));
+  border: 1px solid rgba(0, 113, 227, 0.26);
+  margin-bottom: 4px;
+}
+
+.spotlight-item.spotlight-instant.active,
+.spotlight-item.spotlight-instant:hover {
+  background: linear-gradient(135deg, rgba(0, 113, 227, 0.18), rgba(88, 86, 214, 0.14));
+  border-color: var(--accent);
+}
+
+.spotlight-item.spotlight-instant .spotlight-item-title {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.format-chip.instant-chip {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: transparent;
+}
