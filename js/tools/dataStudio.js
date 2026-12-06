@@ -1,6 +1,8 @@
 import { CDN_LIBS, downloadBlob, ensureKatex, showToast, trackEvent } from '../utils.js';
 import { registerToolLoader } from '../handoff.js';
 import { initCsvChartsAndCleaner } from './fileDataExtras.js';
+import { initBankCsvAnalyzer } from './accountantTools.js';
+import { initCitationGenerator } from './studentTools.js';
 
 function sortKeysDeep(val) {
   if (Array.isArray(val)) return val.map(sortKeysDeep);
@@ -631,6 +633,8 @@ export function initDataStudio() {
   }
 
   initCsvChartsAndCleaner(csvInput, csvOutput, parseCsv);
+  initBankCsvAnalyzer(parseCsv);
+  initCitationGenerator();
 
   // =========================================================================
   // TAB 3: Line-by-Line Diff Checker

@@ -279,6 +279,77 @@ const COMMANDS = [
     },
   },
   {
+    id: 'student-gpa-final',
+    title: 'GPA Calculator & Final Exam Score Needed',
+    desc: 'US 4.0, German 1.0–5.0, weighted % averages & required final exam score calculator',
+    kicker: 'Students',
+    keywords: 'gpa grade final exam score needed calculator student university college ects german',
+    action: (nav) => {
+      nav('qr-studio');
+      document.getElementById('util-tab-unit')?.click();
+    },
+  },
+  {
+    id: 'student-flashcards-ics',
+    title: 'Study Flashcards Flip Deck & Calendar (.ics) Invite Maker',
+    desc: 'Local study flip cards alongside Pomodoro timer + universal Apple/Google/Outlook .ics invites',
+    kicker: 'Students',
+    keywords: 'flashcards study quiz flip deck anki revision calendar ics invite event schedule meeting',
+    action: (nav) => {
+      nav('qr-studio');
+      document.getElementById('util-tab-time')?.click();
+    },
+  },
+  {
+    id: 'student-citations-bibtex',
+    title: 'Citation & BibTeX Generator (APA 7 · MLA 9 · Chicago · IEEE)',
+    desc: 'Format academic citations & download .bib references right beside LaTeX Studio',
+    kicker: 'Students',
+    keywords: 'citation bibliography apa mla chicago ieee bibtex academic paper reference essay',
+    action: (nav) => {
+      nav('data-studio');
+      document.getElementById('data-tab-latex')?.click();
+    },
+  },
+  {
+    id: 'accountant-sepa-timesheet',
+    title: 'IBAN Validator, SEPA EPC Payment QR, Timesheet & Amortization',
+    desc: 'ISO 7064 Mod-97 IBAN check, EU GiroCode QR, billable hours → invoice & loan/depreciation CSV',
+    kicker: 'Accounting',
+    keywords: 'iban validator mod97 sepa epc qr girocode payment timesheet hours overtime loan amortization depreciation accountant',
+    action: (nav) => nav('invoice-studio'),
+  },
+  {
+    id: 'accountant-bank-csv',
+    title: 'Private Bank / Expense CSV Cashflow Analyzer',
+    desc: '100% local inflows, outflows, net cashflow, monthly totals & duplicate charge detector',
+    kicker: 'Accounting',
+    keywords: 'bank statement csv analyzer cashflow expense ledger reconcile duplicate charges accounting bookkeeping',
+    action: (nav) => {
+      nav('data-studio');
+      document.getElementById('data-tab-csv')?.click();
+    },
+  },
+  {
+    id: 'everyday-passport-photo',
+    title: 'Passport, Visa & Student ID Photo Maker (4×6 Print Sheet)',
+    desc: 'Biometric EU 35×45mm, US 2×2in & Canada ID photo cropper + 300-DPI 4×6 printable sheet',
+    kicker: 'Images',
+    keywords: 'passport photo visa id student biometric 35x45 2x2 print sheet 4x6 schengen',
+    action: (nav) => {
+      nav('image-optimizer');
+      document.getElementById('img-tab-mock')?.click();
+    },
+  },
+  {
+    id: 'everyday-ats-cv',
+    title: 'ATS-Friendly Resume / CV Builder (Free A4 PDF)',
+    desc: 'Minimalist single-column A4 resume PDF with local auto-save and zero watermarks',
+    kicker: 'Career',
+    keywords: 'resume cv builder ats friendly job application free pdf career',
+    action: (nav) => nav('invoice-studio'),
+  },
+  {
     id: 'util-units-math',
     title: 'Unit Converter, Statistics, Math, Quadratic & Roman',
     desc: 'Convert Length/Weight/Temp/Speed/Area/Volume/Bytes, Stats/Percentiles, Prime/GCD & Roman',

@@ -6,6 +6,7 @@ import {
   renderColorBlindCanvas,
   renderFilteredCanvas,
 } from './imageFilters.js';
+import { initPassportPhotoMaker } from './everydayTools.js';
 
 function canvasToBlob(canvas, mime = 'image/png', quality = 0.92) {
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime, quality));
@@ -251,6 +252,8 @@ function buildProHtml() {
       <canvas id="imgsoc-canvas" class="img-pro-canvas"></canvas>
     </div>
   </div>
+
+  <div id="img-passport-host"></div>
 </div>
 
 <!-- TAB 4: Stitcher, Contact Sheet, Grid Splitter & Background Cutout -->
@@ -1042,4 +1045,6 @@ export function initImageStudioPro(getSharedOptItem) {
   asciiDl.addEventListener('click', () => {
     downloadBlob(new Blob([asciiOut.textContent], { type: 'text/plain;charset=utf-8' }), 'sac-norad-ascii.txt');
   });
+
+  initPassportPhotoMaker(getSharedOptItem);
 }

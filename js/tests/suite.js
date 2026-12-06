@@ -1995,6 +1995,55 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'Student, Accountant & Everyday Tools (GPA, Citations, Flashcards, SEPA IBAN, Bank CSV, Passport Sheet, ICS & ATS CV)',
+          fn: async () => {
+            // 1. Student GPA & Final Exam Calculator + Flashcards + ICS
+            ctx.doc.querySelector('.nav-link[data-route="qr-studio"]').click();
+            ctx.doc.getElementById('util-tab-unit').click();
+            assert(ctx.doc.getElementById('stu-fin-out').textContent.includes('104.00%'), 'Final exam target calculation');
+            assert(ctx.doc.getElementById('stu-gpa-out').textContent.includes('3.794'), 'US 4.0 GPA calculation');
+            ctx.doc.getElementById('util-tab-time').click();
+            ctx.doc.getElementById('fc-flip').click();
+            assertEqual(ctx.doc.getElementById('fc-side').textContent.trim(), 'ANSWER', 'Flashcard flipped to answer');
+            ctx.dl.clear();
+            ctx.doc.getElementById('ics-dl').click();
+            const icsOut = await ctx.dl.waitForDownload(5000);
+            assert(icsOut.filename.endsWith('.ics'), 'Calendar .ics invite exported');
+
+            // 2. Academic Citations & BibTeX + Private Bank CSV Cashflow Analyzer
+            ctx.doc.querySelector('.nav-link[data-route="data-studio"]').click();
+            ctx.doc.getElementById('data-tab-latex').click();
+            assert(ctx.doc.getElementById('cite-out').textContent.includes('@article{vaswani2017'), 'BibTeX citation generated');
+            ctx.doc.getElementById('data-tab-csv').click();
+            ctx.doc.getElementById('bank-run').click();
+            assert(ctx.doc.getElementById('bank-out').textContent.includes('Potential Duplicate Charges: 1'), 'Bank CSV detected duplicate charge');
+
+            // 3. Accountant IBAN Mod-97 Validator, Timesheet -> Invoice, Amortization & ATS CV PDF
+            ctx.doc.querySelector('.nav-link[data-route="invoice-studio"]').click();
+            assert(ctx.doc.getElementById('sepa-out').textContent.includes('Mod-97: PASS'), 'German IBAN Mod-97 passed');
+            assert(ctx.doc.getElementById('sched-out').textContent.includes('Monthly Payment:'), 'Loan amortization computed');
+            ctx.doc.getElementById('ts-send-inv').click();
+            assert(ctx.doc.getElementById('inv-paper-preview').textContent.includes('Billable Consulting Hours'), 'Timesheet pushed to Invoice Studio');
+            ctx.dl.clear();
+            ctx.doc.getElementById('cv-export-pdf').click();
+            const cvOut = await ctx.dl.waitForDownload(10000);
+            assert(cvOut.filename.endsWith('-cv.pdf'), 'ATS CV PDF filename');
+            const cvDoc = await ctx.win.PDFLib.PDFDocument.load(await cvOut.blob.arrayBuffer());
+            assertEqual(cvDoc.getPageCount(), 1, 'ATS CV A4 page count');
+
+            // 4. Passport / ID Photo 4x6 Print Sheet
+            ctx.doc.querySelector('.nav-link[data-route="image-optimizer"]').click();
+            ctx.doc.getElementById('img-tab-mock').click();
+            const face = await makePngFile(ctx.win, 'portrait.png', 240, 300, '#e5e5ea', '#0071e3');
+            dispatchFiles(ctx.win, ctx.doc.getElementById('idph-file'), [face]);
+            await waitFor(() => !ctx.doc.getElementById('idph-dl-sheet').disabled, 4000, 40, 'Passport photo rendered');
+            ctx.dl.clear();
+            ctx.doc.getElementById('idph-dl-sheet').click();
+            const sheetOut = await ctx.dl.waitForDownload(10000);
+            assert(sheetOut.filename.includes('id-sheet-4x6'), 'Passport 4x6 print sheet exported');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

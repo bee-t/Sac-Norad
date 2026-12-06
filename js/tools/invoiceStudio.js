@@ -9,6 +9,8 @@ import {
 } from '../utils.js';
 import { handoffFile } from '../handoff.js';
 import { initBusinessCalculators } from './businessCalc.js';
+import { initAccountantTools } from './accountantTools.js';
+import { initAtsCvBuilder } from './everydayTools.js';
 
 const DOC_TYPE_META = {
   invoice: { label: 'INVOICE', dateLabel: 'Due Date', totalLabel: 'Total Due' },
@@ -559,4 +561,11 @@ export function initInvoiceStudio() {
   renderItemsEditor();
   renderPreview();
   initBusinessCalculators();
+  initAccountantTools((newItems) => {
+    items = newItems.map((it) => ({ id: uid(), ...it }));
+    renderItemsEditor();
+    renderPreview();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  initAtsCvBuilder();
 }

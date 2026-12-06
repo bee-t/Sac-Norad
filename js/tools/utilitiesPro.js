@@ -7,6 +7,8 @@ import {
   convertUnitValue,
   fromRoman,
 } from './calcEngine.js';
+import { initFlashcards, initStudentGradeTools } from './studentTools.js';
+import { initCalendarIcsGenerator } from './everydayTools.js';
 
 function playSoftChime() {
   try {
@@ -154,6 +156,7 @@ Tacos</textarea>
       <pre id="util-q-out" class="code-pre" style="min-height:110px;">—</pre>
     </div>
   </div>
+  <div id="util-student-host"></div>
 </div>
 
 <!-- TAB 4: Personal Finance (Loan, Compound, Split/Tip, Fuel) & Health (BMI, Calories, Age, Pace) -->
@@ -243,6 +246,8 @@ Tacos</textarea>
       </div>
     </div>
   </div>
+  <div id="util-flash-host"></div>
+  <div id="util-ics-host"></div>
 </div>
 `;
 }
@@ -830,4 +835,8 @@ export function initUtilitiesPro() {
     pomStartBtn.textContent = 'Start Timer';
     renderPom();
   });
+
+  initStudentGradeTools();
+  initFlashcards();
+  initCalendarIcsGenerator();
 }
