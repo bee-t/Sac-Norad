@@ -1461,7 +1461,7 @@ function buildSuites(ctx) {
             lxIn.setSelectionRange(3, 3);
             lxIn.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
             assert(!ctx.doc.getElementById('lx-ac-menu').classList.contains('hidden'), 'LaTeX IDE IntelliSense opened on \\fr');
-            const fracOpt = ctx.doc.querySelector('#lx-ac-menu .lx-ac-item[data-cmd="\\frac"]');
+            const fracOpt = Array.from(ctx.doc.querySelectorAll('#lx-ac-menu .lx-ac-item')).find((el) => el.dataset.cmd === '\\frac');
             assert(fracOpt, 'IntelliSense suggested \\frac');
             fracOpt.dispatchEvent(new ctx.win.MouseEvent('mousedown', { bubbles: true }));
             assertEqual(lxIn.value, '\\frac{}{}', 'IntelliSense inserted \\frac{}{}');
