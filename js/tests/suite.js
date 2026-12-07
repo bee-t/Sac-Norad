@@ -1171,18 +1171,23 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Dedicated SEO landing pages and 18-URL sitemap.xml are valid',
+          name: 'Dedicated SEO landing pages (zero UA cloaking, FAQPage JSON-LD) and 24-URL sitemap.xml are valid',
           fn: async () => {
             const compRes = await fetch('./compress-pdf/index.html');
             assertEqual(compRes.status, 200, 'compress-pdf page status');
             const compHtml = await compRes.text();
             assert(compHtml.includes('Compress PDF Under 2 MB'), 'Tailored SEO title missing');
 
-            for (const slug of ['redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools', 'ocr', 'invoice-generator', 'screen-recorder', 'contact']) {
+            for (const slug of [
+              'latex-editor', 'word-to-latex', 'sepa-qr', 'resume-builder', 'passport-photo', 'gpa-calculator',
+              'redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools', 'ocr', 'invoice-generator', 'screen-recorder', 'contact',
+            ]) {
               const r = await fetch(`./${slug}/index.html`);
               assertEqual(r.status, 200, `${slug} page status`);
               const txt = await r.text();
               assert(txt.includes('application/ld+json'), `${slug} missing JSON-LD`);
+              assert(txt.includes('FAQPage'), `${slug} missing FAQPage schema`);
+              assert(!txt.includes('navigator.userAgent'), `${slug} must not UA-cloak`);
             }
             assert(Boolean(ctx.doc.querySelector('script[type="application/ld+json"]')), 'Root index.html missing JSON-LD');
 
@@ -1190,7 +1195,8 @@ function buildSuites(ctx) {
             assertEqual(mapRes.status, 200, 'sitemap.xml status');
             const mapXml = await mapRes.text();
             const urlCount = (mapXml.match(/<loc>/g) || []).length;
-            assertEqual(urlCount, 18, 'sitemap.xml URL count');
+            assertEqual(urlCount, 24, 'sitemap.xml URL count');
+            assert(!mapXml.includes('/ftir/'), 'Unlisted /ftir/ must stay out of sitemap.xml');
           },
         },
       ],
