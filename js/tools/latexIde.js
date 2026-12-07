@@ -426,6 +426,91 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   workbench.appendChild(sidebar);
   workbench.appendChild(splitGrid);
 
+  // Drag-to-resize vertical height handle right below the 3-pane workbench
+  const resizeHandle = document.createElement('div');
+  resizeHandle.id = 'lx-resize-handle';
+  resizeHandle.className = 'lx-resize-handle';
+  resizeHandle.setAttribute('role', 'separator');
+  resizeHandle.setAttribute('aria-orientation', 'horizontal');
+  resizeHandle.setAttribute('aria-label', 'Drag to resize LaTeX workspace height (double-click to reset)');
+  resizeHandle.setAttribute('tabindex', '0');
+  resizeHandle.title = 'Drag to resize height · Double-click to reset';
+  resizeHandle.innerHTML = '<span class="lx-resize-pill" aria-hidden="true"></span>';
+  workbench.parentNode.insertBefore(resizeHandle, workbench.nextSibling);
+
+  const HEIGHT_STORAGE_KEY = 'sac-norad-latex-height-v1';
+  const MIN_WB_H = 340;
+  const MAX_WB_H = 1150;
+  const clampHeight = (h) => Math.max(MIN_WB_H, Math.min(MAX_WB_H, Math.round(h)));
+
+  const applyWbHeight = (px, persist = true) => {
+    if (px === null) {
+      workbench.style.removeProperty('--lx-wb-height');
+      if (persist && !window.location.search.includes('testRun=')) {
+        try { localStorage.removeItem(HEIGHT_STORAGE_KEY); } catch {}
+      }
+      return;
+    }
+    const clamped = clampHeight(px);
+    workbench.style.setProperty('--lx-wb-height', `${clamped}px`);
+    if (persist && !window.location.search.includes('testRun=')) {
+      try { localStorage.setItem(HEIGHT_STORAGE_KEY, String(clamped)); } catch {}
+    }
+  };
+
+  if (!window.location.search.includes('testRun=')) {
+    try {
+      const savedH = Number(localStorage.getItem(HEIGHT_STORAGE_KEY));
+      if (Number.isFinite(savedH) && savedH >= MIN_WB_H && savedH <= MAX_WB_H) {
+        applyWbHeight(savedH, false);
+      }
+    } catch {}
+  }
+
+  let dragStartY = 0;
+  let dragStartH = 0;
+  let dragging = false;
+
+  resizeHandle.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    dragging = true;
+    dragStartY = e.clientY;
+    dragStartH = workbench.getBoundingClientRect().height;
+    resizeHandle.classList.add('dragging');
+    document.body.classList.add('lx-resizing');
+    try { resizeHandle.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  resizeHandle.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    applyWbHeight(dragStartH + (e.clientY - dragStartY), false);
+  });
+
+  const endDrag = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    resizeHandle.classList.remove('dragging');
+    document.body.classList.remove('lx-resizing');
+    if (e && typeof e.pointerId === 'number') {
+      try { resizeHandle.releasePointerCapture(e.pointerId); } catch {}
+    }
+    const cur = parseInt(workbench.style.getPropertyValue('--lx-wb-height'), 10);
+    if (Number.isFinite(cur)) applyWbHeight(cur, true);
+  };
+
+  resizeHandle.addEventListener('pointerup', endDrag);
+  resizeHandle.addEventListener('pointercancel', endDrag);
+  resizeHandle.addEventListener('dblclick', () => {
+    applyWbHeight(null, true);
+    showToast('Reset LaTeX workspace height');
+  });
+  resizeHandle.addEventListener('keydown', (e) => {
+    const cur = workbench.getBoundingClientRect().height;
+    if (e.key === 'ArrowDown') { e.preventDefault(); applyWbHeight(cur + 32, true); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); applyWbHeight(cur - 32, true); }
+    else if (e.key === 'Home') { e.preventDefault(); applyWbHeight(null, true); }
+  });
+
   const outlineBar = document.getElementById('lx-outline-bar');
   const sidebarToggleBtn = document.getElementById('lx-sidebar-toggle');
   const setSidebarOpen = (open) => {

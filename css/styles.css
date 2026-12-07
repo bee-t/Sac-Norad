@@ -6441,11 +6441,12 @@ input[type="color"].input::-webkit-color-swatch {
 
 /* 3-Pane Workbench Grid */
 .lx-workbench {
+  --lx-wb-height: clamp(540px, 68vh, 820px);
   display: grid;
   grid-template-columns: 214px minmax(0, 1fr);
   gap: 12px;
   align-items: stretch;
-  margin-bottom: 24px;
+  margin-bottom: 0;
 }
 
 .lx-workbench.lx-sidebar-collapsed {
@@ -6465,7 +6466,7 @@ input[type="color"].input::-webkit-color-swatch {
   background: var(--bg-subtle);
   border: 1px solid var(--border-strong);
   overflow: hidden;
-  height: clamp(540px, 68vh, 820px);
+  height: var(--lx-wb-height);
 }
 
 .lx-sidebar-sec {
@@ -6617,7 +6618,7 @@ input[type="color"].input::-webkit-color-swatch {
 
 #data-pane-latex .lx-editor-shell,
 #data-pane-latex .lx-preview-shell {
-  height: clamp(540px, 68vh, 820px);
+  height: var(--lx-wb-height);
   display: flex;
   flex-direction: column;
   border-radius: var(--radius-md);
@@ -6669,7 +6670,48 @@ input[type="color"].input::-webkit-color-swatch {
 
 #data-pane-latex .two-col-io.lx-mode-preview .lx-preview-shell {
   height: auto;
-  min-height: clamp(540px, 68vh, 820px);
+  min-height: var(--lx-wb-height);
+}
+
+/* Subtle Solid Drag-to-Resize Handle Below LaTeX Workbench */
+.lx-resize-handle {
+  height: 18px;
+  margin: 4px 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  border-radius: var(--radius-pill);
+  transition: background-color 0.15s var(--ease-apple);
+}
+
+.lx-resize-pill {
+  width: 64px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  transition: width 0.18s var(--ease-apple), background-color 0.18s var(--ease-apple), height 0.18s var(--ease-apple);
+}
+
+.lx-resize-handle:hover .lx-resize-pill,
+.lx-resize-handle:focus-visible .lx-resize-pill,
+.lx-resize-handle.dragging .lx-resize-pill {
+  width: 96px;
+  height: 5px;
+  background: var(--accent);
+}
+
+.lx-resize-handle:focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+}
+
+body.lx-resizing,
+body.lx-resizing * {
+  cursor: ns-resize !important;
+  user-select: none !important;
 }
 
 /* Toggleable Quick Math Snippets Drawer inside .lx-editor-shell */
@@ -6688,16 +6730,12 @@ input[type="color"].input::-webkit-color-swatch {
 
 @media (max-width: 980px) {
   .lx-workbench {
+    --lx-wb-height: 480px;
     grid-template-columns: 1fr;
   }
 
   .lx-sidebar {
     height: auto;
     max-height: 280px;
-  }
-
-  #data-pane-latex .lx-editor-shell,
-  #data-pane-latex .lx-preview-shell {
-    height: 480px;
   }
 }
