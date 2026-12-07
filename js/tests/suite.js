@@ -2308,7 +2308,9 @@ function buildSuites(ctx) {
             await pause(30);
             const symPop = doc.getElementById('lx-sym-popover');
             assert(symPop && !symPop.classList.contains('hidden'), 'Symbol Picker opened');
-            symPop.querySelector('.lx-sym-chip[data-tex="\\alpha"]')?.click();
+            const alphaChip = Array.from(symPop.querySelectorAll('.lx-sym-chip')).find((el) => el.dataset.tex === '\\alpha');
+            assert(alphaChip, 'Symbol Picker contains \\alpha chip');
+            alphaChip.click();
             await pause(30);
             assert(lxIn.value.includes('\\alpha'), 'Clicking symbol chip inserted \\alpha');
           },
