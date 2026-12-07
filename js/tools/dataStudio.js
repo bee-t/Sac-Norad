@@ -827,9 +827,11 @@ export function initDataStudio() {
       const val = latexInput.value;
       let start = latexInput.selectionStart ?? val.length;
       let end = latexInput.selectionEnd ?? val.length;
-      // Never insert after \end{document} when cursor is at default end of buffer
+      // Keep snippet insertions inside \begin{document}...\end{document} when cursor is in preamble or past end
+      const beginDoc = val.match(/\\begin\{document\}/);
+      const bodyStart = beginDoc ? beginDoc.index + beginDoc[0].length : 0;
       const endDocIdx = val.lastIndexOf('\\end{document}');
-      if (endDocIdx >= 0 && start > endDocIdx) {
+      if (endDocIdx >= 0 && (start < bodyStart || start > endDocIdx)) {
         start = endDocIdx;
         end = endDocIdx;
       }

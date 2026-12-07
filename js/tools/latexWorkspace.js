@@ -235,8 +235,10 @@ export function initLatexWorkspace(textarea, syncLatex) {
     const val = textarea.value;
     let s = textarea.selectionStart ?? val.length;
     let e = textarea.selectionEnd ?? s;
+    const beginDoc = val.match(/\\begin\{document\}/);
+    const bodyStart = beginDoc ? beginDoc.index + beginDoc[0].length : 0;
     const endDocIdx = val.lastIndexOf('\\end{document}');
-    if (endDocIdx >= 0 && s > endDocIdx) {
+    if (endDocIdx >= 0 && (s < bodyStart || s > endDocIdx)) {
       s = endDocIdx;
       e = endDocIdx;
     }
