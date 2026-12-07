@@ -279,14 +279,14 @@ img, canvas, svg {
   display: flex;
 }
 
-.nav-drop-item {
+.nav-link.nav-drop-item {
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
   padding: 9px 12px;
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   gap: 2px;
   white-space: normal;
 }
@@ -305,11 +305,11 @@ img, canvas, svg {
   line-height: 1.3;
 }
 
-.nav-drop-item.active {
+.nav-link.nav-drop-item.active {
   background: var(--accent-soft);
 }
 
-.nav-drop-item.active .nav-drop-title {
+.nav-link.nav-drop-item.active .nav-drop-title {
   color: var(--accent);
 }
 
