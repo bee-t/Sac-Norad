@@ -554,7 +554,8 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'lx-outline-chip';
-      btn.textContent = `${s.kind === 'subsection' ? '§§' : '§'} ${s.title.slice(0, 26)}`;
+      const label = s.title.length > 34 ? `${s.title.slice(0, 33)}…` : s.title;
+      btn.textContent = `${s.kind === 'subsection' ? '§§' : '§'} ${label}`;
       btn.title = `Jump to line ${s.line}`;
       btn.addEventListener('click', () => {
         const offset = lines.slice(0, s.line - 1).join('\n').length + (s.line > 1 ? 1 : 0);
