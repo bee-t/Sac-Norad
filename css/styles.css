@@ -6656,7 +6656,7 @@ input[type="color"].input::-webkit-color-swatch {
   color: var(--text-tertiary);
 }
 
-#data-pane-latex .lx-preview-shell .latex-preview {
+#view-data-studio #data-pane-latex .lx-preview-shell .latex-preview {
   flex: 1;
   min-height: 0;
   max-height: none;
@@ -6666,6 +6666,20 @@ input[type="color"].input::-webkit-color-swatch {
   background: var(--bg-elevated);
   overflow-y: auto;
   padding: 24px 28px;
+}
+
+/* Full-Width Screen Mode for LaTeX Studio */
+#view-data-studio .container.workspace {
+  transition: max-width 0.24s var(--ease-apple), padding-inline 0.24s var(--ease-apple);
+}
+
+#view-data-studio.lx-fullwidth .container.workspace {
+  max-width: 100% !important;
+  padding-inline: 16px;
+}
+
+#view-data-studio.lx-fullwidth #data-pane-latex {
+  padding: 16px 18px;
 }
 
 #data-pane-latex .two-col-io.lx-mode-preview .lx-preview-shell {

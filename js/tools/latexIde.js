@@ -369,6 +369,7 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   commandBar.innerHTML = `
     <div class="lx-ide-group">
       <button type="button" id="lx-sidebar-toggle" class="btn btn-secondary btn-sm lx-sidebar-btn" title="Toggle Files & Outline sidebar" aria-expanded="true">◧ Files</button>
+      <button type="button" id="lx-width-toggle" class="btn btn-secondary btn-sm lx-sidebar-btn" title="Toggle between standard and full-screen width" aria-pressed="false">↔ Full Width</button>
       <select id="lx-template-sel" class="select" style="width:auto;padding:4px 8px;font-size:12px;" aria-label="LaTeX template">
         <option value="">Template…</option>
         <option value="notes">Math Notes (Default)</option>
@@ -524,6 +525,38 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   setSidebarOpen(window.innerWidth >= 1320);
   sidebarToggleBtn?.addEventListener('click', () => {
     setSidebarOpen(workbench.classList.contains('lx-sidebar-collapsed'));
+  });
+
+  // Full-Width Screen Toggle (cycles between standard container & edge-to-edge full screen width)
+  const dataStudioView = document.getElementById('view-data-studio');
+  const widthToggleBtn = document.getElementById('lx-width-toggle');
+  const WIDTH_STORAGE_KEY = 'sac-norad-latex-fullwidth-v1';
+
+  const setFullWidth = (wide, persist = true) => {
+    if (!dataStudioView) return;
+    dataStudioView.classList.toggle('lx-fullwidth', wide);
+    if (widthToggleBtn) {
+      widthToggleBtn.classList.toggle('active', wide);
+      widthToggleBtn.setAttribute('aria-pressed', String(wide));
+      widthToggleBtn.textContent = wide ? '⇥ Standard' : '↔ Full Width';
+      widthToggleBtn.title = wide ? 'Return to standard centered width' : 'Expand LaTeX Studio to full screen width';
+    }
+    if (persist && !window.location.search.includes('testRun=')) {
+      try { localStorage.setItem(WIDTH_STORAGE_KEY, wide ? '1' : '0'); } catch {}
+    }
+  };
+
+  if (!window.location.search.includes('testRun=')) {
+    try {
+      if (localStorage.getItem(WIDTH_STORAGE_KEY) === '1') setFullWidth(true, false);
+    } catch {}
+  }
+
+  widthToggleBtn?.addEventListener('click', () => {
+    const next = !dataStudioView?.classList.contains('lx-fullwidth');
+    setFullWidth(next, true);
+    showToast(next ? 'Expanded LaTeX Studio to full width' : 'Restored standard width');
+    trackEvent('latex_width_toggle', { wide: next });
   });
 
   // Hide verbose field labels visually (keep screen-reader accessible) & align Preview shell
