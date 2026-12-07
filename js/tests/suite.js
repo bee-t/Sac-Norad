@@ -2234,6 +2234,86 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'LaTeX IDE Pro: Overleaf preamble, \\label/\\eqref, Booktabs, TikZ SVG, BibTeX & Multi-File Ready Elements',
+          fn: async () => {
+            const { win, doc } = ctx;
+            const pause = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+            doc.querySelector('.nav-link[data-route="data-studio"]').click();
+            doc.getElementById('data-tab-latex').click();
+            await pause(120);
+
+            const lxIn = doc.getElementById('data-latex-input');
+            const lxPrev = doc.getElementById('data-latex-preview');
+            const lxStat = doc.getElementById('data-latex-status');
+            assert(lxIn && lxPrev, 'LaTeX editor & preview exist');
+
+            // Paste full Overleaf / TeX Live document with preamble, \label, \eqref, Booktabs, TikZ & \bibliography
+            lxIn.value = [
+              '\\documentclass[11pt]{article}',
+              '\\title{A Local-First \\LaTeX{} Document}',
+              '\\author{Sac Norad}',
+              '\\date{\\today}',
+              '\\begin{document}',
+              '\\maketitle',
+              '\\section{Introduction}',
+              'See Section~\\ref{sec:math} and \\cite{knuth1984}.',
+              '\\section{Mathematics}\\label{sec:math}',
+              '\\begin{equation}\\label{eq:gauss}',
+              '\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}',
+              '\\end{equation}',
+              'Equation~\\eqref{eq:gauss} is the Gaussian integral.',
+              '\\begin{table}[h]\\centering',
+              '\\caption{Engines}\\label{tab:eng}',
+              '\\begin{tabular}{lcc}',
+              '\\toprule',
+              'Engine & Passes & Output \\\\',
+              '\\midrule',
+              'pdf\\LaTeX & 2--3 & PDF \\\\',
+              '\\bottomrule',
+              '\\end{tabular}',
+              '\\end{table}',
+              '\\begin{figure}[h]\\centering',
+              '\\begin{tikzpicture}',
+              '\\draw[thick, blue!70!black] (0,0) circle (1);',
+              '\\fill[orange!80!red] (1.6,-0.6) rectangle (2.8,0.6);',
+              '\\draw[->, thick] (-1.4,0) -- (3.2,0) node[right] {$x$};',
+              '\\end{tikzpicture}',
+              '\\caption{A TikZ drawing.}',
+              '\\end{figure}',
+              '\\bibliographystyle{plain}',
+              '\\bibliography{references}',
+              '\\end{document}',
+            ].join('\n');
+            lxIn.dispatchEvent(new win.Event('input', { bubbles: true }));
+            await waitFor(() => lxStat && lxStat.textContent.includes('Rendered'), 8000, 50, 'KaTeX render');
+
+            assert(!lxStat.textContent.includes('syntax issue'), `Expected 0 LaTeX errors, got: ${lxStat.textContent}`);
+            const prevText = lxPrev.textContent || '';
+            assert(prevText.includes('Equation') && prevText.includes('(1)'), 'Resolved \\eqref{eq:gauss} -> (1)');
+            assert(prevText.includes('Section') && prevText.includes('2'), 'Resolved \\ref{sec:math} -> 2');
+            assert(!prevText.includes('\\toprule') && !prevText.includes('\\label'), 'No raw \\toprule or \\label leaked');
+            assert(prevText.includes('The TeXbook') && prevText.includes('[1]'), 'Resolved references.bib citation & References list');
+            assert(Boolean(lxPrev.querySelector('svg.lx-tikz-svg circle')), 'Rendered TikZ drawing as inline SVG');
+
+            // Balanced-brace outline chip check
+            const outlineText = doc.getElementById('lx-outline-bar')?.textContent || '';
+            assert(outlineText.includes('A Local-First LaTeX Document'), 'Outline handled nested braces in \\title');
+
+            // Multi-file Project Files bar + Ready Elements button check
+            const filesBar = doc.getElementById('lx-files-bar');
+            assert(filesBar && filesBar.textContent.includes('references.bib'), 'Project Files bar lists references.bib');
+            const symBtn = doc.getElementById('lx-sym-btn');
+            assert(symBtn, 'Ready Elements Symbol Picker button exists');
+            symBtn.click();
+            await pause(30);
+            const symPop = doc.getElementById('lx-sym-popover');
+            assert(symPop && !symPop.classList.contains('hidden'), 'Symbol Picker opened');
+            symPop.querySelector('.lx-sym-chip[data-tex="\\alpha"]')?.click();
+            await pause(30);
+            assert(lxIn.value.includes('\\alpha'), 'Clicking symbol chip inserted \\alpha');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

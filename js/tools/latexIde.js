@@ -4,6 +4,7 @@
 // clickable document outline, 5 student templates, local auto-save & Split/Focus modes.
 
 import { showToast, trackEvent } from '../utils.js';
+import { extractBracedArg } from './latexRenderer.js';
 
 const DRAFT_KEY = 'sac-norad-latex-ide-draft-v1';
 
@@ -529,8 +530,20 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
     const lines = textarea.value.split('\n');
     const secs = [];
     lines.forEach((l, idx) => {
-      const m = l.match(/\\(title|section|subsection)\*?\{([^}]+)\}/);
-      if (m) secs.push({ kind: m[1], title: m[2].trim(), line: idx + 1 });
+      const m = l.match(/\\(title|section|subsection)\*?\{/);
+      if (m) {
+        const braceIdx = m.index + m[0].length - 1;
+        const arg = extractBracedArg(l, braceIdx);
+        if (arg) {
+          const clean = arg.value
+            .replace(/\\LaTeX(?:\{\})?/g, 'LaTeX')
+            .replace(/\\TeX(?:\{\})?/g, 'TeX')
+            .replace(/\\[a-zA-Z]+\{([^}]*)\}/g, '$1')
+            .replace(/[{}]/g, '')
+            .trim();
+          if (clean) secs.push({ kind: m[1], title: clean, line: idx + 1 });
+        }
+      }
     });
     if (!secs.length) {
       outlineBar.innerHTML = '<span class="lx-outline-hint">Tip: Type <code>\\</code> for IntelliSense · <code>Ctrl+Shift+F</code> formats code · <code>Ctrl+/</code> comments lines</span>';

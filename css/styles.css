@@ -6007,3 +6007,383 @@ input[type="color"].input::-webkit-color-swatch {
     gap: 12px;
   }
 }
+
+/* ==========================================================================
+   LaTeX IDE Pro: Project Files Bar, Ready Elements Bar, Symbols, Find,
+   Numbered Equations, Booktabs, Figures, TikZ SVG & References
+   ========================================================================== */
+.lx-files-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.lx-files-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lx-files-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+}
+
+.lx-files-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lx-file-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  overflow: hidden;
+  transition: border-color 0.15s var(--ease-apple), background-color 0.15s var(--ease-apple);
+}
+
+.lx-file-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.lx-file-chip.lx-file-img {
+  border-style: dashed;
+}
+
+.lx-file-chip-go {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 550;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.lx-file-chip.active .lx-file-chip-go,
+.lx-file-chip-go:hover {
+  color: var(--accent);
+}
+
+.lx-file-chip-rm {
+  appearance: none;
+  border: none;
+  border-inline-start: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 13px;
+  line-height: 1;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+
+.lx-file-chip-rm:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.lx-files-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lx-newfile-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lx-newfile-input {
+  width: 132px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+
+/* Ready Elements Formatting Bar inside .lx-editor-shell */
+.lx-ready-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 7px 10px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.lx-active-file-badge {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--accent);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  flex-shrink: 0;
+}
+
+.lx-ready-btns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.lx-el-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 550;
+  padding: 4px 7px;
+  border-radius: 7px;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: color 0.14s, background-color 0.14s, border-color 0.14s;
+}
+
+.lx-el-btn:hover,
+.lx-el-btn[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: rgba(0, 113, 227, 0.25);
+}
+
+/* Symbol Picker Popover */
+.lx-sym-popover {
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lx-sym-gname {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary);
+  margin-bottom: 4px;
+}
+
+.lx-sym-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lx-sym-chip {
+  appearance: none;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+}
+
+.lx-sym-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Inline Find & Replace Bar */
+.lx-find-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 10px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.lx-find-inp {
+  width: 145px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.lx-find-count {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  margin-inline-start: auto;
+}
+
+/* Upgraded Live LaTeX Preview Elements */
+.latex-block.latex-numbered {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding-inline: 44px;
+}
+
+.latex-eq-main {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.latex-eq-tag {
+  position: absolute;
+  inset-inline-end: 4px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.lx-sec-num {
+  color: var(--text-tertiary);
+  font-weight: 600;
+  margin-inline-end: 4px;
+}
+
+.lx-ref {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.lx-verb {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-pill);
+  color: var(--text-primary);
+}
+
+.lx-logo {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: -0.04em;
+}
+
+.lx-logo sup {
+  font-size: 0.72em;
+  vertical-align: 0.25em;
+  margin-inline: -0.18em -0.08em;
+}
+
+.lx-logo sub {
+  font-size: 0.82em;
+  vertical-align: -0.16em;
+  margin-inline: -0.08em;
+}
+
+.lx-float {
+  margin: 18px 0;
+  text-align: center;
+}
+
+.lx-caption {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 8px 0;
+}
+
+.lx-fig-media {
+  display: flex;
+  justify-content: center;
+}
+
+.lx-fig-img {
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-sm);
+}
+
+.lx-fig-missing {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-subtle);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.lx-tikz-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.lx-tikz-svg {
+  max-width: 100%;
+  height: auto;
+  color: var(--text-primary);
+}
+
+.lx-booktabs thead th {
+  border-top: 2px solid var(--text-primary);
+  border-bottom: 1.5px solid var(--text-primary);
+  background: transparent;
+}
+
+.lx-booktabs tbody tr:last-child td {
+  border-bottom: 2px solid var(--text-primary);
+}
+
+.lx-bib {
+  margin-top: 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.lx-bib-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lx-bib-list li {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.lx-bib-num {
+  font-family: var(--font-mono);
+  font-weight: 650;
+  color: var(--accent);
+  margin-inline-end: 6px;
+}
