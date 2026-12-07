@@ -572,8 +572,14 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
       sidebarToggleBtn.classList.toggle('active', open);
     }
   };
-  // Open by default on wide desktops (>= 1320px); 1-click toggle on narrower laptops
+  // Open by default on wide desktops (>= 1320px); 1-click toggle on narrower laptops & phones
   setSidebarOpen(window.innerWidth >= 1320);
+  let lastWasNarrow = window.innerWidth < 980;
+  window.addEventListener('resize', () => {
+    const isNarrow = window.innerWidth < 980;
+    if (isNarrow && !lastWasNarrow) setSidebarOpen(false);
+    lastWasNarrow = isNarrow;
+  });
   sidebarToggleBtn?.addEventListener('click', () => {
     setSidebarOpen(workbench.classList.contains('lx-sidebar-collapsed'));
   });
