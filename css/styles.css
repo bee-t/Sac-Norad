@@ -5700,6 +5700,12 @@ input[type="color"].input::-webkit-color-swatch {
   background: rgba(245, 158, 11, 0.12);
 }
 
+.crumb-pill-btn.active {
+  color: var(--accent);
+  border-color: rgba(0, 113, 227, 0.4);
+  background: var(--accent-soft);
+}
+
 [data-theme="dark"] .crumb-pill-btn.pinned {
   color: #fbbf24;
   border-color: rgba(251, 191, 36, 0.35);

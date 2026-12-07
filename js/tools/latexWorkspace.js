@@ -232,9 +232,15 @@ export function initLatexWorkspace(textarea, syncLatex) {
 
   // ---- Helpers for Inserting / Wrapping Text ----
   function insertAtCursor(snippet, selectToken = '') {
-    const s = textarea.selectionStart ?? textarea.value.length;
-    const e = textarea.selectionEnd ?? s;
-    textarea.value = textarea.value.slice(0, s) + snippet + textarea.value.slice(e);
+    const val = textarea.value;
+    let s = textarea.selectionStart ?? val.length;
+    let e = textarea.selectionEnd ?? s;
+    const endDocIdx = val.lastIndexOf('\\end{document}');
+    if (endDocIdx >= 0 && s > endDocIdx) {
+      s = endDocIdx;
+      e = endDocIdx;
+    }
+    textarea.value = val.slice(0, s) + snippet + val.slice(e);
     textarea.focus();
     const idx = selectToken ? snippet.indexOf(selectToken) : -1;
     if (idx >= 0) {

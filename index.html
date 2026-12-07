@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=70" />
+  <link rel="stylesheet" href="./css/styles.css?v=71" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=70"></script>
+  <script type="module" src="./js/app.js?v=71"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -2530,21 +2530,72 @@ Write **clean Markdown** with zero cloud accounts.
           <div class="two-col-io">
             <div>
               <label class="field-label" for="data-latex-input">LaTeX Source (supports $inline$, $$display$$, \section, \textbf)</label>
-              <textarea id="data-latex-input" class="code-area" style="min-height:320px;" spellcheck="false">\section{Sac-Norad LaTeX Studio}
+              <textarea id="data-latex-input" class="code-area" style="min-height:320px;" spellcheck="false">\documentclass[11pt]{article}
+\title{Sac-Norad Offline \LaTeX{} Studio}
+\author{Sac Norad}
+\date{\today}
 
-Typeset \textbf{publication-grade equations} locally with zero cloud servers. Inline math like $E = mc^2$ and $\nabla \cdot \mathbf{E} = \frac{\rho}{\varepsilon_0}$ renders instantly.
+\begin{document}
+\maketitle
 
-$$
-\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}
-$$
+\begin{abstract}
+Typeset \textbf{publication-grade equations}, tables, TikZ diagrams, and BibTeX references 100\% locally in your browser with zero uploads.
+\end{abstract}
 
-\subsection{Linear Algebra}
+\section{Introduction}\label{sec:intro}
+Write normally in \texttt{main.tex} or switch to \texttt{references.bib} in the left \textbf{Files} panel. Cross-references like Section~\ref{sec:math} and citations like \cite{norad2026} resolve automatically at \href{https://sac-norad.net}{sac-norad.net}.
+
+\begin{itemize}
+  \item Instant local KaTeX rendering (\textit{no cloud compile queue})
+  \item Multi-file workspace with image uploads \&amp; Overleaf-ready \textbf{ZIP} export
+\end{itemize}
+
+\section{Mathematics}\label{sec:math}
+Inline math like $E = mc^2$ and $\nabla \cdot \mathbf{E} = \frac{\rho}{\varepsilon_0}$ renders as you type, alongside numbered equations:
+\begin{equation}\label{eq:gauss}
+  \int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}
+\end{equation}
+Equation~\eqref{eq:gauss} is the Gaussian integral. Matrices render cleanly too:
 $$
 \mathbf{A} = \begin{pmatrix}
-\cos\theta &amp; -\sin\theta \\
-\sin\theta &amp; \cos\theta
+  \cos\theta &amp; -\sin\theta \\
+  \sin\theta &amp; \cos\theta
 \end{pmatrix}, \quad \det(\mathbf{A}) = 1
-$$</textarea>
+$$
+
+\begin{theorem}
+Every document edited in Sac-Norad stays strictly in browser RAM with zero server round-trips.
+\end{theorem}
+
+\section{Tables \&amp; Figures}\label{sec:figs}
+\begin{table}[h]
+  \centering
+  \caption{Local vs. cloud typesetting comparison.}
+  \begin{tabular}{lcc}
+    \toprule
+    Engine &amp; Render Time &amp; Privacy \\
+    \midrule
+    Sac-Norad KaTeX &amp; &lt;15 ms &amp; 100\% Local \\
+    Cloud Compiler &amp; 2--10 s &amp; Uploaded \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  \begin{tikzpicture}
+    \draw[thick, blue!70!black] (0,0) circle (0.9);
+    \fill[orange!80!red] (1.5,-0.55) rectangle (2.65,0.55);
+    \draw[-&gt;, thick] (-1.3,0) -- (3.1,0) node[right] {$x$};
+  \end{tikzpicture}
+  \caption{Inline TikZ vector diagram rendered live in SVG.}
+\end{figure}
+
+Upload local photos via \textbf{↑ Up} and include them with \verb|\includegraphics{photo.png}|.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}</textarea>
             </div>
             <div>
               <span class="field-label">Live Typeset Preview</span>

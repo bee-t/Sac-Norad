@@ -824,10 +824,17 @@ export function initDataStudio() {
       const chip = e.target.closest('.dev-mini-chip');
       if (!chip) return;
       const snip = chip.dataset.snip || '';
-      const start = latexInput.selectionStart ?? latexInput.value.length;
-      const end = latexInput.selectionEnd ?? latexInput.value.length;
+      const val = latexInput.value;
+      let start = latexInput.selectionStart ?? val.length;
+      let end = latexInput.selectionEnd ?? val.length;
+      // Never insert after \end{document} when cursor is at default end of buffer
+      const endDocIdx = val.lastIndexOf('\\end{document}');
+      if (endDocIdx >= 0 && start > endDocIdx) {
+        start = endDocIdx;
+        end = endDocIdx;
+      }
       const insert = `\n$$\n${snip}\n$$\n`;
-      latexInput.value = latexInput.value.slice(0, start) + insert + latexInput.value.slice(end);
+      latexInput.value = val.slice(0, start) + insert + val.slice(end);
       latexInput.focus();
       latexInput.setSelectionRange(start + insert.length, start + insert.length);
       latexInput._refreshLatexIde?.();

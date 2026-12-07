@@ -332,6 +332,37 @@ function initPinnedAndCopyLink() {
 
     actions.appendChild(copyBtn);
     actions.appendChild(pinBtn);
+
+    // Data Studio shared Full-Width toggle visible across ALL Data Studio tabs (JSON, CSV, Diff, Markdown, LaTeX)
+    if (route === 'data-studio') {
+      const widthBtn = document.createElement('button');
+      widthBtn.type = 'button';
+      widthBtn.id = 'data-width-toggle';
+      widthBtn.className = 'crumb-pill-btn crumb-width-btn';
+      const syncCrumbWidth = (wide) => {
+        widthBtn.classList.toggle('active', wide);
+        widthBtn.setAttribute('aria-pressed', String(wide));
+        widthBtn.innerHTML = wide
+          ? '<span aria-hidden="true">⇥</span><span>Standard</span>'
+          : '<span aria-hidden="true">↔</span><span>Full Width</span>';
+        widthBtn.title = wide ? 'Return Data Studio to standard width' : 'Expand Data Studio to full screen width';
+      };
+      syncCrumbWidth(sec.classList.contains('lx-fullwidth'));
+      window.addEventListener('sac-norad:data-width', (e) => syncCrumbWidth(Boolean(e.detail?.wide)));
+      widthBtn.addEventListener('click', () => {
+        const next = !sec.classList.contains('lx-fullwidth');
+        sec.classList.toggle('lx-fullwidth', next);
+        syncCrumbWidth(next);
+        if (!isTestSandbox()) {
+          try { localStorage.setItem('sac-norad-latex-fullwidth-v1', next ? '1' : '0'); } catch {}
+        }
+        window.dispatchEvent(new CustomEvent('sac-norad:data-width', { detail: { wide: next } }));
+        showToast(next ? 'Expanded Data Studio to full width' : 'Restored standard width');
+        trackEvent('latex_width_toggle', { wide: next, source: 'breadcrumb' });
+      });
+      actions.appendChild(widthBtn);
+    }
+
     crumb.appendChild(actions);
   });
 

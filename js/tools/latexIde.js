@@ -88,21 +88,72 @@ export const LATEX_COMPLETIONS = [
 ];
 
 export const LATEX_TEMPLATES = {
-  notes: `\\section{Sac-Norad LaTeX Studio}
+  notes: `\\documentclass[11pt]{article}
+\\title{Sac-Norad Offline \\LaTeX{} Studio}
+\\author{Sac Norad}
+\\date{\\today}
 
-Typeset \\textbf{publication-grade equations} locally with zero cloud servers. Inline math like $E = mc^2$ and $\\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}$ renders instantly.
+\\begin{document}
+\\maketitle
 
-$$
-\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}
-$$
+\\begin{abstract}
+Typeset \\textbf{publication-grade equations}, tables, TikZ diagrams, and BibTeX references 100\\% locally in your browser with zero uploads.
+\\end{abstract}
 
-\\subsection{Linear Algebra}
+\\section{Introduction}\\label{sec:intro}
+Write normally in \\texttt{main.tex} or switch to \\texttt{references.bib} in the left \\textbf{Files} panel. Cross-references like Section~\\ref{sec:math} and citations like \\cite{norad2026} resolve automatically at \\href{https://sac-norad.net}{sac-norad.net}.
+
+\\begin{itemize}
+  \\item Instant local KaTeX rendering (\\textit{no cloud compile queue})
+  \\item Multi-file workspace with image uploads \\& Overleaf-ready \\textbf{ZIP} export
+\\end{itemize}
+
+\\section{Mathematics}\\label{sec:math}
+Inline math like $E = mc^2$ and $\\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}$ renders as you type, alongside numbered equations:
+\\begin{equation}\\label{eq:gauss}
+  \\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}
+\\end{equation}
+Equation~\\eqref{eq:gauss} is the Gaussian integral. Matrices render cleanly too:
 $$
 \\mathbf{A} = \\begin{pmatrix}
   \\cos\\theta & -\\sin\\theta \\\\
   \\sin\\theta & \\cos\\theta
 \\end{pmatrix}, \\quad \\det(\\mathbf{A}) = 1
-$$`,
+$$
+
+\\begin{theorem}
+Every document edited in Sac-Norad stays strictly in browser RAM with zero server round-trips.
+\\end{theorem}
+
+\\section{Tables \\& Figures}\\label{sec:figs}
+\\begin{table}[h]
+  \\centering
+  \\caption{Local vs. cloud typesetting comparison.}
+  \\begin{tabular}{lcc}
+    \\toprule
+    Engine & Render Time & Privacy \\\\
+    \\midrule
+    Sac-Norad KaTeX & <15 ms & 100\\% Local \\\\
+    Cloud Compiler & 2--10 s & Uploaded \\\\
+    \\bottomrule
+  \\end{tabular}
+\\end{table}
+
+\\begin{figure}[h]
+  \\centering
+  \\begin{tikzpicture}
+    \\draw[thick, blue!70!black] (0,0) circle (0.9);
+    \\fill[orange!80!red] (1.5,-0.55) rectangle (2.65,0.55);
+    \\draw[->, thick] (-1.3,0) -- (3.1,0) node[right] {$x$};
+  \\end{tikzpicture}
+  \\caption{Inline TikZ vector diagram rendered live in SVG.}
+\\end{figure}
+
+Upload local photos via \\textbf{↑ Up} and include them with \\verb|\\includegraphics{photo.png}|.
+
+\\bibliographystyle{plain}
+\\bibliography{references}
+\\end{document}`,
 
   homework: `\\title{Problem Set 4 — Multivariable Calculus}
 \\author{Alex Rivera · Student ID 204819}
@@ -372,7 +423,7 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
       <button type="button" id="lx-width-toggle" class="btn btn-secondary btn-sm lx-sidebar-btn" title="Toggle between standard and full-screen width" aria-pressed="false">↔ Full Width</button>
       <select id="lx-template-sel" class="select" style="width:auto;padding:4px 8px;font-size:12px;" aria-label="LaTeX template">
         <option value="">Template…</option>
-        <option value="notes">Math Notes (Default)</option>
+        <option value="notes">All-Elements Showcase (Default)</option>
         <option value="homework">Homework / Problem Set</option>
         <option value="lab">Lab Report (with Table)</option>
         <option value="paper">Research Paper (Abstract + Theorem)</option>
@@ -527,23 +578,27 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
     setSidebarOpen(workbench.classList.contains('lx-sidebar-collapsed'));
   });
 
-  // Full-Width Screen Toggle (cycles between standard container & edge-to-edge full screen width)
+  // Full-Width Screen Toggle (synced across ALL Data Studio sub-pages via shared event)
   const dataStudioView = document.getElementById('view-data-studio');
   const widthToggleBtn = document.getElementById('lx-width-toggle');
   const WIDTH_STORAGE_KEY = 'sac-norad-latex-fullwidth-v1';
 
+  const syncWidthButton = (wide) => {
+    if (!widthToggleBtn) return;
+    widthToggleBtn.classList.toggle('active', wide);
+    widthToggleBtn.setAttribute('aria-pressed', String(wide));
+    widthToggleBtn.textContent = wide ? '⇥ Standard' : '↔ Full Width';
+    widthToggleBtn.title = wide ? 'Return Data Studio to standard width' : 'Expand Data Studio to full screen width';
+  };
+
   const setFullWidth = (wide, persist = true) => {
     if (!dataStudioView) return;
     dataStudioView.classList.toggle('lx-fullwidth', wide);
-    if (widthToggleBtn) {
-      widthToggleBtn.classList.toggle('active', wide);
-      widthToggleBtn.setAttribute('aria-pressed', String(wide));
-      widthToggleBtn.textContent = wide ? '⇥ Standard' : '↔ Full Width';
-      widthToggleBtn.title = wide ? 'Return to standard centered width' : 'Expand LaTeX Studio to full screen width';
-    }
+    syncWidthButton(wide);
     if (persist && !window.location.search.includes('testRun=')) {
       try { localStorage.setItem(WIDTH_STORAGE_KEY, wide ? '1' : '0'); } catch {}
     }
+    window.dispatchEvent(new CustomEvent('sac-norad:data-width', { detail: { wide } }));
   };
 
   if (!window.location.search.includes('testRun=')) {
@@ -552,10 +607,14 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
     } catch {}
   }
 
+  window.addEventListener('sac-norad:data-width', (e) => {
+    syncWidthButton(Boolean(e.detail?.wide));
+  });
+
   widthToggleBtn?.addEventListener('click', () => {
     const next = !dataStudioView?.classList.contains('lx-fullwidth');
     setFullWidth(next, true);
-    showToast(next ? 'Expanded LaTeX Studio to full width' : 'Restored standard width');
+    showToast(next ? 'Expanded Data Studio to full width' : 'Restored standard width');
     trackEvent('latex_width_toggle', { wide: next });
   });
 
