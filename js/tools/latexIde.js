@@ -869,9 +869,9 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   };
 
   // Split / Editor / Preview Layout Switcher
-  toolbar.querySelectorAll('.lx-view-btn').forEach((btn) => {
+  commandBar.querySelectorAll('.lx-view-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      toolbar.querySelectorAll('.lx-view-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      commandBar.querySelectorAll('.lx-view-btn').forEach((b) => b.classList.toggle('active', b === btn));
       const mode = btn.dataset.layout || 'split';
       splitGrid.classList.toggle('lx-mode-editor', mode === 'editor');
       splitGrid.classList.toggle('lx-mode-preview', mode === 'preview');
