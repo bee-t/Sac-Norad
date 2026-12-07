@@ -3411,6 +3411,7 @@ input[type="checkbox"]:disabled {
 #data-pane-md .two-col-io > div {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 #data-pane-latex .code-area,
@@ -6866,5 +6867,60 @@ body.lx-resizing * {
   .lx-el-btn {
     flex-shrink: 0;
     white-space: nowrap;
+  }
+
+  /* Compact vertical Split mode so Editor + Preview are both comfortable on phones */
+  .lx-workbench {
+    --lx-wb-height: 310px;
+  }
+
+  /* Full-height focus when user taps Editor-only or Preview-only on mobile */
+  #data-pane-latex .two-col-io.lx-mode-editor .lx-editor-shell,
+  #data-pane-latex .two-col-io.lx-mode-preview .lx-preview-shell {
+    height: clamp(420px, 64vh, 680px);
+  }
+
+  .lx-gutter {
+    width: 32px;
+    padding: 12px 6px 12px 2px;
+    font-size: 11px;
+  }
+
+  .lx-highlight,
+  .lx-textarea {
+    padding: 12px 10px;
+    font-size: 12.5px;
+  }
+
+  #view-data-studio #data-pane-latex .lx-preview-shell .latex-preview {
+    padding: 16px 14px;
+    font-size: 14px;
+  }
+
+  .latex-block {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  .latex-block.latex-numbered {
+    padding-inline: 6px 34px;
+  }
+
+  .lx-statusbar {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+
+  .lx-find-inp {
+    flex: 1 1 110px;
+    width: auto;
+  }
+}
+
+@media (max-width: 440px) {
+  .lx-preview-hint {
+    display: none;
   }
 }

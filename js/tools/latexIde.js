@@ -491,7 +491,7 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   workbench.parentNode.insertBefore(resizeHandle, workbench.nextSibling);
 
   const HEIGHT_STORAGE_KEY = 'sac-norad-latex-height-v1';
-  const MIN_WB_H = 340;
+  const MIN_WB_H = 220;
   const MAX_WB_H = 1150;
   const clampHeight = (h) => Math.max(MIN_WB_H, Math.min(MAX_WB_H, Math.round(h)));
 
@@ -523,11 +523,19 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   let dragStartH = 0;
   let dragging = false;
 
+  const getActivePaneEl = () => {
+    const ed = workbench.querySelector('.lx-editor-shell');
+    const pv = workbench.querySelector('.lx-preview-shell');
+    if (ed && ed.getBoundingClientRect().height > 0) return ed;
+    if (pv && pv.getBoundingClientRect().height > 0) return pv;
+    return workbench;
+  };
+
   resizeHandle.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     dragging = true;
     dragStartY = e.clientY;
-    dragStartH = workbench.getBoundingClientRect().height;
+    dragStartH = getActivePaneEl().getBoundingClientRect().height;
     resizeHandle.classList.add('dragging');
     document.body.classList.add('lx-resizing');
     try { resizeHandle.setPointerCapture(e.pointerId); } catch {}
@@ -535,7 +543,13 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
 
   resizeHandle.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    applyWbHeight(dragStartH + (e.clientY - dragStartY), false);
+    // When Split mode stacks vertically (<= 820px), both panes grow together so halve delta for 1:1 tracking
+    const isStackedSplit =
+      window.innerWidth <= 820 &&
+      !splitGrid.classList.contains('lx-mode-editor') &&
+      !splitGrid.classList.contains('lx-mode-preview');
+    const dy = (e.clientY - dragStartY) * (isStackedSplit ? 0.5 : 1);
+    applyWbHeight(dragStartH + dy, false);
   });
 
   const endDrag = (e) => {
@@ -557,7 +571,7 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
     showToast('Reset LaTeX workspace height');
   });
   resizeHandle.addEventListener('keydown', (e) => {
-    const cur = workbench.getBoundingClientRect().height;
+    const cur = getActivePaneEl().getBoundingClientRect().height;
     if (e.key === 'ArrowDown') { e.preventDefault(); applyWbHeight(cur + 32, true); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); applyWbHeight(cur - 32, true); }
     else if (e.key === 'Home') { e.preventDefault(); applyWbHeight(null, true); }
