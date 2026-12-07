@@ -5878,3 +5878,109 @@ input[type="color"].input::-webkit-color-swatch {
   color: #ffffff;
   border-color: transparent;
 }
+
+/* "Behind the Name" Sac-Norad History Highlight */
+.origin-lore-card {
+  margin-top: 40px;
+  padding: 24px 28px;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, rgba(0, 113, 227, 0.06), rgba(88, 86, 214, 0.05) 55%, var(--bg-elevated));
+  border: 1px solid rgba(0, 113, 227, 0.22);
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.origin-lore-card::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--accent), #5856d6);
+}
+
+[data-theme="dark"] .origin-lore-card {
+  background: linear-gradient(135deg, rgba(10, 132, 255, 0.12), rgba(94, 92, 230, 0.09) 55%, var(--bg-elevated));
+  border-color: rgba(10, 132, 255, 0.3);
+}
+
+.origin-lore-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+
+.origin-lore-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.origin-lore-era {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-tertiary);
+  letter-spacing: 0.02em;
+}
+
+.origin-lore-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.origin-lore-desc {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.62;
+  color: var(--text-secondary);
+  max-width: 82ch;
+}
+
+.origin-lore-desc strong {
+  color: var(--text-primary);
+  font-weight: 650;
+}
+
+.origin-lore-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.origin-lore-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.origin-lore-tag strong {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+@media (max-width: 680px) {
+  .origin-lore-card {
+    padding: 18px 18px 18px 20px;
+  }
+}
