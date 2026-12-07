@@ -102,27 +102,48 @@ export function initLatexWorkspace(textarea, syncLatex) {
     persistProject();
   }
 
-  // ---- 1. Project Files Bar (mounted right above splitGrid) ----
+  // ---- 1. Project Files Section (mounts cleanly inside Left IDE Sidebar) ----
+  const sidebarFilesSlot = document.getElementById('lx-sidebar-files-slot');
+  const exportSlot = document.getElementById('lx-export-slot');
   const filesBar = document.createElement('div');
   filesBar.id = 'lx-files-bar';
   filesBar.className = 'lx-files-bar';
   filesBar.innerHTML = `
-    <div class="lx-files-left">
-      <span class="lx-files-label">Files</span>
-      <div id="lx-files-list" class="lx-files-list" role="tablist" aria-label="LaTeX project files"></div>
-    </div>
-    <div class="lx-files-actions">
-      <div id="lx-newfile-form" class="lx-newfile-form hidden">
-        <input id="lx-newfile-input" class="input lx-newfile-input" type="text" placeholder="chapter1.tex" aria-label="New file name" />
-        <button type="button" id="lx-newfile-ok" class="btn btn-primary btn-sm">Add</button>
-        <button type="button" id="lx-newfile-cancel" class="btn btn-ghost btn-sm">✕</button>
+    <div class="lx-sidebar-head-row">
+      <span class="lx-sidebar-head">Files</span>
+      <div class="lx-sidebar-mini-acts">
+        <button type="button" id="lx-newfile-btn" class="lx-mini-icon-btn" title="Add a new .tex or .bib file">+ New</button>
+        <button type="button" id="lx-upload-btn" class="lx-mini-icon-btn" title="Upload images (.png, .jpg, .svg) or .tex / .bib files">↑ Up</button>
       </div>
-      <button type="button" id="lx-newfile-btn" class="btn btn-ghost btn-sm" title="Add a new .tex or .bib file">+ New File</button>
-      <button type="button" id="lx-upload-btn" class="btn btn-ghost btn-sm" title="Upload images (.png, .jpg, .svg) or .tex / .bib files">↑ Upload</button>
-      <button type="button" id="lx-export-zip-btn" class="btn btn-secondary btn-sm" title="Export all project files & images as an Overleaf-ready .zip">Export ZIP</button>
-      <input id="lx-upload-input" type="file" multiple accept=".tex,.bib,.txt,image/*" style="display:none;" />
-    </div>`;
-  splitGrid.parentNode.insertBefore(filesBar, splitGrid);
+    </div>
+    <div id="lx-newfile-form" class="lx-newfile-form hidden">
+      <input id="lx-newfile-input" class="input lx-newfile-input" type="text" placeholder="chapter1.tex" aria-label="New file name" />
+      <button type="button" id="lx-newfile-ok" class="btn btn-primary btn-sm">Add</button>
+      <button type="button" id="lx-newfile-cancel" class="btn btn-ghost btn-sm">✕</button>
+    </div>
+    <div id="lx-files-list" class="lx-files-list" role="tablist" aria-label="LaTeX project files"></div>
+    <input id="lx-upload-input" type="file" multiple accept=".tex,.bib,.txt,image/*" style="display:none;" />`;
+
+  if (sidebarFilesSlot) {
+    sidebarFilesSlot.appendChild(filesBar);
+  } else {
+    splitGrid.parentNode.insertBefore(filesBar, splitGrid);
+  }
+
+  // Put Export ZIP cleanly into unified top command bar right before Print PDF
+  const exportZipBtn = document.createElement('button');
+  exportZipBtn.type = 'button';
+  exportZipBtn.id = 'lx-export-zip-btn';
+  exportZipBtn.className = 'btn btn-secondary btn-sm';
+  exportZipBtn.textContent = 'ZIP';
+  exportZipBtn.title = 'Export all project files & images as an Overleaf-ready .zip';
+  if (exportSlot) {
+    const printBtn = document.getElementById('data-latex-print-pdf');
+    if (printBtn && printBtn.parentElement === exportSlot) exportSlot.insertBefore(exportZipBtn, printBtn);
+    else exportSlot.appendChild(exportZipBtn);
+  } else {
+    filesBar.appendChild(exportZipBtn);
+  }
 
   const filesListEl = document.getElementById('lx-files-list');
   const newFileBtn = document.getElementById('lx-newfile-btn');
@@ -132,7 +153,6 @@ export function initLatexWorkspace(textarea, syncLatex) {
   const newFileCancel = document.getElementById('lx-newfile-cancel');
   const uploadBtn = document.getElementById('lx-upload-btn');
   const uploadInput = document.getElementById('lx-upload-input');
-  const exportZipBtn = document.getElementById('lx-export-zip-btn');
 
   // ---- 2. Rich Ready-Elements Formatting Bar (mounted inside top of .lx-editor-shell) ----
   const readyBar = document.createElement('div');
@@ -141,21 +161,23 @@ export function initLatexWorkspace(textarea, syncLatex) {
   readyBar.innerHTML = `
     <span id="lx-active-file-badge" class="lx-active-file-badge">main.tex</span>
     <div class="lx-ready-btns" role="toolbar" aria-label="Insert ready LaTeX elements">
-      <button type="button" class="lx-el-btn" data-el="bold" title="Bold (\\textbf{})"><strong>B</strong></button>
-      <button type="button" class="lx-el-btn" data-el="italic" title="Italic (\\textit{})"><em>I</em></button>
+      <button type="button" class="lx-el-btn" data-el="bold" title="Bold (Ctrl+B)"><strong>B</strong></button>
+      <button type="button" class="lx-el-btn" data-el="italic" title="Italic (Ctrl+I)"><em>I</em></button>
       <button type="button" class="lx-el-btn" data-el="section" title="Section Heading (\\section{})">H₂</button>
-      <button type="button" class="lx-el-btn" data-el="ul" title="Bulleted List (itemize)">• List</button>
-      <button type="button" class="lx-el-btn" data-el="ol" title="Numbered List (enumerate)">1. List</button>
+      <button type="button" class="lx-el-btn" data-el="ul" title="Bulleted List (itemize)">•</button>
+      <button type="button" class="lx-el-btn" data-el="ol" title="Numbered List (enumerate)">1.</button>
       <button type="button" class="lx-el-btn" data-el="equation" title="Numbered Equation with \\label">∑ Eq</button>
-      <button type="button" class="lx-el-btn" data-el="inline-math" title="Inline Math ($...$)">$x$</button>
-      <button type="button" class="lx-el-btn" data-el="figure" title="Figure with \\includegraphics & \\caption">🖼 Fig</button>
-      <button type="button" class="lx-el-btn" data-el="table" title="Booktabs Table (\\toprule/\\midrule/\\bottomrule)">▦ Table</button>
-      <button type="button" class="lx-el-btn" data-el="link" title="Hyperlink (\\href{url}{text})">🔗</button>
-      <button type="button" class="lx-el-btn" data-el="cite" title="Citation (\\cite{key} from references.bib)">❝ Cite</button>
-      <button type="button" class="lx-el-btn" data-el="ref" title="Cross-reference (\\eqref{} / \\ref{})"># Ref</button>
+      <button type="button" class="lx-el-btn" data-el="inline-math" title="Inline Math (Ctrl+M)">$x$</button>
+      <button type="button" class="lx-el-btn" data-el="figure" title="Figure with \\includegraphics & \\caption">🖼</button>
+      <button type="button" class="lx-el-btn" data-el="table" title="Booktabs Table">▦</button>
+      <button type="button" class="lx-el-btn" data-el="link" title="Hyperlink (\\href{}{})">🔗</button>
+      <button type="button" class="lx-el-btn" data-el="cite" title="Citation (\\cite{})">❝</button>
+      <button type="button" class="lx-el-btn" data-el="ref" title="Cross-reference (\\eqref{} / \\ref{})">#</button>
       <button type="button" class="lx-el-btn" data-el="comment" title="Toggle Comment (Ctrl+/)">%</button>
+      <button type="button" id="lx-ac-btn" class="lx-el-btn" data-el="suggest" title="IntelliSense Autocomplete (Ctrl+Space)">\\</button>
+      <button type="button" id="lx-snip-btn" class="lx-el-btn" data-el="snippets" title="Quick Math Snippets (Fraction, Integral, Matrix…)" aria-expanded="false">Snip</button>
       <button type="button" id="lx-sym-btn" class="lx-el-btn" data-el="symbols" title="Math & Greek Symbol Picker" aria-expanded="false">Ω</button>
-      <button type="button" id="lx-find-btn" class="lx-el-btn" data-el="find" title="Find & Replace in current file" aria-expanded="false">🔍</button>
+      <button type="button" id="lx-find-btn" class="lx-el-btn" data-el="find" title="Find & Replace" aria-expanded="false">🔍</button>
     </div>`;
 
   // Symbol Picker Popover
@@ -192,10 +214,19 @@ export function initLatexWorkspace(textarea, syncLatex) {
     <button type="button" id="lx-find-close" class="btn btn-ghost btn-sm" aria-label="Close find bar">✕</button>`;
 
   ideShell.insertBefore(readyBar, ideShell.firstChild);
-  ideShell.insertBefore(symPop, readyBar.nextSibling);
+  // Tuck the 8 quick math snippet chips neatly into a toggleable drawer inside .lx-editor-shell
+  const existingChips = document.getElementById('data-latex-chips');
+  if (existingChips) {
+    existingChips.classList.add('lx-snippets-drawer', 'hidden');
+    ideShell.insertBefore(existingChips, readyBar.nextSibling);
+    ideShell.insertBefore(symPop, existingChips.nextSibling);
+  } else {
+    ideShell.insertBefore(symPop, readyBar.nextSibling);
+  }
   ideShell.insertBefore(findBar, symPop.nextSibling);
 
   const activeFileBadge = document.getElementById('lx-active-file-badge');
+  const snipBtn = document.getElementById('lx-snip-btn');
   const symBtn = document.getElementById('lx-sym-btn');
   const findBtn = document.getElementById('lx-find-btn');
 
@@ -446,6 +477,16 @@ export function initLatexWorkspace(textarea, syncLatex) {
     const btn = e.target.closest('.lx-el-btn');
     if (!btn) return;
     const kind = btn.dataset.el;
+    if (kind === 'suggest') {
+      textarea._openLatexAutocomplete?.();
+      return;
+    }
+    if (kind === 'snippets' && existingChips) {
+      const willOpen = existingChips.classList.contains('hidden');
+      existingChips.classList.toggle('hidden', !willOpen);
+      snipBtn?.setAttribute('aria-expanded', String(willOpen));
+      return;
+    }
     if (kind === 'symbols') {
       const willOpen = symPop.classList.contains('hidden');
       symPop.classList.toggle('hidden', !willOpen);

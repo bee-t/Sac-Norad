@@ -362,40 +362,103 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   const leftCol = textarea.parentElement;
   if (!pane || !splitGrid || !leftCol) return;
 
-  // 1. Insert IDE Toolbar right above the split pane
-  const toolbar = document.createElement('div');
-  toolbar.className = 'lx-ide-toolbar';
-  toolbar.innerHTML = `
+  // 1. Unified Calm Top Command Bar (absorbs status & export buttons — cuts 6 stacked rows to 1!)
+  const oldToolbarRow = pane.querySelector(':scope > .toolbar-row');
+  const commandBar = document.createElement('div');
+  commandBar.className = 'lx-command-bar';
+  commandBar.innerHTML = `
     <div class="lx-ide-group">
+      <button type="button" id="lx-sidebar-toggle" class="btn btn-secondary btn-sm lx-sidebar-btn" title="Toggle Files & Outline sidebar" aria-expanded="true">◧ Files</button>
       <select id="lx-template-sel" class="select" style="width:auto;padding:4px 8px;font-size:12px;" aria-label="LaTeX template">
-        <option value="">Load Template…</option>
+        <option value="">Template…</option>
         <option value="notes">Math Notes (Default)</option>
         <option value="homework">Homework / Problem Set</option>
         <option value="lab">Lab Report (with Table)</option>
         <option value="paper">Research Paper (Abstract + Theorem)</option>
         <option value="cheatsheet">Exam Math Cheat Sheet</option>
       </select>
-      <button type="button" id="lx-fmt-btn" class="btn btn-secondary btn-sm" title="Auto-indent & format LaTeX (Ctrl+Shift+F)">Format Code</button>
-      <button type="button" id="lx-import-jump" class="btn btn-secondary btn-sm" title="Convert Word (.docx), Google Docs or PDF to LaTeX">Import .docx / PDF</button>
-      <button type="button" id="lx-bold-btn" class="btn btn-ghost btn-sm" title="Bold (Ctrl+B)"><strong>B</strong></button>
-      <button type="button" id="lx-italic-btn" class="btn btn-ghost btn-sm" title="Italic (Ctrl+I)"><em>I</em></button>
-      <button type="button" id="lx-math-btn" class="btn btn-ghost btn-sm" title="Inline Math (Ctrl+M)">$x$</button>
-      <button type="button" id="lx-ac-btn" class="btn btn-ghost btn-sm" title="Autocomplete (Ctrl+Space)">\\ Suggest</button>
+      <button type="button" id="lx-fmt-btn" class="btn btn-secondary btn-sm" title="Auto-indent & format LaTeX (Ctrl+Shift+F)">Format</button>
+      <button type="button" id="lx-import-jump" class="btn btn-secondary btn-sm" title="Convert Word (.docx), Google Docs or PDF to LaTeX">Import .docx</button>
     </div>
-    <div class="lx-ide-group">
+    <div class="lx-ide-group lx-command-right">
+      <span id="lx-status-slot"></span>
       <div class="segmented" style="padding:2px;" role="group" aria-label="Editor layout">
         <button type="button" class="lx-view-btn active" data-layout="split" style="padding:4px 10px;font-size:12px;">Split</button>
         <button type="button" class="lx-view-btn" data-layout="editor" style="padding:4px 10px;font-size:12px;">Editor</button>
         <button type="button" class="lx-view-btn" data-layout="preview" style="padding:4px 10px;font-size:12px;">Preview</button>
       </div>
+      <div id="lx-export-slot" class="lx-export-slot"></div>
     </div>`;
-  splitGrid.parentNode.insertBefore(toolbar, splitGrid);
+  splitGrid.parentNode.insertBefore(commandBar, splitGrid);
 
-  // 2. Document Outline Jump Bar (auto-populated from \section / \subsection)
-  const outlineBar = document.createElement('div');
-  outlineBar.id = 'lx-outline-bar';
-  outlineBar.className = 'lx-outline-bar';
-  splitGrid.parentNode.insertBefore(outlineBar, splitGrid);
+  // Move existing status badge & export buttons cleanly into the unified command bar
+  const statusSlot = document.getElementById('lx-status-slot');
+  const exportSlot = document.getElementById('lx-export-slot');
+  const statusBadge = document.getElementById('data-latex-status');
+  if (statusBadge && statusSlot) statusSlot.replaceWith(statusBadge);
+  const copyBtn = document.getElementById('data-latex-copy');
+  const dlTexBtn = document.getElementById('data-latex-dl-tex');
+  const dlHtmlBtn = document.getElementById('data-latex-dl-html');
+  const printBtn = document.getElementById('data-latex-print-pdf');
+  if (copyBtn) { copyBtn.textContent = 'Copy'; copyBtn.title = 'Copy LaTeX source'; exportSlot.appendChild(copyBtn); }
+  if (dlTexBtn) { dlTexBtn.textContent = '.tex'; dlTexBtn.title = 'Download .tex file'; exportSlot.appendChild(dlTexBtn); }
+  if (dlHtmlBtn) { dlHtmlBtn.textContent = '.html'; dlHtmlBtn.title = 'Download standalone HTML'; exportSlot.appendChild(dlHtmlBtn); }
+  if (printBtn) { printBtn.textContent = 'Print PDF'; printBtn.title = 'Print or Save as PDF'; exportSlot.appendChild(printBtn); }
+  if (oldToolbarRow) oldToolbarRow.classList.add('hidden');
+
+  // 2. 3-Pane Desktop IDE Workbench (Collapsible Left Files + Outline Sidebar | Editor | Live Preview)
+  const workbench = document.createElement('div');
+  workbench.id = 'lx-workbench';
+  workbench.className = 'lx-workbench';
+
+  const sidebar = document.createElement('aside');
+  sidebar.id = 'lx-sidebar';
+  sidebar.className = 'lx-sidebar';
+  sidebar.setAttribute('aria-label', 'Project files and document outline');
+  sidebar.innerHTML = `
+    <div id="lx-sidebar-files-slot" class="lx-sidebar-sec"></div>
+    <div class="lx-sidebar-sec lx-sidebar-outline-sec">
+      <div class="lx-sidebar-head">Outline</div>
+      <div id="lx-outline-bar" class="lx-outline-bar"></div>
+    </div>`;
+
+  splitGrid.parentNode.insertBefore(workbench, splitGrid);
+  workbench.appendChild(sidebar);
+  workbench.appendChild(splitGrid);
+
+  const outlineBar = document.getElementById('lx-outline-bar');
+  const sidebarToggleBtn = document.getElementById('lx-sidebar-toggle');
+  const setSidebarOpen = (open) => {
+    workbench.classList.toggle('lx-sidebar-collapsed', !open);
+    if (sidebarToggleBtn) {
+      sidebarToggleBtn.setAttribute('aria-expanded', String(open));
+      sidebarToggleBtn.classList.toggle('active', open);
+    }
+  };
+  // Open by default on wide desktops (>= 1320px); 1-click toggle on narrower laptops
+  setSidebarOpen(window.innerWidth >= 1320);
+  sidebarToggleBtn?.addEventListener('click', () => {
+    setSidebarOpen(workbench.classList.contains('lx-sidebar-collapsed'));
+  });
+
+  // Hide verbose field labels visually (keep screen-reader accessible) & align Preview shell
+  const srcLabel = leftCol.querySelector('label[for="data-latex-input"]');
+  if (srcLabel) srcLabel.classList.add('sr-only');
+  const rightCol = previewEl?.parentElement;
+  const prevLabel = rightCol?.querySelector('.field-label');
+  if (prevLabel) prevLabel.classList.add('sr-only');
+
+  if (previewEl && rightCol && !rightCol.querySelector('.lx-preview-shell')) {
+    const prevShell = document.createElement('div');
+    prevShell.className = 'lx-preview-shell';
+    prevShell.innerHTML = `
+      <div class="lx-preview-head">
+        <span class="lx-preview-title">Live Typeset Preview</span>
+        <span class="lx-preview-hint">Instant KaTeX · 100% Local</span>
+      </div>`;
+    rightCol.insertBefore(prevShell, previewEl);
+    prevShell.appendChild(previewEl);
+  }
 
   // 3. Wrap existing #data-latex-input inside IDE Editor Box (gutter + highlight overlay + textarea + statusbar)
   const ideWrap = document.createElement('div');
@@ -546,11 +609,11 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
       }
     });
     if (!secs.length) {
-      outlineBar.innerHTML = '<span class="lx-outline-hint">Tip: Type <code>\\</code> for IntelliSense · <code>Ctrl+Shift+F</code> formats code · <code>Ctrl+/</code> comments lines</span>';
+      outlineBar.innerHTML = '<span class="lx-outline-hint">Add <code>\\section{}</code> headings to navigate your document.</span>';
       return;
     }
-    outlineBar.innerHTML = '<span class="lx-outline-lbl">Outline:</span>';
-    secs.slice(0, 8).forEach((s) => {
+    outlineBar.innerHTML = '';
+    secs.slice(0, 14).forEach((s) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'lx-outline-chip';
@@ -800,13 +863,10 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   document.getElementById('lx-import-jump').addEventListener('click', () => {
     document.getElementById('data-latex-import-host')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
-  document.getElementById('lx-bold-btn').addEventListener('click', () => wrapSelection('\\textbf{', '}', 'bold'));
-  document.getElementById('lx-italic-btn').addEventListener('click', () => wrapSelection('\\textit{', '}', 'italic'));
-  document.getElementById('lx-math-btn').addEventListener('click', () => wrapSelection('$', '$', 'x^2'));
-  document.getElementById('lx-ac-btn').addEventListener('click', () => {
+  textarea._openLatexAutocomplete = () => {
     textarea.focus();
     checkAutocomplete(true);
-  });
+  };
 
   // Split / Editor / Preview Layout Switcher
   toolbar.querySelectorAll('.lx-view-btn').forEach((btn) => {

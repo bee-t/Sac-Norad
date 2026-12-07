@@ -453,7 +453,7 @@ export function initLatexImporter(onLoadLatex, onInsertSnippet) {
           <span class="whats-new-arrow">→</span>
         </button>
       </div>`;
-    pane.insertBefore(strip, pane.firstChild);
+    pane.insertBefore(strip, host);
 
     const toggleBtn = document.getElementById('lx-wn-toggle');
     const gridEl = strip.querySelector('.whats-new-grid');
