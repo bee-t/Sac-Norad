@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=77" />
+  <link rel="stylesheet" href="./css/styles.css?v=78" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=77"></script>
+  <script type="module" src="./js/app.js?v=78"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -2630,6 +2630,7 @@ Upload local photos via \textbf{↑ Up} and include them with \verb|\includegrap
                 <option value="arch">System Architecture (LR)</option>
                 <option value="flow">Decision Flowchart (TD)</option>
                 <option value="seq">API Sequence Diagram</option>
+                <option value="er">Database ER Diagram</option>
                 <option value="mind">Study Mind Map</option>
               </select>
               <select id="data-diag-theme" class="select" style="width:auto;padding:5px 10px;font-size:12.5px;" aria-label="Diagram palette">
@@ -2649,7 +2650,7 @@ Upload local photos via \textbf{↑ Up} and include them with \verb|\includegrap
 
           <div class="two-col-io">
             <div>
-              <label class="field-label" for="data-diag-input">Diagram Syntax (graph LR / graph TD / sequenceDiagram / mindmap)</label>
+              <label class="field-label" for="data-diag-input">Diagram Syntax (graph LR / graph TD / sequenceDiagram / erDiagram / mindmap)</label>
               <textarea id="data-diag-input" class="code-area" style="min-height:380px;" spellcheck="false">graph LR
   U((User Device)) --&gt; B[Sac-Norad Browser App]
   B --&gt;|Zero Uploads| W[(Local RAM &amp; Web Crypto)]

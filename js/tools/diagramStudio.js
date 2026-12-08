@@ -1,6 +1,6 @@
 // Pure Browser-Local Diagram & Flowchart Studio for Sac-Norad (sac-norad.net)
-// Zero external CDN dependencies — renders Flowchart (graph LR/TD), Sequence Diagrams
-// & Mind Maps to crisp scalable SVG + 2x Retina PNG + 1-click LaTeX Figure handoff in <5ms.
+// Zero external CDN dependencies — renders Flowchart (graph LR/TD), Sequence Diagrams,
+// ER Diagrams (erDiagram) & Mind Maps to crisp scalable SVG + 2x Retina PNG + 1-click LaTeX Figure handoff in <5ms.
 
 import { downloadBlob, showToast, trackEvent } from '../utils.js';
 
@@ -87,6 +87,31 @@ export const DIAGRAM_TEMPLATES = {
   Browser->>WebCrypto: Derive PBKDF2-SHA256 Key
   WebCrypto-->>Browser: AES-256-GCM Ciphertext
   Browser-->>User: Download .sacvault (0 B Uploaded)`,
+
+  er: `erDiagram
+  USER {
+    uuid id PK
+    string email UK
+    string role
+  }
+  DOCUMENT {
+    uuid id PK
+    uuid owner_id FK
+    string mime_type
+    int size_bytes
+  }
+  VAULT_KEY {
+    uuid id PK
+    uuid doc_id FK
+    string cipher
+  }
+  TAG {
+    int id PK
+    string label UK
+  }
+  USER ||--o{ DOCUMENT : owns
+  DOCUMENT ||--|| VAULT_KEY : locked_by
+  DOCUMENT }o--o{ TAG : tagged_with`,
 
   mind: `mindmap
   Sac-Norad Local Studio
@@ -459,6 +484,219 @@ function renderMindmapSvg(lines, pal) {
   return { svg, kind: 'Mind Map', count: rawNodes.length, error: null };
 }
 
+function renderErDiagramSvg(lines, pal) {
+  const entities = new Map();
+  const rels = [];
+  const ensureEntity = (name) => {
+    const clean = name.trim();
+    if (!clean) return null;
+    if (!entities.has(clean)) entities.set(clean, { name: clean, attrs: [] });
+    return entities.get(clean);
+  };
+
+  let curEntity = null;
+  for (let i = 1; i < lines.length; i++) {
+    const raw = lines[i].trim();
+    if (!raw || raw.startsWith('%%')) continue;
+
+    if (curEntity) {
+      if (raw === '}') {
+        curEntity = null;
+        continue;
+      }
+      const parts = raw.split(/\s+/);
+      if (parts.length >= 2) {
+        const type = parts[0];
+        const attrName = parts[1];
+        const key = parts[2] && /^(PK|FK|UK)$/i.test(parts[2]) ? parts[2].toUpperCase() : '';
+        curEntity.attrs.push({ type, name: attrName, key });
+      }
+      continue;
+    }
+
+    const blockStart = raw.match(/^([A-Za-z0-9_-]+)\s*\{$/);
+    if (blockStart) {
+      curEntity = ensureEntity(blockStart[1]);
+      continue;
+    }
+
+    const relMatch = raw.match(/^([A-Za-z0-9_-]+)\s+([|}o]{2})(--|\.\.)([|{o]{2})\s+([A-Za-z0-9_-]+)\s*:\s*(.+)$/);
+    if (relMatch) {
+      const [, from, leftCard, lineStyle, rightCard, to, label] = relMatch;
+      ensureEntity(from);
+      ensureEntity(to);
+      rels.push({
+        from,
+        to,
+        leftCard,
+        rightCard,
+        dashed: lineStyle === '..',
+        label: label.trim().replace(/^"|"$/g, ''),
+      });
+      continue;
+    }
+
+    const solo = raw.match(/^([A-Za-z0-9_-]+)$/);
+    if (solo) ensureEntity(solo[1]);
+  }
+
+  const list = Array.from(entities.values());
+  if (!list.length) {
+    return { svg: '', kind: 'ER Diagram', count: 0, error: 'Add entities or relationships (e.g. USER ||--o{ ORDER : places).' };
+  }
+
+  const cardW = 216;
+  const headerH = 34;
+  const rowH = 24;
+  const padX = 40;
+  const padY = 36;
+  const gapX = 112;
+  const gapY = 74;
+  const cols = list.length <= 2 ? list.length : list.length <= 4 ? 2 : 3;
+
+  list.forEach((ent) => {
+    ent.w = cardW;
+    ent.h = headerH + Math.max(1, ent.attrs.length) * rowH + 10;
+  });
+
+  const rowsCount = Math.ceil(list.length / cols);
+  const rowHeights = Array(rowsCount).fill(0);
+  list.forEach((ent, idx) => {
+    const r = Math.floor(idx / cols);
+    rowHeights[r] = Math.max(rowHeights[r], ent.h);
+  });
+
+  const rowY = [];
+  let cy = padY;
+  for (let r = 0; r < rowsCount; r++) {
+    rowY.push(cy);
+    cy += rowHeights[r] + gapY;
+  }
+
+  list.forEach((ent, idx) => {
+    const r = Math.floor(idx / cols);
+    const c = idx % cols;
+    ent.x = padX + c * (cardW + gapX);
+    ent.y = rowY[r];
+    ent.cx = ent.x + ent.w / 2;
+    ent.cy = ent.y + ent.h / 2;
+  });
+
+  const svgW = Math.round(padX * 2 + cols * cardW + Math.max(0, cols - 1) * gapX);
+  const svgH = Math.round(cy - gapY + padY);
+  const parts = [];
+
+  const cardText = (tok) => {
+    if (tok === '||') return '1';
+    if (tok === '|o' || tok === 'o|') return '0..1';
+    if (tok === '}|' || tok === '|{') return '1..*';
+    return '0..*';
+  };
+
+  const drawCrowFoot = (x, y, dirX, dirY, tok, color) => {
+    const px = -dirY;
+    const py = dirX;
+    const isMany = tok.includes('{') || tok.includes('}');
+    const isOpt = tok.includes('o');
+    const out = [];
+    const base1X = x + dirX * 14;
+    const base1Y = y + dirY * 14;
+    if (isMany) {
+      out.push(`<line x1="${base1X.toFixed(1)}" y1="${base1Y.toFixed(1)}" x2="${(x + px * 7).toFixed(1)}" y2="${(y + py * 7).toFixed(1)}" stroke="${color}" stroke-width="1.8"/>`);
+      out.push(`<line x1="${base1X.toFixed(1)}" y1="${base1Y.toFixed(1)}" x2="${(x - px * 7).toFixed(1)}" y2="${(y - py * 7).toFixed(1)}" stroke="${color}" stroke-width="1.8"/>`);
+    } else {
+      const barX = x + dirX * 8;
+      const barY = y + dirY * 8;
+      out.push(`<line x1="${(barX + px * 6).toFixed(1)}" y1="${(barY + py * 6).toFixed(1)}" x2="${(barX - px * 6).toFixed(1)}" y2="${(barY - py * 6).toFixed(1)}" stroke="${color}" stroke-width="1.8"/>`);
+    }
+    const secX = x + dirX * 18;
+    const secY = y + dirY * 18;
+    if (isOpt) {
+      out.push(`<circle cx="${secX.toFixed(1)}" cy="${secY.toFixed(1)}" r="4.2" fill="${pal.bg}" stroke="${color}" stroke-width="1.7"/>`);
+    } else {
+      const bar2X = x + dirX * 15;
+      const bar2Y = y + dirY * 15;
+      out.push(`<line x1="${(bar2X + px * 6).toFixed(1)}" y1="${(bar2Y + py * 6).toFixed(1)}" x2="${(bar2X - px * 6).toFixed(1)}" y2="${(bar2Y - py * 6).toFixed(1)}" stroke="${color}" stroke-width="1.8"/>`);
+    }
+    return out.join('');
+  };
+
+  // Draw relationships underneath cards
+  for (const r of rels) {
+    const a = entities.get(r.from);
+    const b = entities.get(r.to);
+    if (!a || !b) continue;
+    const dx = b.cx - a.cx;
+    const dy = b.cy - a.cy;
+    let x1, y1, x2, y2, d1x, d1y, d2x, d2y, pathD;
+
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      const right = dx >= 0;
+      x1 = right ? a.x + a.w : a.x;
+      y1 = a.cy;
+      x2 = right ? b.x : b.x + b.w;
+      y2 = b.cy;
+      d1x = right ? 1 : -1;
+      d1y = 0;
+      d2x = right ? -1 : 1;
+      d2y = 0;
+      const mx = (x1 + x2) / 2;
+      pathD = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+    } else {
+      const down = dy >= 0;
+      x1 = a.cx;
+      y1 = down ? a.y + a.h : a.y;
+      x2 = b.cx;
+      y2 = down ? b.y : b.y + b.h;
+      d1x = 0;
+      d1y = down ? 1 : -1;
+      d2x = 0;
+      d2y = down ? -1 : 1;
+      const my = (y1 + y2) / 2;
+      pathD = `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+    }
+
+    const dash = r.dashed ? ' stroke-dasharray="5 4"' : '';
+    parts.push(`<path d="${pathD}" fill="none" stroke="${pal.edge}" stroke-width="1.9"${dash}/>`);
+    parts.push(drawCrowFoot(x1, y1, d1x, d1y, r.leftCard, pal.edge));
+    parts.push(drawCrowFoot(x2, y2, d2x, d2y, r.rightCard, pal.edge));
+
+    const lx = (x1 + x2) / 2;
+    const ly = (y1 + y2) / 2;
+    const lblText = `${r.label} (${cardText(r.leftCard)}:${cardText(r.rightCard)})`;
+    const lw = Math.max(58, lblText.length * 6.3 + 16);
+    parts.push(`<rect x="${(lx - lw / 2).toFixed(1)}" y="${(ly - 11).toFixed(1)}" width="${lw.toFixed(1)}" height="22" rx="11" fill="${pal.labelBg}" stroke="${pal.nodeStroke}" stroke-opacity="0.35" stroke-width="1"/>`);
+    parts.push(`<text x="${lx.toFixed(1)}" y="${(ly + 3.5).toFixed(1)}" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="11" font-weight="600" fill="${pal.sub}">${escXml(lblText)}</text>`);
+  }
+
+  // Draw entity cards
+  for (const ent of list) {
+    parts.push(`<rect x="${ent.x}" y="${ent.y}" width="${ent.w}" height="${ent.h}" rx="12" fill="${pal.bg}" stroke="${pal.nodeStroke}" stroke-width="1.8"/>`);
+    parts.push(`<path d="M ${ent.x} ${ent.y + 12} Q ${ent.x} ${ent.y} ${ent.x + 12} ${ent.y} L ${ent.x + ent.w - 12} ${ent.y} Q ${ent.x + ent.w} ${ent.y} ${ent.x + ent.w} ${ent.y + 12} L ${ent.x + ent.w} ${ent.y + headerH} L ${ent.x} ${ent.y + headerH} Z" fill="${pal.accentFill}"/>`);
+    parts.push(`<text x="${(ent.x + ent.w / 2).toFixed(1)}" y="${(ent.y + 22).toFixed(1)}" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="13" font-weight="700" letter-spacing="0.03em" fill="${pal.accentText}">${escXml(ent.name)}</text>`);
+
+    if (!ent.attrs.length) {
+      parts.push(`<text x="${(ent.x + ent.w / 2).toFixed(1)}" y="${(ent.y + headerH + 19).toFixed(1)}" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="11.5" font-style="italic" fill="${pal.sub}">(entity)</text>`);
+    } else {
+      ent.attrs.forEach((a, i) => {
+        const ry = ent.y + headerH + i * rowH;
+        if (i > 0) {
+          parts.push(`<line x1="${ent.x + 10}" y1="${ry}" x2="${ent.x + ent.w - 10}" y2="${ry}" stroke="${pal.edge}" stroke-opacity="0.16" stroke-width="1"/>`);
+        }
+        parts.push(`<text x="${ent.x + 12}" y="${ry + 16}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="${pal.sub}">${escXml(a.type)}</text>`);
+        parts.push(`<text x="${ent.x + 68}" y="${ry + 16}" font-family="Inter, -apple-system, sans-serif" font-size="12" font-weight="600" fill="${pal.text}">${escXml(a.name)}</text>`);
+        if (a.key) {
+          parts.push(`<rect x="${ent.x + ent.w - 34}" y="${ry + 5}" width="24" height="15" rx="4" fill="${pal.nodeFill}" stroke="${pal.nodeStroke}" stroke-opacity="0.45" stroke-width="1"/>`);
+          parts.push(`<text x="${ent.x + ent.w - 22}" y="${ry + 15.5}" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="${pal.nodeStroke}">${escXml(a.key)}</text>`);
+        }
+      });
+    }
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" class="dg-svg"><rect width="100%" height="100%" fill="${pal.bg}"/>${parts.join('')}</svg>`;
+  return { svg, kind: 'ER Diagram', count: list.length, error: null };
+}
+
 export function renderDiagramSvg(src, themeName = 'blue') {
   const pal = THEMES[themeName] || THEMES.blue;
   const lines = String(src || '')
@@ -469,6 +707,7 @@ export function renderDiagramSvg(src, themeName = 'blue') {
 
   const head = lines[0].trim().toLowerCase();
   if (head.startsWith('sequencediagram')) return renderSequenceSvg(lines, pal);
+  if (head.startsWith('erdiagram')) return renderErDiagramSvg(lines, pal);
   if (head.startsWith('mindmap')) return renderMindmapSvg(lines, pal);
   return renderFlowchartSvg(lines, pal);
 }

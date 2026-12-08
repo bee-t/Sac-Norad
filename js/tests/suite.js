@@ -2373,7 +2373,7 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'PDF Form Filler Click-to-Place, Offline Diagram Studio (SVG/Sequence/MindMap) & Privacy Workflow Recipes',
+          name: 'PDF Form Filler Click-to-Place, Offline Diagram Studio (SVG/Sequence/ER/MindMap) & Privacy Workflow Recipes',
           fn: async () => {
             const { win, doc } = ctx;
             const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
@@ -2390,6 +2390,15 @@ function buildSuites(ctx) {
             dgTpl.dispatchEvent(new win.Event('change', { bubbles: true }));
             await pause(30);
             assert((dgPrev?.textContent || '').includes('WebCrypto'), 'Sequence diagram rendered actors & messages');
+
+            // Switch to ER Diagram template
+            dgTpl.value = 'er';
+            dgTpl.dispatchEvent(new win.Event('change', { bubbles: true }));
+            await pause(30);
+            assert(
+              (dgPrev?.textContent || '').includes('VAULT_KEY') && (dgPrev?.textContent || '').includes('PK'),
+              'ER Diagram rendered entities & PK badges'
+            );
 
             // Switch to Mind Map template & download SVG
             dgTpl.value = 'mind';
