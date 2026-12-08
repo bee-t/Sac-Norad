@@ -5,6 +5,8 @@ import {
   showToast,
   bindDropzone,
   loadPdfJs,
+  isImageFile,
+  normalizeImageFile,
   ensurePdfLib,
   ensureTesseract,
   trackEvent,
@@ -186,12 +188,22 @@ export function initOcrStudio() {
 
   outputArea.addEventListener('input', updateStats);
 
-  async function selectFile(file) {
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    const isImg = file.type.startsWith('image/');
+  async function selectFile(rawFile) {
+    const isPdf = rawFile.type === 'application/pdf' || rawFile.name.toLowerCase().endsWith('.pdf');
+    const isImg = isImageFile(rawFile);
     if (!isPdf && !isImg) {
-      showToast('Drop a PNG, JPEG, WebP image or a PDF document');
+      showToast('Drop a PNG, JPEG, WebP, HEIC image or a PDF document');
       return;
+    }
+
+    let file = rawFile;
+    if (isImg) {
+      try {
+        file = await normalizeImageFile(rawFile);
+      } catch {
+        showToast(`Could not decode ${rawFile.name}`);
+        return;
+      }
     }
 
     if (previewUrl) {
@@ -202,8 +214,8 @@ export function initOcrStudio() {
     activeFile = file;
     activeIsPdf = isPdf;
     lastSearchableData = null;
-    fileNameEl.textContent = file.name;
-    fileMetaEl.textContent = `${formatBytes(file.size)} · ${isPdf ? 'PDF Document (scanned pages supported)' : 'Image'}`;
+    fileNameEl.textContent = rawFile.name;
+    fileMetaEl.textContent = `${formatBytes(rawFile.size)} · ${isPdf ? 'PDF Document (scanned pages supported)' : file.wasHeic ? 'Image (HEIC decoded locally)' : 'Image'}`;
     dropzone.classList.add('compact');
     workspace.classList.remove('hidden');
     statusEl.textContent = 'Ready — click Extract Text to run OCR locally.';

@@ -1,7 +1,7 @@
 // Multi-File Project Workspace, Image Uploads, Export ZIP & Ready Elements Toolbar
 // for Sac-Norad Offline LaTeX IDE (100% browser-local, zero eager CDN loads)
 
-import { ensureJsZip, downloadBlob, showToast, trackEvent } from '../utils.js';
+import { ensureJsZip, downloadBlob, isImageFile, normalizeImageFile, showToast, trackEvent } from '../utils.js';
 import { parseBibTex } from './latexRenderer.js';
 
 const PROJECT_STORAGE_KEY = 'sac-norad-latex-project-v1';
@@ -122,7 +122,7 @@ export function initLatexWorkspace(textarea, syncLatex) {
       <button type="button" id="lx-newfile-cancel" class="btn btn-ghost btn-sm">✕</button>
     </div>
     <div id="lx-files-list" class="lx-files-list" role="tablist" aria-label="LaTeX project files"></div>
-    <input id="lx-upload-input" type="file" multiple accept=".tex,.bib,.txt,image/*" style="display:none;" />`;
+    <input id="lx-upload-input" type="file" multiple accept=".tex,.bib,.txt,image/*,.heic,.heif" style="display:none;" />`;
 
   if (sidebarFilesSlot) {
     sidebarFilesSlot.appendChild(filesBar);
@@ -421,14 +421,15 @@ export function initLatexWorkspace(textarea, syncLatex) {
     let imgCount = 0;
     let txtCount = 0;
     for (const file of list) {
-      if (file.type.startsWith('image/')) {
+      if (isImageFile(file)) {
+        const ready = await normalizeImageFile(file);
         const dataUrl = await new Promise((resolve) => {
           const r = new FileReader();
           r.onload = () => resolve(String(r.result || ''));
-          r.readAsDataURL(file);
+          r.readAsDataURL(ready);
         });
         if (dataUrl) {
-          state.images[file.name] = dataUrl;
+          state.images[ready.name] = dataUrl;
           imgCount++;
         }
       } else {

@@ -8,6 +8,8 @@ import {
   bindDropzone,
   loadPdfJs,
   loadImageElement,
+  isImageFile,
+  normalizeImageFile,
   ensurePdfLib,
   trackEvent,
 } from '../utils.js';
@@ -98,9 +100,9 @@ export function initRedactStudio() {
 
   async function loadFile(file) {
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    const isImg = file.type.startsWith('image/');
+    const isImg = isImageFile(file);
     if (!isPdf && !isImg) {
-      showToast('Please select a PDF or image file (PNG, JPG, WebP)');
+      showToast('Please select a PDF or image file (PNG, JPG, WebP, HEIC)');
       return;
     }
 
@@ -142,7 +144,8 @@ export function initRedactStudio() {
       }
     } else {
       try {
-        sourceImageUrl = URL.createObjectURL(file);
+        const ready = await normalizeImageFile(file);
+        sourceImageUrl = URL.createObjectURL(ready);
         sourceImage = await loadImageElement(sourceImageUrl);
         rawPdfBytes = null;
         pdfDoc = null;

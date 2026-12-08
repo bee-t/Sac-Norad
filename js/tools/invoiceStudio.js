@@ -4,6 +4,8 @@ import {
   sanitizeFilename,
   downloadBlob,
   showToast,
+  isImageFile,
+  normalizeImageFile,
   ensurePdfLib,
   trackEvent,
 } from '../utils.js';
@@ -257,23 +259,28 @@ export function initInvoiceStudio() {
   });
 
   logoBtn.addEventListener('click', () => logoInput.click());
-  logoInput.addEventListener('change', () => {
-    const f = logoInput.files?.[0];
-    if (!f) return;
-    if (!['image/png', 'image/jpeg'].includes(f.type)) {
-      showToast('Please pick a PNG or JPEG logo');
+  logoInput.addEventListener('change', async () => {
+    const raw = logoInput.files?.[0];
+    logoInput.value = '';
+    if (!raw) return;
+    if (!['image/png', 'image/jpeg'].includes(raw.type) && !isImageFile(raw)) {
+      showToast('Please pick a PNG, JPEG, or HEIC logo');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      logoDataUrl = reader.result;
-      logoMime = f.type;
-      logoClearBtn.classList.remove('hidden');
-      renderPreview();
-      showToast('Logo attached locally');
-    };
-    reader.readAsDataURL(f);
-    logoInput.value = '';
+    try {
+      const f = await normalizeImageFile(raw);
+      const reader = new FileReader();
+      reader.onload = () => {
+        logoDataUrl = reader.result;
+        logoMime = f.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        logoClearBtn.classList.remove('hidden');
+        renderPreview();
+        showToast('Logo attached locally');
+      };
+      reader.readAsDataURL(f);
+    } catch {
+      showToast(`Could not decode ${raw.name}`);
+    }
   });
 
   logoClearBtn.addEventListener('click', () => {

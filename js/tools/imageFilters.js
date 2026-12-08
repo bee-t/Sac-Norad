@@ -431,15 +431,24 @@ export function inspectImageBinary(file, img, arrayBuffer) {
   const bytes = new Uint8Array(arrayBuffer);
   let hasExif = false;
   let hasGps = false;
+  let containerHint = file.type || 'unknown';
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     // Scan JPEG markers for APP1 Exif header
     const ascii = new TextDecoder('latin1').decode(bytes.slice(0, Math.min(bytes.length, 65536)));
     hasExif = ascii.includes('Exif\0\0');
     hasGps = hasExif && (ascii.includes('GPS') || ascii.includes('\x88\x25'));
+  } else if (bytes.length >= 12 && String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]) === 'ftyp') {
+    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+    if (/^(heic|heix|hevc|hevx|mif1|msf1|heim|heis)$/.test(brand)) {
+      containerHint = `image/heic (ISO-BMFF ${brand})`;
+      const ascii = new TextDecoder('latin1').decode(bytes.slice(0, Math.min(bytes.length, 65536)));
+      hasExif = ascii.includes('Exif') || ascii.includes('exif');
+      hasGps = hasExif && ascii.includes('GPS');
+    }
   }
   return [
     `Filename:    ${file.name}`,
-    `MIME Type:   ${file.type || 'unknown'}`,
+    `MIME Type:   ${containerHint}`,
     `File Size:   ${(file.size / 1024).toFixed(1)} KB (${file.size.toLocaleString()} bytes)`,
     `Dimensions:  ${img.naturalWidth} × ${img.naturalHeight} px (${mp} MP)`,
     `Aspect:      ${img.naturalWidth / g}:${img.naturalHeight / g} (${(img.naturalWidth / img.naturalHeight).toFixed(3)})`,

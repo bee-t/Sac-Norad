@@ -1,4 +1,4 @@
-import { downloadBlob, showToast, trackEvent } from '../utils.js';
+import { downloadBlob, normalizeImageFile, showToast, trackEvent } from '../utils.js';
 import {
   UNIT_GROUPS,
   analyzeIntegerMath,
@@ -103,7 +103,7 @@ Tacos</textarea>
     <div class="two-col-io">
       <div>
         <label class="field-label" for="util-scan-file">Or Decode QR / Barcode from Image File</label>
-        <input id="util-scan-file" class="input" type="file" accept="image/*" />
+        <input id="util-scan-file" class="input" type="file" accept="image/*,.heic,.heif" />
         <video id="util-scan-video" class="rec-video hidden" autoplay muted playsinline style="margin-top:10px;max-height:220px;"></video>
       </div>
       <pre id="util-scan-out" class="code-pre" style="min-height:96px;">Upload a QR/barcode image or start your camera to decode locally…</pre>
@@ -426,7 +426,8 @@ export function initUtilitiesPro() {
     }
     try {
       const detector = new window.BarcodeDetector();
-      const bmp = await createImageBitmap(f);
+      const ready = await normalizeImageFile(f);
+      const bmp = await createImageBitmap(ready);
       const found = await detector.detect(bmp);
       if (!showDecoded(found)) {
         scanOut.textContent = 'No QR code or barcode detected in this image.';

@@ -38,6 +38,11 @@ export const CDN_LIBS = {
     url: 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css',
     integrity: 'sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+',
   },
+  heic2any: {
+    url: 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js',
+    integrity: 'sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL',
+    ready: () => typeof window.heic2any === 'function',
+  },
 };
 
 function loadScriptVerified(lib) {
@@ -85,6 +90,11 @@ export async function ensureQrCode() {
 export async function ensureTesseract() {
   await loadScriptVerified(CDN_LIBS.tesseract);
   return window.Tesseract;
+}
+
+export async function ensureHeic2Any() {
+  await loadScriptVerified(CDN_LIBS.heic2any);
+  return window.heic2any;
 }
 
 let katexCssLoaded = false;
@@ -253,6 +263,143 @@ export function loadImageElement(src) {
     img.onerror = reject;
     img.src = src;
   });
+}
+
+// =========================================================================
+// Shared Browser-Local HEIC / HEIF (iPhone Photo) Detection & Decoding
+// =========================================================================
+const HEIC_EXT_RE = /\.(heic|heif|hif)$/i;
+const HEIC_MIME_RE = /^image\/hei[cf](-sequence)?$/i;
+const IMG_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|avif|svg|ico|heic|heif|hif)$/i;
+const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1']);
+
+export function isHeicFile(file) {
+  if (!file) return false;
+  return HEIC_MIME_RE.test(file.type || '') || HEIC_EXT_RE.test(file.name || '');
+}
+
+export function isImageFile(file) {
+  if (!file) return false;
+  return (
+    (file.type && file.type.startsWith('image/')) ||
+    isHeicFile(file) ||
+    IMG_EXT_RE.test(file.name || '')
+  );
+}
+
+export async function hasHeicMagicBytes(file) {
+  try {
+    if (!file || file.size < 12) return false;
+    const buf = await file.slice(0, 16).arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    const box = String.fromCharCode(u8[4], u8[5], u8[6], u8[7]);
+    if (box !== 'ftyp') return false;
+    const brand = String.fromCharCode(u8[8], u8[9], u8[10], u8[11]).toLowerCase();
+    return HEIC_BRANDS.has(brand);
+  } catch {
+    return false;
+  }
+}
+
+async function tryNativeHeicToJpeg(file, quality = 0.94) {
+  // Safari on macOS / iOS decodes HEIC/ProRAW natively in hardware (~20ms, zero library load)
+  try {
+    let w = 0;
+    let h = 0;
+    let drawSrc = null;
+    let cleanup = null;
+
+    if (typeof createImageBitmap === 'function') {
+      const bmp = await createImageBitmap(file);
+      w = bmp.width;
+      h = bmp.height;
+      drawSrc = bmp;
+      cleanup = () => bmp.close?.();
+    } else {
+      const url = URL.createObjectURL(file);
+      const im = await loadImageElement(url);
+      w = im.naturalWidth;
+      h = im.naturalHeight;
+      drawSrc = im;
+      cleanup = () => URL.revokeObjectURL(url);
+    }
+
+    if (!w || !h) {
+      cleanup?.();
+      return null;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(drawSrc, 0, 0);
+    cleanup?.();
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    return blob && blob.size > 0 ? blob : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function normalizeImageFile(file, opts = {}) {
+  if (!file) return file;
+  const { silent = false, quality = 0.94 } = opts;
+
+  let heic = isHeicFile(file);
+  if (!heic && (!file.type || file.type === 'application/octet-stream')) {
+    heic = await hasHeicMagicBytes(file);
+  }
+  if (!heic) return file;
+
+  if (!silent) {
+    showToast(`Decoding iPhone HEIC locally (${file.name})…`, 2600);
+  }
+
+  let outBlob = await tryNativeHeicToJpeg(file, quality);
+  if (!outBlob) {
+    const heic2any = await ensureHeic2Any();
+    const res = await heic2any({
+      blob: file,
+      toType: 'image/jpeg',
+      quality,
+    });
+    outBlob = Array.isArray(res) ? res[0] : res;
+  }
+
+  if (!outBlob) {
+    throw new Error(`Could not decode HEIC file ${file.name}`);
+  }
+
+  const outName = `${stripExtension(file.name)}.jpg`;
+  const converted = new File([outBlob], outName, {
+    type: outBlob.type || 'image/jpeg',
+    lastModified: file.lastModified || Date.now(),
+  });
+  converted.wasHeic = true;
+  converted.originalName = file.name;
+  converted.originalSize = file.size;
+  converted.originalType = file.type || 'image/heic';
+  trackEvent('heic_decode_local');
+  return converted;
+}
+
+export async function normalizeImageFiles(files) {
+  const list = Array.from(files || []);
+  const heicCount = list.filter((f) => isHeicFile(f)).length;
+  if (heicCount > 1) {
+    showToast(`Decoding ${heicCount} iPhone HEIC photos locally…`, 3200);
+  }
+  const out = [];
+  for (const f of list) {
+    try {
+      out.push(await normalizeImageFile(f, { silent: heicCount > 1 }));
+    } catch (err) {
+      console.error('HEIC decode failed:', err);
+      showToast(`Could not decode HEIC: ${f.name}`);
+    }
+  }
+  return out;
 }
 
 // Cookieless, zero-PII aggregate event helper (never sends filenames or file contents)

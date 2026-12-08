@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=78" />
+  <link rel="stylesheet" href="./css/styles.css?v=79" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=78"></script>
+  <script type="module" src="./js/app.js?v=79"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -800,10 +800,11 @@
             <span class="format-chip">PNG</span>
             <span class="format-chip">JPEG</span>
             <span class="format-chip">WebP</span>
+            <span class="format-chip">HEIC (iPhone)</span>
             <span class="format-chip">GIF</span>
             <span class="format-chip">BMP</span>
           </div>
-          <input id="imgpdf-input" type="file" accept="image/*" multiple />
+          <input id="imgpdf-input" type="file" accept="image/*,.heic,.heif" multiple />
         </div>
 
         <div class="tool-highlights">
@@ -1174,10 +1175,11 @@
             <span class="format-chip">WebP</span>
             <span class="format-chip">JPEG</span>
             <span class="format-chip">PNG</span>
+            <span class="format-chip">HEIC (iPhone)</span>
             <span class="format-chip">EXIF Stripped</span>
             <span class="format-chip">Batch ZIP</span>
           </div>
-          <input id="opt-input" type="file" accept="image/*" multiple />
+          <input id="opt-input" type="file" accept="image/*,.heic,.heif" multiple />
         </div>
 
         <div class="tool-highlights">
@@ -2153,7 +2155,7 @@
             <span class="format-chip">Pixelate Blur</span>
             <span class="format-chip">EXIF Stripped</span>
           </div>
-          <input id="redact-input" type="file" accept="application/pdf,.pdf,image/*" />
+          <input id="redact-input" type="file" accept="application/pdf,.pdf,image/*,.heic,.heif" />
         </div>
 
         <div class="tool-highlights">
@@ -3496,7 +3498,7 @@ document.getElementById('btn').onclick = (e) => {
                 <canvas id="dev-fav-canvas" width="128" height="128" style="width:64px;height:64px;border-radius:14px;border:1px solid var(--border-hairline);"></canvas>
                 <div style="flex:1;">
                   <label class="field-label" for="dev-fav-file">Or upload custom PNG/SVG/JPG icon</label>
-                  <input id="dev-fav-file" class="input" type="file" accept="image/*" />
+                  <input id="dev-fav-file" class="input" type="file" accept="image/*,.heic,.heif" />
                 </div>
               </div>
             </div>
@@ -3505,7 +3507,7 @@ document.getElementById('btn').onclick = (e) => {
               <h2 class="panel-title">Image → Base64 &amp; CSS Sprite Sheet</h2>
               <div class="field">
                 <label class="field-label" for="dev-b64img-file">Image → Base64 Data URI</label>
-                <input id="dev-b64img-file" class="input" type="file" accept="image/*" style="margin-bottom:8px;" />
+                <input id="dev-b64img-file" class="input" type="file" accept="image/*,.heic,.heif" style="margin-bottom:8px;" />
                 <div style="display:flex;gap:6px;margin-bottom:6px;">
                   <button type="button" id="dev-b64img-copy" class="btn btn-secondary btn-sm">Copy Data URI</button>
                   <button type="button" id="dev-b64img-css" class="btn btn-ghost btn-sm">Copy CSS url()</button>
@@ -3516,7 +3518,7 @@ document.getElementById('btn').onclick = (e) => {
               <div class="field" style="margin-bottom:0;">
                 <label class="field-label" for="dev-sprite-files">Sprite Sheet Generator (Select 2+ icons)</label>
                 <div style="display:flex;gap:8px;margin-bottom:8px;">
-                  <input id="dev-sprite-files" class="input" type="file" accept="image/*" multiple style="flex:1;" />
+                  <input id="dev-sprite-files" class="input" type="file" accept="image/*,.heic,.heif" multiple style="flex:1;" />
                   <button type="button" id="dev-sprite-dl" class="btn btn-secondary btn-sm" disabled>Download PNG</button>
                 </div>
                 <pre id="dev-sprite-css" class="code-pre" style="min-height:56px;max-height:110px;overflow:auto;">Select 2 or more images to pack a sprite sheet + CSS…</pre>
@@ -3557,7 +3559,7 @@ document.getElementById('btn').onclick = (e) => {
             <span class="format-chip">Searchable PDF</span>
             <span class="format-chip">11 Languages</span>
           </div>
-          <input id="ocr-input" type="file" accept="image/*,application/pdf,.pdf" />
+          <input id="ocr-input" type="file" accept="image/*,.heic,.heif,application/pdf,.pdf" />
         </div>
 
         <div id="ocr-workspace" class="hidden" style="margin-top:20px;">
@@ -3629,7 +3631,7 @@ document.getElementById('btn').onclick = (e) => {
                 <button type="button" id="inv-logo-btn" class="btn btn-secondary btn-sm">Add Logo</button>
                 <button type="button" id="inv-logo-clear" class="btn btn-ghost btn-sm hidden">Remove Logo</button>
                 <button type="button" id="inv-reset-btn" class="btn btn-ghost btn-sm">Reset</button>
-                <input id="inv-logo-input" type="file" accept="image/png,image/jpeg" style="display:none;" />
+                <input id="inv-logo-input" type="file" accept="image/png,image/jpeg,.heic,.heif" style="display:none;" />
               </div>
             </div>
 

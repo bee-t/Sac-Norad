@@ -1,4 +1,4 @@
-import { downloadBlob, ensureJsZip, loadImageElement, showToast, trackEvent } from '../utils.js';
+import { downloadBlob, ensureJsZip, loadImageElement, normalizeImageFile, showToast, trackEvent } from '../utils.js';
 import {
   extractDominantPalette,
   imageToAscii,
@@ -13,7 +13,8 @@ function canvasToBlob(canvas, mime = 'image/png', quality = 0.92) {
 }
 
 async function fileToImg(file) {
-  const url = URL.createObjectURL(file);
+  const ready = await normalizeImageFile(file);
+  const url = URL.createObjectURL(ready);
   try {
     return await loadImageElement(url);
   } finally {
@@ -56,7 +57,7 @@ function buildProHtml() {
       </div>
       <div class="field">
         <label class="field-label" for="imgfx-file">Choose Image (or uses image from Optimize tab)</label>
-        <input id="imgfx-file" class="input" type="file" accept="image/*" />
+        <input id="imgfx-file" class="input" type="file" accept="image/*,.heic,.heif" />
       </div>
       <div class="img-pro-stage img-checkerboard">
         <canvas id="imgfx-canvas" class="img-pro-canvas"></canvas>
@@ -162,7 +163,7 @@ function buildProHtml() {
       </div>
       <div class="field">
         <label class="field-label" for="imgmock-file">Choose Screenshot or Photo</label>
-        <input id="imgmock-file" class="input" type="file" accept="image/*" />
+        <input id="imgmock-file" class="input" type="file" accept="image/*,.heic,.heif" />
       </div>
       <div class="inv-grid-3" style="margin-bottom:10px;">
         <select id="imgmock-frame" class="select">
@@ -193,7 +194,7 @@ function buildProHtml() {
       </div>
       <div class="field">
         <label class="field-label" for="imgmeme-file">Choose Image</label>
-        <input id="imgmeme-file" class="input" type="file" accept="image/*" />
+        <input id="imgmeme-file" class="input" type="file" accept="image/*,.heic,.heif" />
       </div>
       <div class="inv-grid-3" style="margin-bottom:8px;">
         <select id="imgmeme-mode" class="select">
@@ -225,7 +226,7 @@ function buildProHtml() {
     <div class="inv-grid-3" style="margin-bottom:10px;">
       <div>
         <label class="field-label" for="imgsoc-file">Choose Image (or uses Optimize tab)</label>
-        <input id="imgsoc-file" class="input" type="file" accept="image/*" />
+        <input id="imgsoc-file" class="input" type="file" accept="image/*,.heic,.heif" />
       </div>
       <div>
         <label class="field-label" for="imgsoc-preset">Platform Size</label>
@@ -267,7 +268,7 @@ function buildProHtml() {
       </div>
       <div class="field">
         <label class="field-label" for="imgstitch-files">Select 2 or more images</label>
-        <input id="imgstitch-files" class="input" type="file" accept="image/*" multiple />
+        <input id="imgstitch-files" class="input" type="file" accept="image/*,.heic,.heif" multiple />
       </div>
       <div class="inv-grid-3" style="margin-bottom:10px;">
         <select id="imgstitch-mode" class="select">
@@ -291,7 +292,7 @@ function buildProHtml() {
         </div>
         <div class="field">
           <label class="field-label" for="imgbg-file">Choose Logo, Signature, or Chroma-Key Photo</label>
-          <input id="imgbg-file" class="input" type="file" accept="image/*" />
+          <input id="imgbg-file" class="input" type="file" accept="image/*,.heic,.heif" />
         </div>
         <div class="dev-chip-row" id="imgbg-presets">
           <button type="button" class="dev-mini-chip active" data-col="#ffffff" data-tol="42">White BG / Signature</button>
@@ -319,7 +320,7 @@ function buildProHtml() {
           <button type="button" id="imgsplit-dl" class="btn btn-secondary btn-sm" disabled>Split &amp; Download ZIP</button>
         </div>
         <div class="inv-grid-2">
-          <input id="imgsplit-file" class="input" type="file" accept="image/*" />
+          <input id="imgsplit-file" class="input" type="file" accept="image/*,.heic,.heif" />
           <select id="imgsplit-grid" class="select">
             <option value="2x2">2 × 2 (4 tiles)</option>
             <option value="3x3" selected>3 × 3 (Instagram Grid)</option>
@@ -339,7 +340,7 @@ function buildProHtml() {
       <h2 class="panel-title">Image Inspector &amp; EXIF Detector</h2>
       <div class="field">
         <label class="field-label" for="imginsp-file">Choose Image to Inspect (or uses Optimize tab image)</label>
-        <input id="imginsp-file" class="input" type="file" accept="image/*" />
+        <input id="imginsp-file" class="input" type="file" accept="image/*,.heic,.heif" />
       </div>
       <pre id="imginsp-out" class="code-pre" style="min-height:150px;">Choose an image above to view dimensions, aspect ratio, megapixels, and EXIF/GPS markers…</pre>
     </div>

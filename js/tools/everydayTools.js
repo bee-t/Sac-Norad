@@ -3,7 +3,7 @@
 // 2. Universal Calendar Invite (.ics) Generator (Apple Calendar, Google, Outlook + QR)
 // 3. Minimalist ATS-Friendly Resume / CV Builder (Free A4 Vector PDF, Zero Watermarks)
 
-import { downloadBlob, ensurePdfLib, sanitizeFilename, showToast, trackEvent } from '../utils.js';
+import { downloadBlob, ensurePdfLib, loadImageElement, normalizeImageFile, sanitizeFilename, showToast, trackEvent } from '../utils.js';
 
 const PASSPORT_SIZES = {
   eu: { label: 'EU / Schengen / UK / India (35 × 45 mm)', w: 413, h: 531, cols: 4, rows: 2 },
@@ -26,7 +26,7 @@ export function initPassportPhotoMaker(getSharedOptItem) {
     <div class="inv-grid-3" style="margin-bottom:10px;">
       <div>
         <label class="field-label" for="idph-file">Choose Portrait Photo (100% Local)</label>
-        <input id="idph-file" class="input" type="file" accept="image/*" />
+        <input id="idph-file" class="input" type="file" accept="image/*,.heic,.heif" />
       </div>
       <div>
         <label class="field-label" for="idph-size">Official Document Standard</label>
@@ -108,13 +108,21 @@ export function initPassportPhotoMaker(getSharedOptItem) {
     dlSheet.disabled = false;
   }
 
-  fileIn.addEventListener('change', () => {
+  fileIn.addEventListener('change', async () => {
     const f = fileIn.files?.[0];
     if (!f) return;
-    const url = URL.createObjectURL(f);
-    const im = new Image();
-    im.onload = () => { img = im; URL.revokeObjectURL(url); sync(); };
-    im.src = url;
+    try {
+      const ready = await normalizeImageFile(f);
+      const url = URL.createObjectURL(ready);
+      try {
+        img = await loadImageElement(url);
+        sync();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      showToast(`Could not decode ${f.name}`);
+    }
   });
 
   document.getElementById('img-tab-mock')?.addEventListener('click', () => {

@@ -1,4 +1,4 @@
-import { formatBytes, showToast, trackEvent } from './utils.js';
+import { formatBytes, isImageFile, showToast, trackEvent } from './utils.js';
 import { handoffFiles } from './handoff.js';
 
 const COMMANDS = [
@@ -115,13 +115,29 @@ const COMMANDS = [
   },
   {
     id: 'image-optimizer',
-    title: 'Image Studio — Optimize, Convert & EXIF Stripper',
-    desc: 'Convert WebP/JPEG/PNG, Visually Lossless preset, KB cap & remove GPS metadata',
+    title: 'Image Studio — Optimize, Convert (incl. HEIC) & EXIF Stripper',
+    desc: 'Convert iPhone HEIC/HEIF, WebP, JPEG & PNG, Visually Lossless preset, KB cap & remove GPS metadata',
     kicker: 'Images',
-    keywords: 'compress photo resize webp jpg png exif gps metadata strip kb',
+    keywords: 'compress photo resize webp jpg png heic heif iphone convert exif gps metadata strip kb',
     action: (nav) => {
       nav('image-optimizer');
       document.getElementById('img-tab-opt')?.click();
+    },
+  },
+  {
+    id: 'image-heic-convert',
+    title: 'HEIC / HEIF to JPG, PNG & WebP (iPhone Photos)',
+    desc: 'Decode Apple iPhone .heic photos locally in RAM and batch-export to JPG, PNG, WebP or PDF',
+    kicker: 'Images',
+    keywords: 'heic heif iphone ios apple photo to jpg jpeg png webp convert offline local',
+    action: (nav) => {
+      nav('image-optimizer');
+      document.getElementById('img-tab-opt')?.click();
+      const fmt = document.getElementById('opt-format');
+      if (fmt) {
+        fmt.value = 'image/jpeg';
+        fmt.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     },
   },
   {
@@ -1292,7 +1308,7 @@ export function initSpotlightAndUniversalDrop(navigate) {
     if (!files.length) return;
 
     const allPdf = files.every((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
-    const allImg = files.every((f) => f.type.startsWith('image/'));
+    const allImg = files.every((f) => isImageFile(f));
     const singleMedia =
       files.length === 1 && (files[0].type.startsWith('audio/') || files[0].type.startsWith('video/'));
     const singleZip =

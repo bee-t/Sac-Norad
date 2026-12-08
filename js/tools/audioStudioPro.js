@@ -1,4 +1,4 @@
-import { downloadBlob, formatBytes, loadImageElement, showToast, trackEvent } from '../utils.js';
+import { downloadBlob, formatBytes, loadImageElement, normalizeImageFile, showToast, trackEvent } from '../utils.js';
 import { encodeAnimatedGif } from './gifEncoder.js';
 
 function encodePcmWav(channelsData, sampleRate) {
@@ -153,7 +153,7 @@ function buildAudioProHtml() {
       </div>
       <div class="field">
         <label class="field-label" for="gif-files">Select 2+ Images (PNG / JPG / WebP frames)</label>
-        <input id="gif-files" class="input" type="file" accept="image/*" multiple />
+        <input id="gif-files" class="input" type="file" accept="image/*,.heic,.heif" multiple />
       </div>
       <div class="inv-grid-2" style="margin-bottom:10px;">
         <div><label class="field-label" for="gif-delay">Frame Delay (ms)</label><input id="gif-delay" class="input tabular" type="number" min="80" max="3000" step="50" value="400" /></div>
@@ -578,7 +578,8 @@ export function initAudioStudioPro(getSharedAudioBuffer) {
       const delayMs = Math.max(80, Number(document.getElementById('gif-delay').value) || 400);
       const imgs = [];
       for (const f of gifFileList) {
-        const u = URL.createObjectURL(f);
+        const ready = await normalizeImageFile(f);
+        const u = URL.createObjectURL(ready);
         try { imgs.push(await loadImageElement(u)); } finally { URL.revokeObjectURL(u); }
       }
       const w = Math.min(maxW, imgs[0].naturalWidth);

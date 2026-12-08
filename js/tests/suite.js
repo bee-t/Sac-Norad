@@ -2428,6 +2428,54 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'HEIC / HEIF iPhone Photo Support across Image Workflows, Binary Inspector & Spotlight',
+          fn: async () => {
+            const { win, doc } = ctx;
+            const utils = await import('../utils.js');
+            const filters = await import('../tools/imageFilters.js');
+
+            // 1. Extension, MIME & ISO-BMFF ftyp magic byte detection
+            const fakeHeicBytes = new Uint8Array([
+              0x00, 0x00, 0x00, 0x18,
+              0x66, 0x74, 0x79, 0x70, // 'ftyp'
+              0x68, 0x65, 0x69, 0x63, // 'heic'
+              0x00, 0x00, 0x00, 0x00,
+              0x6d, 0x69, 0x66, 0x31, // 'mif1'
+              0x68, 0x65, 0x69, 0x63,
+            ]);
+            const heicWinFile = new win.File([fakeHeicBytes], 'IMG_4821.HEIC', { type: '' });
+            const renamedHeic = new win.File([fakeHeicBytes], 'photo_no_ext', { type: 'application/octet-stream' });
+            assert(utils.isHeicFile(heicWinFile), 'Detects .HEIC even with empty Windows MIME type');
+            assert(utils.isImageFile(heicWinFile), 'Treats .HEIC as valid image file');
+            assert(await utils.hasHeicMagicBytes(renamedHeic), 'Detects ISO-BMFF ftypheic magic bytes');
+            assert(
+              utils.CDN_LIBS.heic2any?.integrity?.startsWith('sha384-'),
+              'heic2any CDN library pinned with SHA-384 SRI'
+            );
+
+            // 2. Binary inspector detects HEIC ISO-BMFF container
+            const report = filters.inspectImageBinary(heicWinFile, { naturalWidth: 4032, naturalHeight: 3024 }, fakeHeicBytes.buffer);
+            assert(report.includes('image/heic (ISO-BMFF heic)'), `Inspector reports HEIC container: ${report}`);
+
+            // 3. All core image workflow file inputs accept .heic,.heif
+            ['opt-input', 'imgpdf-input', 'redact-input', 'ocr-input', 'idph-file', 'imgfx-file'].forEach((id) => {
+              const el = doc.getElementById(id);
+              assert(Boolean(el) && (el.getAttribute('accept') || '').includes('.heic'), `#${id} accepts .heic`);
+            });
+
+            // 4. Spotlight HEIC command opens Image Studio & selects JPEG
+            doc.getElementById('spotlight-trigger').click();
+            const spIn = doc.getElementById('spotlight-input');
+            spIn.value = 'heic';
+            spIn.dispatchEvent(new win.Event('input', { bubbles: true }));
+            const spItems = Array.from(doc.querySelectorAll('#spotlight-list .spotlight-item'));
+            const heicItem = spItems.find((el) => el.textContent.includes('HEIC / HEIF to JPG'));
+            assert(Boolean(heicItem), 'Spotlight surfaces HEIC / HEIF converter command');
+            heicItem.click();
+            assertEqual(doc.getElementById('opt-format')?.value, 'image/jpeg', 'Spotlight HEIC command preselects JPEG output');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

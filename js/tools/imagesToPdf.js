@@ -6,6 +6,8 @@ import {
   showToast,
   bindDropzone,
   loadImageElement,
+  isImageFile,
+  normalizeImageFiles,
   ensurePdfLib,
   trackEvent,
 } from '../utils.js';
@@ -54,12 +56,16 @@ export function initImagesToPdf() {
   });
 
   async function addFiles(fileList) {
-    const valid = fileList.filter((f) => f.type.startsWith('image/'));
-    if (!valid.length) {
-      showToast('Please select image files (PNG, JPG, WebP, etc.)');
+    const rawValid = fileList.filter((f) => isImageFile(f));
+    if (!rawValid.length) {
+      showToast('Please select image files (PNG, JPG, WebP, HEIC/HEIF)');
       return;
     }
 
+    const valid = await normalizeImageFiles(rawValid);
+    if (!valid.length) return;
+
+    let added = 0;
     for (const file of valid) {
       const url = URL.createObjectURL(file);
       try {
@@ -67,21 +73,24 @@ export function initImagesToPdf() {
         items.push({
           id: uid(),
           file,
-          name: file.name,
-          size: file.size,
+          name: file.originalName || file.name,
+          size: file.originalSize || file.size,
           width: img.naturalWidth,
           height: img.naturalHeight,
           rotation: 0,
           url,
         });
+        added++;
       } catch {
         URL.revokeObjectURL(url);
-        showToast(`Could not read ${file.name}`);
+        showToast(`Could not read ${file.originalName || file.name}`);
       }
     }
 
     render();
-    showToast(`Added ${valid.length} image${valid.length > 1 ? 's' : ''}`);
+    if (added) {
+      showToast(`Added ${added} image${added > 1 ? 's' : ''}`);
+    }
   }
 
   function moveItem(from, to) {

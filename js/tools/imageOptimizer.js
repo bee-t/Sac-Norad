@@ -6,6 +6,8 @@ import {
   showToast,
   bindDropzone,
   loadImageElement,
+  isImageFile,
+  normalizeImageFiles,
   ensureJsZip,
   trackEvent,
 } from '../utils.js';
@@ -86,12 +88,16 @@ export function initImageOptimizer() {
   if (targetKbInput) targetKbInput.addEventListener('input', scheduleReprocess);
 
   async function addFiles(fileList) {
-    const valid = fileList.filter((f) => f.type.startsWith('image/'));
-    if (!valid.length) {
-      showToast('Please select image files');
+    const rawValid = fileList.filter((f) => isImageFile(f));
+    if (!rawValid.length) {
+      showToast('Please select image files (PNG, JPG, WebP, HEIC/HEIF)');
       return;
     }
 
+    const valid = await normalizeImageFiles(rawValid);
+    if (!valid.length) return;
+
+    let added = 0;
     for (const file of valid) {
       const origUrl = URL.createObjectURL(file);
       try {
@@ -99,8 +105,9 @@ export function initImageOptimizer() {
         items.push({
           id: uid(),
           file,
-          name: file.name,
-          origSize: file.size,
+          name: file.originalName || file.name,
+          wasHeic: Boolean(file.wasHeic),
+          origSize: file.originalSize || file.size,
           origW: img.naturalWidth,
           origH: img.naturalHeight,
           origUrl,
@@ -111,14 +118,22 @@ export function initImageOptimizer() {
           outH: img.naturalHeight,
           outExt: 'webp',
         });
+        added++;
       } catch {
         URL.revokeObjectURL(origUrl);
-        showToast(`Could not decode ${file.name}`);
+        showToast(`Could not decode ${file.originalName || file.name}`);
       }
     }
 
     await processAll();
-    showToast(`Optimized ${valid.length} image${valid.length > 1 ? 's' : ''}`);
+    if (added) {
+      const heicCount = valid.filter((f) => f.wasHeic).length;
+      showToast(
+        heicCount
+          ? `Converted & optimized ${added} image${added > 1 ? 's' : ''} (${heicCount} HEIC decoded locally)`
+          : `Optimized ${added} image${added > 1 ? 's' : ''}`
+      );
+    }
   }
 
   function computeCropRect(origW, origH, preset) {
@@ -267,7 +282,7 @@ export function initImageOptimizer() {
       row.innerHTML = `
         <img class="opt-thumb" src="${item.outUrl || item.origUrl}" alt="${outName}" />
         <div>
-          <div class="opt-name">${outName}</div>
+          <div class="opt-name">${outName}${item.wasHeic ? ' <span class="badge badge-neutral" style="font-size:10.5px;margin-left:4px;">HEIC</span>' : ''}</div>
           <div class="opt-stats tabular">
             <span>${item.outW} × ${item.outH}</span>
             <span>·</span>

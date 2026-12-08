@@ -1,4 +1,4 @@
-import { downloadBlob, ensureJsZip, showToast, trackEvent } from '../utils.js';
+import { downloadBlob, ensureJsZip, normalizeImageFile, showToast, trackEvent } from '../utils.js';
 
 function canvasToBlob(canvas, mime = 'image/png') {
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime));
@@ -14,9 +14,10 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function loadImageFromFile(file) {
+async function loadImageFromFile(file) {
+  const ready = await normalizeImageFile(file);
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(ready);
     const img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
@@ -460,14 +461,19 @@ ${html}
   const b64ImgCss = document.getElementById('dev-b64img-css');
 
   if (b64ImgFile && b64ImgOut) {
-    b64ImgFile.addEventListener('change', () => {
+    b64ImgFile.addEventListener('change', async () => {
       const f = b64ImgFile.files?.[0];
       if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        b64ImgOut.value = String(reader.result || '');
-      };
-      reader.readAsDataURL(f);
+      try {
+        const ready = await normalizeImageFile(f);
+        const reader = new FileReader();
+        reader.onload = () => {
+          b64ImgOut.value = String(reader.result || '');
+        };
+        reader.readAsDataURL(ready);
+      } catch {
+        showToast(`Could not decode ${f.name}`);
+      }
     });
   }
   if (b64ImgCopy && b64ImgOut) {
