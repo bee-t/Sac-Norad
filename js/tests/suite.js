@@ -2316,6 +2316,62 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'UX Audit Polish: File Vault deep link, Spotlight fuzzy & Unix date, Privacy Storage wipe & 50/50 Image Split',
+          fn: async () => {
+            const { win, doc } = ctx;
+            const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+
+            // 1. File Vault deep link (#file-vault/decrypt -> vault-tab-unlock active)
+            win.location.hash = '#file-vault/decrypt';
+            await waitFor(() => doc.getElementById('vault-tab-unlock')?.classList.contains('active'), 3000, 40, 'File Vault decrypt deep link');
+
+            // 2. Multi-studio Full Width breadcrumb button on Dev Studio
+            doc.querySelector('.nav-link[data-route="dev-studio"]').click();
+            await pause(30);
+            const devWide = doc.getElementById('dev-width-toggle');
+            assert(Boolean(devWide), 'Dev Studio Full-Width breadcrumb button mounted');
+            devWide.click();
+            assert(doc.getElementById('view-dev-studio').classList.contains('studio-fullwidth'), 'Dev Studio expanded full width');
+            devWide.click();
+
+            // 3. Spotlight fuzzy search ("ltx" -> LaTeX) & Unix epoch decoder ("1700000000" -> 2023-11-14)
+            doc.getElementById('spotlight-trigger').click();
+            await pause(30);
+            const spIn = doc.getElementById('spotlight-input');
+            const spList = doc.getElementById('spotlight-list');
+
+            spIn.value = 'ltx';
+            spIn.dispatchEvent(new win.Event('input', { bubbles: true }));
+            await pause(25);
+            assert((spList.textContent || '').toLowerCase().includes('latex'), 'Spotlight fuzzy matched "ltx" -> LaTeX');
+
+            spIn.value = '1700000000';
+            spIn.dispatchEvent(new win.Event('input', { bubbles: true }));
+            await pause(25);
+            const epochRow = spList.querySelector('.spotlight-instant');
+            assert(epochRow && epochRow.textContent.includes('2023-11-14'), 'Spotlight decoded Unix timestamp 1700000000');
+            spIn.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+            // 4. Privacy Proof Modal local storage meter & wipe button
+            doc.getElementById('privacy-pill').click();
+            await pause(30);
+            assert(Boolean(doc.getElementById('privacy-storage-row')), 'Privacy modal displays local storage row');
+            assert(Boolean(doc.getElementById('privacy-wipe-btn')), 'Privacy modal displays Clear Local Data button');
+            doc.getElementById('privacy-close-btn').click();
+
+            // 5. Image Studio 50/50 Before/After Split button
+            doc.querySelector('.nav-link[data-route="image-optimizer"]').click();
+            doc.getElementById('img-tab-fx').click();
+            await pause(30);
+            const splitBtn = doc.getElementById('imgfx-split-btn');
+            assert(Boolean(splitBtn), 'Image Filters 50/50 Split button mounted');
+            splitBtn.click();
+            assertEqual(doc.getElementById('imgfx-compare').value, '50', '50/50 Split toggled compare slider to 50');
+            splitBtn.click();
+            assertEqual(doc.getElementById('imgfx-compare').value, '100', '50/50 Split toggled compare slider back to 100');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

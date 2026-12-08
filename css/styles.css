@@ -6924,3 +6924,34 @@ body.lx-resizing * {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Universal Keyboard Focus Rings, Multi-Studio Full Width & Privacy Wipe
+   ========================================================================== */
+:is(button, a, [tabindex="0"], .bento-card, .whats-new-card, .nav-link, .nav-group-btn, .crumb-pill-btn, .rail-item, .spotlight-item, .quickpick-choice):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#view-dev-studio .container.workspace,
+#view-pdf-reader .container.workspace {
+  transition: max-width 0.24s var(--ease-apple), padding-inline 0.24s var(--ease-apple);
+}
+
+.view.studio-fullwidth .container.workspace {
+  max-width: 100% !important;
+  padding-inline: 16px;
+}
+
+@media (max-width: 980px) {
+  #dev-width-toggle,
+  #reader-width-toggle {
+    display: none !important;
+  }
+}
+
+.btn-danger-soft {
+  color: var(--danger) !important;
+  border-color: rgba(215, 0, 21, 0.35) !important;
+  background: var(--danger-soft) !important;
+}

@@ -275,12 +275,52 @@ export function renderFilteredCanvas(targetCanvas, img, opts) {
     ctx.clip();
     ctx.drawImage(fxCanvas, pad, pad);
     ctx.restore();
+
+    // Crisp Apple-style vertical split divider + centered circular drag knob
+    const lineX = pad + splitX;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 6;
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = Math.max(2, Math.round(w / 320));
     ctx.beginPath();
-    ctx.moveTo(pad + splitX, pad);
-    ctx.lineTo(pad + splitX, pad + h);
+    ctx.moveTo(lineX, pad);
+    ctx.lineTo(lineX, pad + h);
     ctx.stroke();
+
+    const knobR = Math.max(12, Math.min(20, Math.round(Math.min(w, h) * 0.036)));
+    const knobY = pad + h / 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.arc(lineX, knobY, knobR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#1d1d1f';
+    ctx.font = `bold ${Math.round(knobR * 0.85)}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('‹›', lineX, knobY + 0.5);
+
+    // Subtle corner labels when both sides are visible
+    if (comparePct > 12 && comparePct < 88 && w >= 220) {
+      const fSize = Math.max(11, Math.min(14, Math.round(w * 0.022)));
+      ctx.font = `600 ${fSize}px system-ui, -apple-system, sans-serif`;
+      const drawTag = (txt, tx, alignRight) => {
+        const tw = ctx.measureText(txt).width + 14;
+        const th = fSize + 10;
+        const rx = alignRight ? tx - tw : tx;
+        ctx.fillStyle = 'rgba(0,0,0,0.58)';
+        drawRoundedPath(ctx, rx, pad + 10, tw, th, th / 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, rx + tw / 2, pad + 10 + th / 2);
+      };
+      drawTag('AFTER', pad + 10, false);
+      drawTag('ORIGINAL', pad + w - 10, true);
+    }
+    ctx.restore();
   } else {
     ctx.drawImage(fxCanvas, pad, pad);
   }

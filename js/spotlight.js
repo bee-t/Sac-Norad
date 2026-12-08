@@ -857,6 +857,53 @@ function evalHexColor(raw) {
   };
 }
 
+function evalUnixTimestamp(raw) {
+  const s = String(raw || '').trim();
+  if (!/^\d{10}(\d{3})?$/.test(s)) return null;
+  const n = Number(s);
+  const ms = s.length === 13 ? n : n * 1000;
+  // Reasonable date range: 1990-01-01 to 2100-01-01
+  if (ms < 631152000000 || ms > 4102444800000) return null;
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return null;
+  const iso = d.toISOString();
+  let local = '';
+  try {
+    local = d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+  } catch {
+    local = d.toUTCString();
+  }
+  return {
+    id: 'instant-epoch',
+    badge: 'Unix Date',
+    title: iso,
+    desc: `Local: ${local} · Press Enter to copy ISO 8601`,
+    copyValue: iso,
+  };
+}
+
+function fuzzyMatchScore(token, text) {
+  if (!token) return 0;
+  const idx = text.indexOf(token);
+  if (idx >= 0) return idx === 0 ? 100 : 70;
+  // Subsequence fuzzy match (e.g., "ltx" -> "latex", "cmprs" -> "compress")
+  if (token.length < 2) return 0;
+  let ti = 0;
+  let consecutive = 0;
+  let maxConsec = 0;
+  for (let i = 0; i < text.length && ti < token.length; i++) {
+    if (text[i] === token[ti]) {
+      ti++;
+      consecutive++;
+      if (consecutive > maxConsec) maxConsec = consecutive;
+    } else {
+      consecutive = 0;
+    }
+  }
+  if (ti < token.length) return 0;
+  return 20 + maxConsec * 6;
+}
+
 function computeSpotlightInstants(rawQuery) {
   const q = String(rawQuery || '').trim();
   if (!q) return [];
@@ -865,6 +912,9 @@ function computeSpotlightInstants(rawQuery) {
 
   const color = evalHexColor(q);
   if (color) out.push(color);
+
+  const epoch = evalUnixTimestamp(q);
+  if (epoch) out.push(epoch);
 
   const unit = evalUnitConversion(q);
   if (unit) out.push(unit);
@@ -948,16 +998,91 @@ export function initSpotlightAndUniversalDrop(navigate) {
     };
   }
 
-  function renderCommands(query) {
+  function getOrderedDefaultCommands() {
+    let pinned = [];
+    let recent = [];
+    try {
+      const p = JSON.parse(localStorage.getItem('sac-norad-pinned-v1') || '[]');
+      if (Array.isArray(p)) pinned = p;
+      const r = JSON.parse(localStorage.getItem('sac-norad-recent-studios') || '[]');
+      if (Array.isArray(r)) recent = r;
+    } catch {}
+    if (!pinned.length && !recent.length) return [...COMMANDS];
+
+    const routeToCmdId = {
+      'images-to-pdf': 'images-to-pdf',
+      'pdf-studio': 'pdf-studio',
+      'compress-studio': 'compress-pdf',
+      'redact-studio': 'redact-pdf',
+      'file-vault': 'file-vault',
+      'pdf-sign': 'pdf-sign',
+      'pdf-reader': 'pdf-reader',
+      'invoice-studio': 'invoice-studio',
+      'image-optimizer': 'image-optimizer',
+      'audio-studio': 'audio-studio',
+      'screen-recorder': 'screen-recorder',
+      'ocr-studio': 'ocr-studio',
+      'qr-studio': 'qr-studio',
+      'data-studio': 'data-studio',
+      'dev-studio': 'dev-studio',
+    };
+    const byId = new Map(COMMANDS.map((c) => [c.id, c]));
+    const boosted = [];
+    const seen = new Set();
+
+    pinned.forEach((r) => {
+      const cmd = byId.get(routeToCmdId[r] || r);
+      if (cmd && !seen.has(cmd.id)) {
+        seen.add(cmd.id);
+        boosted.push({ ...cmd, kicker: '★ Pinned' });
+      }
+    });
+    recent.forEach((r) => {
+      const cmd = byId.get(routeToCmdId[r] || r);
+      if (cmd && !seen.has(cmd.id)) {
+        seen.add(cmd.id);
+        boosted.push({ ...cmd, kicker: 'Recent' });
+      }
+    });
+    COMMANDS.forEach((c) => {
+      if (!seen.has(c.id)) boosted.push(c);
+    });
+    return boosted;
+  }
+
+  function renderCommands(query, scrollActive = false) {
     const q = (query || '').trim().toLowerCase();
     const instants = computeSpotlightInstants(query).map(makeInstantCommand);
-    const matches = q
-      ? COMMANDS.filter((c) => {
-          const hay = `${c.title} ${c.desc} ${c.kicker} ${c.keywords}`.toLowerCase();
-          const compact = hay.replace(/\s+/g, '');
-          return q.split(/\s+/).every((tok) => hay.includes(tok) || compact.includes(tok));
-        })
-      : [...COMMANDS];
+    let matches;
+    if (q) {
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const scored = [];
+      COMMANDS.forEach((c, origIdx) => {
+        const titleLow = c.title.toLowerCase();
+        const hay = `${titleLow} ${c.desc} ${c.kicker} ${c.keywords}`.toLowerCase();
+        const compact = hay.replace(/\s+/g, '');
+        let total = 0;
+        for (const tok of tokens) {
+          if (titleLow.includes(tok)) {
+            total += 140;
+          } else if (hay.includes(tok) || compact.includes(tok)) {
+            total += 80;
+          } else {
+            const fz = Math.max(fuzzyMatchScore(tok, titleLow), fuzzyMatchScore(tok, compact));
+            if (fz <= 0) {
+              total = 0;
+              break;
+            }
+            total += fz;
+          }
+        }
+        if (total > 0) scored.push({ cmd: c, score: total, origIdx });
+      });
+      scored.sort((a, b) => b.score - a.score || a.origIdx - b.origIdx);
+      matches = scored.map((s) => s.cmd);
+    } else {
+      matches = getOrderedDefaultCommands();
+    }
 
     filtered = [...instants, ...matches];
 
@@ -966,7 +1091,7 @@ export function initSpotlightAndUniversalDrop(navigate) {
 
     if (!filtered.length) {
       listEl.innerHTML =
-        '<div class="spotlight-empty">No matching tools — try “pdf”, “= 42*18”, “100 km to mi”, “uuid”, or “#0071e3”.</div>';
+        '<div class="spotlight-empty">No matching tools — try “latex”, “= 42*18”, “100 km to mi”, “uuid”, “1700000000”, or “#0071e3”.</div>';
       return;
     }
 
@@ -996,6 +1121,10 @@ export function initSpotlightAndUniversalDrop(navigate) {
       btn.addEventListener('click', () => runCommand(cmd));
       listEl.appendChild(btn);
     });
+
+    if (scrollActive) {
+      listEl.querySelector('.spotlight-item.active')?.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   function runCommand(cmd) {
@@ -1024,13 +1153,13 @@ export function initSpotlightAndUniversalDrop(navigate) {
       e.preventDefault();
       if (filtered.length) {
         activeIdx = (activeIdx + 1) % filtered.length;
-        renderCommands(input.value);
+        renderCommands(input.value, true);
       }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (filtered.length) {
         activeIdx = (activeIdx - 1 + filtered.length) % filtered.length;
-        renderCommands(input.value);
+        renderCommands(input.value, true);
       }
     } else if (e.key === 'Enter') {
       e.preventDefault();
@@ -1043,6 +1172,13 @@ export function initSpotlightAndUniversalDrop(navigate) {
       e.preventDefault();
       if (modal.classList.contains('hidden')) openSpotlight();
       else closeSpotlight();
+    } else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+      if (modal.classList.contains('hidden')) {
+        e.preventDefault();
+        openSpotlight();
+      }
     } else if (e.key === 'Escape') {
       if (!modal.classList.contains('hidden')) closeSpotlight();
       closeQuickPick();
@@ -1109,7 +1245,7 @@ export function initSpotlightAndUniversalDrop(navigate) {
     const singleVault =
       files.length === 1 && files[0].name.toLowerCase().endsWith('.sacvault');
     const singleData =
-      files.length === 1 && /\.(json|csv|md|markdown|yaml|yml|tex|latex|docx)$/i.test(files[0].name);
+      files.length === 1 && /\.(json|csv|md|markdown|yaml|yml|tex|latex|bib|docx)$/i.test(files[0].name);
 
     if (singleVault) {
       handoffFiles('file-vault', files, source, { tab: 'unlock' });
@@ -1164,6 +1300,24 @@ export function initSpotlightAndUniversalDrop(navigate) {
           desc: 'Open in PDF Studio to pick ranges, rotate, or split pages',
           onSelect: () => handoffFiles('pdf-studio', [f], source),
         },
+        {
+          label: 'OCR → Searchable PDF & Text',
+          desc: 'Extract selectable text from scanned PDFs 100% locally',
+          onSelect: () => handoffFiles('ocr-studio', [f], source),
+        },
+        {
+          label: 'Convert Text PDF → LaTeX Draft',
+          desc: 'Extract structured LaTeX directly into the offline LaTeX IDE',
+          onSelect: () => {
+            navigate('data-studio', true, 'latex');
+            setTimeout(() => document.getElementById('data-latex-import-host')?._importDocxFile?.(f), 60);
+          },
+        },
+        {
+          label: 'Encrypt with AES-256 File Vault',
+          desc: 'Lock this PDF into a password-encrypted .sacvault locally',
+          onSelect: () => handoffFiles('file-vault', [f], source, { tab: 'lock' }),
+        },
       ]);
       return;
     }
@@ -1184,11 +1338,51 @@ export function initSpotlightAndUniversalDrop(navigate) {
         },
       ];
       if (files.length === 1) {
-        choices.push({
-          label: 'Redact / Blur Image',
-          desc: 'Permanently black out or pixelate private areas & strip EXIF',
-          onSelect: () => handoffFiles('redact-studio', files, source),
-        });
+        const f = files[0];
+        choices.push(
+          {
+            label: 'Extract Text (OCR Studio)',
+            desc: 'Read text from screenshots or receipts locally in 11 languages',
+            onSelect: () => handoffFiles('ocr-studio', [f], source),
+          },
+          {
+            label: 'Passport / ID 4×6 Photo Sheet',
+            desc: 'Crop US/EU/Schengen ID dimensions & build 300-DPI print sheet',
+            onSelect: () => {
+              navigate('image-optimizer', true, 'mock');
+              setTimeout(() => {
+                const inp = document.getElementById('idph-file');
+                if (inp) {
+                  const dt = new DataTransfer();
+                  dt.items.add(f);
+                  inp.files = dt.files;
+                  inp.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+              }, 60);
+            },
+          },
+          {
+            label: 'Scan QR / Barcode from Image',
+            desc: 'Decode QR codes or barcodes locally without a camera',
+            onSelect: () => {
+              navigate('qr-studio', true, 'code');
+              setTimeout(() => {
+                const inp = document.getElementById('util-scan-file');
+                if (inp) {
+                  const dt = new DataTransfer();
+                  dt.items.add(f);
+                  inp.files = dt.files;
+                  inp.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+              }, 60);
+            },
+          },
+          {
+            label: 'Redact / Blur Image',
+            desc: 'Permanently black out or pixelate private areas & strip EXIF',
+            onSelect: () => handoffFiles('redact-studio', [f], source),
+          }
+        );
       }
       showQuickPick(label, `${formatBytes(total)} — choose a workspace`, choices);
       return;

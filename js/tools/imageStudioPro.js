@@ -49,6 +49,7 @@ function buildProHtml() {
       <div class="toolbar-row">
         <h2 class="panel-title" style="margin:0;">Filters, Effects &amp; Palette</h2>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="imgfx-split-btn" class="btn btn-secondary btn-sm" title="Toggle 50/50 Before/After split (or drag directly on photo)">50/50 Split</button>
           <button type="button" id="imgfx-reset" class="btn btn-ghost btn-sm">Reset</button>
           <button type="button" id="imgfx-dl" class="btn btn-primary btn-sm" disabled>Download PNG</button>
         </div>
@@ -62,7 +63,7 @@ function buildProHtml() {
       </div>
       <div class="field" style="margin-top:12px;margin-bottom:0;">
         <label class="field-label" for="imgfx-compare">
-          <span>Before / After Split Compare</span>
+          <span>Before / After Split Compare (drag directly on photo)</span>
           <span id="imgfx-compare-val" class="field-value">100%</span>
         </label>
         <input id="imgfx-compare" class="range" type="range" min="0" max="100" value="100" />
@@ -529,6 +530,45 @@ export function initImageStudioPro(getSharedOptItem) {
   document.getElementById('imgfx-rot').addEventListener('click', () => { fxRotate = (fxRotate + 90) % 360; syncFx(); });
   document.getElementById('imgfx-fliph').addEventListener('click', () => { fxFlipH = !fxFlipH; syncFx(); });
   document.getElementById('imgfx-flipv').addEventListener('click', () => { fxFlipV = !fxFlipV; syncFx(); });
+
+  // 1-Click 50/50 Split toggle + direct mouse/touch drag scrubbing right on the canvas
+  const fxSplitBtn = document.getElementById('imgfx-split-btn');
+  fxSplitBtn?.addEventListener('click', () => {
+    const cur = Number(fxCompare.value);
+    fxCompare.value = cur < 95 ? '100' : '50';
+    syncFx();
+  });
+
+  let scrubbingCompare = false;
+  const scrubFromPointer = (clientX) => {
+    if (!fxImg) return;
+    const rect = fxCanvas.getBoundingClientRect();
+    if (!rect.width) return;
+    const pct = Math.max(0, Math.min(100, Math.round(((clientX - rect.left) / rect.width) * 100)));
+    fxCompare.value = String(pct);
+    syncFx();
+  };
+  fxCanvas.style.cursor = 'ew-resize';
+  fxCanvas.style.touchAction = 'none';
+  fxCanvas.addEventListener('pointerdown', (e) => {
+    if (!fxImg) return;
+    scrubbingCompare = true;
+    try { fxCanvas.setPointerCapture(e.pointerId); } catch {}
+    scrubFromPointer(e.clientX);
+  });
+  fxCanvas.addEventListener('pointermove', (e) => {
+    if (!scrubbingCompare) return;
+    scrubFromPointer(e.clientX);
+  });
+  const endScrub = (e) => {
+    if (!scrubbingCompare) return;
+    scrubbingCompare = false;
+    if (e && typeof e.pointerId === 'number') {
+      try { fxCanvas.releasePointerCapture(e.pointerId); } catch {}
+    }
+  };
+  fxCanvas.addEventListener('pointerup', endScrub);
+  fxCanvas.addEventListener('pointercancel', endScrub);
   fxReset.addEventListener('click', () => {
     fxEffect.value = 'none';
     fxBright.value = '100';

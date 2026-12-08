@@ -42,8 +42,10 @@ export const SUBTAB_MAPS = {
     unzip: 'comp-tab-unzip',
   },
   'file-vault': {
-    encrypt: 'vault-tab-encrypt',
-    decrypt: 'vault-tab-decrypt',
+    lock: 'vault-tab-lock',
+    unlock: 'vault-tab-unlock',
+    encrypt: 'vault-tab-lock',
+    decrypt: 'vault-tab-unlock',
   },
   'data-studio': {
     json: 'data-tab-json',
@@ -333,11 +335,17 @@ function initPinnedAndCopyLink() {
     actions.appendChild(copyBtn);
     actions.appendChild(pinBtn);
 
-    // Data Studio shared Full-Width toggle visible across ALL Data Studio tabs (JSON, CSV, Diff, Markdown, LaTeX)
-    if (route === 'data-studio') {
+    // Shared Full-Width toggle on wide multi-pane studios (Data Studio, Dev Studio & PDF Reader)
+    const WIDE_STUDIOS = {
+      'data-studio': { id: 'data-width-toggle', key: 'sac-norad-latex-fullwidth-v1', cls: 'lx-fullwidth' },
+      'dev-studio': { id: 'dev-width-toggle', key: 'sac-norad-dev-fullwidth-v1', cls: 'studio-fullwidth' },
+      'pdf-reader': { id: 'reader-width-toggle', key: 'sac-norad-reader-fullwidth-v1', cls: 'studio-fullwidth' },
+    };
+    const wideCfg = WIDE_STUDIOS[route];
+    if (wideCfg) {
       const widthBtn = document.createElement('button');
       widthBtn.type = 'button';
-      widthBtn.id = 'data-width-toggle';
+      widthBtn.id = wideCfg.id;
       widthBtn.className = 'crumb-pill-btn crumb-width-btn';
       const syncCrumbWidth = (wide) => {
         widthBtn.classList.toggle('active', wide);
@@ -345,20 +353,29 @@ function initPinnedAndCopyLink() {
         widthBtn.innerHTML = wide
           ? '<span aria-hidden="true">⇥</span><span>Standard</span>'
           : '<span aria-hidden="true">↔</span><span>Full Width</span>';
-        widthBtn.title = wide ? 'Return Data Studio to standard width' : 'Expand Data Studio to full screen width';
+        widthBtn.title = wide ? 'Return studio to standard width' : 'Expand studio to full screen width';
       };
-      syncCrumbWidth(sec.classList.contains('lx-fullwidth'));
-      window.addEventListener('sac-norad:data-width', (e) => syncCrumbWidth(Boolean(e.detail?.wide)));
+      if (!isTestSandbox() && route !== 'data-studio') {
+        try {
+          if (localStorage.getItem(wideCfg.key) === '1') sec.classList.add(wideCfg.cls);
+        } catch {}
+      }
+      syncCrumbWidth(sec.classList.contains(wideCfg.cls));
+      if (route === 'data-studio') {
+        window.addEventListener('sac-norad:data-width', (e) => syncCrumbWidth(Boolean(e.detail?.wide)));
+      }
       widthBtn.addEventListener('click', () => {
-        const next = !sec.classList.contains('lx-fullwidth');
-        sec.classList.toggle('lx-fullwidth', next);
+        const next = !sec.classList.contains(wideCfg.cls);
+        sec.classList.toggle(wideCfg.cls, next);
         syncCrumbWidth(next);
         if (!isTestSandbox()) {
-          try { localStorage.setItem('sac-norad-latex-fullwidth-v1', next ? '1' : '0'); } catch {}
+          try { localStorage.setItem(wideCfg.key, next ? '1' : '0'); } catch {}
         }
-        window.dispatchEvent(new CustomEvent('sac-norad:data-width', { detail: { wide: next } }));
-        showToast(next ? 'Expanded Data Studio to full width' : 'Restored standard width');
-        trackEvent('latex_width_toggle', { wide: next, source: 'breadcrumb' });
+        if (route === 'data-studio') {
+          window.dispatchEvent(new CustomEvent('sac-norad:data-width', { detail: { wide: next } }));
+        }
+        showToast(next ? `Expanded ${STUDIO_LABELS[route]} to full width` : 'Restored standard width');
+        trackEvent('studio_width_toggle', { route, wide: next });
       });
       actions.appendChild(widthBtn);
     }
@@ -702,9 +719,101 @@ function initExtraChaining(navigate) {
   });
 }
 
+// =========================================================================
+// 5. Privacy Proof Modal: Local Storage Inspector + 2-Tap "Clear Local Data"
+// =========================================================================
+function initPrivacyStorageWipe() {
+  const modal = document.getElementById('privacy-modal');
+  const grid = modal?.querySelector('.privacy-proof-grid');
+  if (!modal || !grid || document.getElementById('privacy-storage-row')) return;
+
+  const row = document.createElement('div');
+  row.id = 'privacy-storage-row';
+  row.className = 'privacy-proof-row';
+  row.innerHTML = `
+    <div>
+      <div class="privacy-proof-label">Local Drafts &amp; Preferences</div>
+      <div class="privacy-proof-sub" id="privacy-storage-sub">0 B saved in this browser (shared PC? wipe in 1 click)</div>
+    </div>
+    <button type="button" id="privacy-wipe-btn" class="btn btn-secondary btn-sm">Clear Local Data</button>
+  `;
+  grid.appendChild(row);
+
+  const subEl = document.getElementById('privacy-storage-sub');
+  const wipeBtn = document.getElementById('privacy-wipe-btn');
+  let armed = false;
+  let armTimer = null;
+
+  function measureLocalKeys() {
+    let bytes = 0;
+    let count = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || (!k.startsWith('sac-norad-') && !k.startsWith('folio-'))) continue;
+        if (k === 'sac-norad-theme' || k === 'folio-theme') continue;
+        const v = localStorage.getItem(k) || '';
+        bytes += (k.length + v.length) * 2;
+        count++;
+      }
+    } catch {
+      // ignore
+    }
+    return { bytes, count };
+  }
+
+  function syncStorageUi() {
+    const { bytes, count } = measureLocalKeys();
+    const pretty = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+    if (subEl) {
+      subEl.textContent = count
+        ? `${pretty} across ${count} local item${count === 1 ? '' : 's'} (drafts, pins, flashcards, CV)`
+        : '0 B saved — clean local browser session';
+    }
+    if (wipeBtn) {
+      armed = false;
+      clearTimeout(armTimer);
+      wipeBtn.disabled = count === 0;
+      wipeBtn.textContent = count === 0 ? 'Clean ✓' : 'Clear Local Data';
+      wipeBtn.classList.remove('btn-danger-soft');
+    }
+  }
+
+  wipeBtn?.addEventListener('click', () => {
+    if (!armed) {
+      armed = true;
+      wipeBtn.textContent = 'Click again to wipe';
+      wipeBtn.classList.add('btn-danger-soft');
+      armTimer = setTimeout(syncStorageUi, 3500);
+      return;
+    }
+    clearTimeout(armTimer);
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || (!k.startsWith('sac-norad-') && !k.startsWith('folio-'))) continue;
+        if (k === 'sac-norad-theme' || k === 'folio-theme') continue;
+        toRemove.push(k);
+      }
+      toRemove.forEach((k) => localStorage.removeItem(k));
+    } catch {}
+    syncStorageUi();
+    showToast('Cleared all local drafts, pins & history from this browser');
+    trackEvent('privacy_wipe_local_data');
+  });
+
+  // Refresh storage counter whenever the Privacy Proof modal opens
+  ['privacy-pill', 'footer-privacy-btn', 'contact-open-privacy'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', () => setTimeout(syncStorageUi, 10));
+  });
+  syncStorageUi();
+}
+
 export function initUxEnhancements(navigate) {
   initDeepLinkSubTabs();
   initPinnedAndCopyLink();
   initSampleDemos();
   initExtraChaining(navigate);
+  initPrivacyStorageWipe();
 }
