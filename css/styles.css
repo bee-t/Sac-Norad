@@ -1291,6 +1291,9 @@ img, canvas, svg {
   align-items: center;
   gap: 12px;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   text-align: left;
   padding: 13px 16px;
   border-radius: var(--radius-lg);
@@ -5472,7 +5475,7 @@ input[type="color"].input::-webkit-color-swatch {
 @media (max-width: 960px) {
   .whats-new-grid,
   .contact-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .contact-hire-card {
