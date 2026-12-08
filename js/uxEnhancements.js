@@ -53,6 +53,7 @@ export const SUBTAB_MAPS = {
     diff: 'data-tab-diff',
     md: 'data-tab-md',
     latex: 'data-tab-latex',
+    diagram: 'data-tab-diagram',
   },
   'dev-studio': {
     codec: 'dev-tab-codec',
@@ -810,10 +811,90 @@ function initPrivacyStorageWipe() {
   syncStorageUi();
 }
 
+// =========================================================================
+// 6. Calm 1-Click Privacy Workflow Recipes Bar on Overview
+// =========================================================================
+function initOverviewRecipes(navigate) {
+  const whatsNew = document.getElementById('whats-new');
+  if (!whatsNew || document.getElementById('overview-recipes')) return;
+
+  const recipes = [
+    {
+      id: 'safe-id',
+      icon: '🛡',
+      title: 'Safe ID Share',
+      sub: 'Redact → Compress <2 MB',
+      run: () => {
+        navigate('redact-studio');
+        showToast('Recipe: 1) Redact sensitive info → 2) Click "Compress Under 2 MB →"');
+      },
+    },
+    {
+      id: 'sign-lock',
+      icon: '🔐',
+      title: 'Sign & Lock Contract',
+      sub: 'Fill & Sign → AES-256 Vault',
+      run: () => {
+        navigate('pdf-sign');
+        showToast('Recipe: 1) Click-to-fill & sign PDF → 2) Click "Encrypt in Vault (AES-256) →"');
+      },
+    },
+    {
+      id: 'photo-latex',
+      icon: '📷',
+      title: 'Scan → LaTeX Notes',
+      sub: 'OCR → 1-Click LaTeX IDE',
+      run: () => {
+        navigate('ocr-studio');
+        showToast('Recipe: 1) Extract text locally → 2) Click "→ LaTeX IDE"');
+      },
+    },
+    {
+      id: 'diagram-latex',
+      icon: '◈',
+      title: 'Diagram → LaTeX Figure',
+      sub: 'Flowchart / Sequence → SVG / .tex',
+      run: () => {
+        navigate('data-studio', true, 'diagram');
+        showToast('Recipe: 1) Pick a diagram template → 2) Click "→ Insert in LaTeX IDE"');
+      },
+    },
+  ];
+
+  const bar = document.createElement('section');
+  bar.id = 'overview-recipes';
+  bar.className = 'overview-recipes';
+  bar.setAttribute('aria-label', '1-Click Privacy Workflow Recipes');
+  bar.innerHTML = `
+    <div class="overview-recipes-head">
+      <span class="whats-new-pill">Workflow Recipes</span>
+      <span class="whats-new-sub">Chain studios locally in 1 click</span>
+    </div>
+    <div class="overview-recipes-row"></div>
+  `;
+
+  const row = bar.querySelector('.overview-recipes-row');
+  recipes.forEach((r) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'recipe-pill-btn';
+    btn.dataset.recipe = r.id;
+    btn.innerHTML = `<span class="recipe-ico" aria-hidden="true">${r.icon}</span><span class="recipe-txt"><strong>${r.title}</strong><span>${r.sub}</span></span>`;
+    btn.addEventListener('click', () => {
+      r.run();
+      trackEvent('workflow_recipe_launch', { recipe: r.id });
+    });
+    row.appendChild(btn);
+  });
+
+  whatsNew.parentElement?.insertBefore(bar, whatsNew.nextSibling);
+}
+
 export function initUxEnhancements(navigate) {
   initDeepLinkSubTabs();
   initPinnedAndCopyLink();
   initSampleDemos();
   initExtraChaining(navigate);
   initPrivacyStorageWipe();
+  initOverviewRecipes(navigate);
 }

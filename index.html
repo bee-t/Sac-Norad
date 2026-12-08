@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=76" />
+  <link rel="stylesheet" href="./css/styles.css?v=77" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=76"></script>
+  <script type="module" src="./js/app.js?v=77"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -1507,6 +1507,17 @@
               </div>
             </div>
 
+            <div id="sign-click-mode-bar" class="sign-click-bar" role="group" aria-label="Click-to-place form filler mode">
+              <span class="sign-click-lbl">Click on page:</span>
+              <button type="button" class="sign-mode-chip active" data-click-mode="move" aria-pressed="true">✋ Move</button>
+              <button type="button" class="sign-mode-chip" data-click-mode="text" aria-pressed="false">T Text</button>
+              <button type="button" class="sign-mode-chip" data-click-mode="check" aria-pressed="false">✓ Check</button>
+              <button type="button" class="sign-mode-chip" data-click-mode="cross" aria-pressed="false">✕ Cross</button>
+              <button type="button" class="sign-mode-chip" data-click-mode="circle" aria-pressed="false">○ Circle</button>
+              <button type="button" class="sign-mode-chip" data-click-mode="date" aria-pressed="false">📅 Date</button>
+              <button type="button" id="sign-undo-btn" class="btn btn-ghost btn-sm" style="margin-inline-start:auto;padding:3px 9px;font-size:11.5px;">↶ Undo</button>
+            </div>
+
             <div id="sign-stage-wrap" class="sign-stage-wrap">
               <canvas id="sign-pdf-canvas"></canvas>
               <div id="sign-wm-preview" class="sign-wm-preview hidden">CONFIDENTIAL</div>
@@ -1568,6 +1579,7 @@
               <div style="display:flex;gap:6px;">
                 <button type="button" id="sign-check-btn" class="btn btn-secondary btn-sm" style="flex:1;" title="Place checkmark stamp">+ ✓</button>
                 <button type="button" id="sign-cross-btn" class="btn btn-secondary btn-sm" style="flex:1;" title="Place cross stamp">+ ✕</button>
+                <button type="button" id="sign-circle-btn" class="btn btn-secondary btn-sm" style="flex:1;" title="Place circle stamp">+ ○</button>
               </div>
             </div>
 
@@ -1653,6 +1665,7 @@
               <div class="chain-actions">
                 <button type="button" id="sign-chain-compress" class="chain-btn" disabled>Compress to Target Size →</button>
                 <button type="button" id="sign-chain-reader" class="chain-btn" disabled>Read →</button>
+                <button type="button" id="sign-chain-vault" class="chain-btn" disabled>Encrypt in Vault (AES-256) →</button>
               </div>
             </div>
           </aside>
@@ -2401,13 +2414,14 @@
           <p class="tool-subtitle">Format &amp; validate JSON/YAML, convert CSV ↔ JSON, compare diffs, write Markdown, and typeset LaTeX math locally.</p>
         </div>
 
-        <div class="comp-tabs-wrap" style="max-width:740px;">
+        <div class="comp-tabs-wrap" style="max-width:860px;">
           <div class="segmented data-segmented">
             <button type="button" id="data-tab-json" class="active">JSON &amp; YAML</button>
             <button type="button" id="data-tab-csv">CSV ↔ JSON</button>
             <button type="button" id="data-tab-diff">Diff Checker</button>
             <button type="button" id="data-tab-md">Markdown Studio</button>
             <button type="button" id="data-tab-latex">LaTeX Studio</button>
+            <button type="button" id="data-tab-diagram">Diagrams</button>
           </div>
         </div>
 
@@ -2604,6 +2618,49 @@ Upload local photos via \textbf{↑ Up} and include them with \verb|\includegrap
           </div>
           <div id="data-latex-import-host"></div>
           <div id="data-cite-host"></div>
+        </div>
+
+        <!-- TAB 6: Offline Diagram & Flowchart Studio (Pure SVG, Zero CDN) -->
+        <div id="data-pane-diagram" class="panel-elevated hidden">
+          <div class="toolbar-row">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="data-diag-status" class="badge badge-success">✓ Flowchart · 0 B Uploaded</span>
+              <select id="data-diag-tpl" class="select" style="width:auto;padding:5px 10px;font-size:12.5px;" aria-label="Diagram template">
+                <option value="">Load Template…</option>
+                <option value="arch">System Architecture (LR)</option>
+                <option value="flow">Decision Flowchart (TD)</option>
+                <option value="seq">API Sequence Diagram</option>
+                <option value="mind">Study Mind Map</option>
+              </select>
+              <select id="data-diag-theme" class="select" style="width:auto;padding:5px 10px;font-size:12.5px;" aria-label="Diagram palette">
+                <option value="blue" selected>Apple Blue</option>
+                <option value="emerald">Emerald</option>
+                <option value="purple">Indigo / Purple</option>
+                <option value="mono">Monochrome Print</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="data-diag-copy-svg" class="btn btn-ghost btn-sm">Copy SVG</button>
+              <button type="button" id="data-diag-dl-svg" class="btn btn-secondary btn-sm">Download .svg</button>
+              <button type="button" id="data-diag-dl-png" class="btn btn-secondary btn-sm">Download 2× PNG</button>
+              <button type="button" id="data-diag-to-latex" class="btn btn-primary btn-sm">→ Insert in LaTeX IDE</button>
+            </div>
+          </div>
+
+          <div class="two-col-io">
+            <div>
+              <label class="field-label" for="data-diag-input">Diagram Syntax (graph LR / graph TD / sequenceDiagram / mindmap)</label>
+              <textarea id="data-diag-input" class="code-area" style="min-height:380px;" spellcheck="false">graph LR
+  U((User Device)) --&gt; B[Sac-Norad Browser App]
+  B --&gt;|Zero Uploads| W[(Local RAM &amp; Web Crypto)]
+  B --&gt; P[PDF / OCR / LaTeX Engine]
+  P --&gt; O(Exported PDF / ZIP / PNG)</textarea>
+            </div>
+            <div>
+              <span class="field-label">Live Vector SVG Preview</span>
+              <div id="data-diag-preview" class="dg-preview-stage"></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

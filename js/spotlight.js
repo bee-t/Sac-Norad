@@ -562,6 +562,61 @@ const COMMANDS = [
     },
   },
   {
+    id: 'data-diagram',
+    title: 'Diagram & Flowchart Studio (Flowchart, Sequence & Mind Map → SVG / PNG)',
+    desc: 'Draw offline architecture diagrams, flowcharts, sequence diagrams & mind maps with 1-click LaTeX figure export',
+    kicker: 'Data & Dev',
+    keywords: 'diagram flowchart mermaid sequence mindmap architecture svg png chart graph lr td offline lucidchart miro',
+    action: (nav) => {
+      nav('data-studio', true, 'diagram');
+    },
+  },
+  {
+    id: 'recipe-safe-id',
+    title: 'Recipe: Safe ID Share (Redact → Strip EXIF → Compress <2 MB)',
+    desc: 'Step 1: Permanently black out sensitive ID numbers in Redact Studio, then chain straight to Compress Studio',
+    kicker: '⚡ Recipe',
+    keywords: 'recipe workflow safe id passport bank statement redact strip exif compress privacy',
+    action: (nav) => {
+      nav('redact-studio');
+      showToast('Recipe: 1) Redact sensitive info → 2) Click "Compress Under 2 MB →"');
+    },
+  },
+  {
+    id: 'recipe-job-pack',
+    title: 'Recipe: Job Application Pack (ATS CV PDF → Merge → Compress <2 MB)',
+    desc: 'Build a clean ATS A4 Resume PDF, then combine with cover letter & shrink for job portals',
+    kicker: '⚡ Recipe',
+    keywords: 'recipe workflow job application cv resume cover letter merge compress portal',
+    action: (nav) => {
+      nav('invoice-studio');
+      setTimeout(() => document.getElementById('cv-export-pdf')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+      showToast('Recipe: 1) Export ATS CV PDF → 2) Merge & Compress under 2 MB');
+    },
+  },
+  {
+    id: 'recipe-photo-latex',
+    title: 'Recipe: Photo / Scan → LaTeX Notes (OCR → LaTeX IDE)',
+    desc: 'Extract text from textbook photos or scanned PDFs in OCR Studio, then click → LaTeX IDE',
+    kicker: '⚡ Recipe',
+    keywords: 'recipe workflow photo scan textbook notes ocr to latex ide student',
+    action: (nav) => {
+      nav('ocr-studio');
+      showToast('Recipe: 1) Extract text locally → 2) Click "→ LaTeX IDE" in output toolbar');
+    },
+  },
+  {
+    id: 'recipe-sign-lock',
+    title: 'Recipe: Sign & Lock Contract (Fill & Sign PDF → AES-256 Vault)',
+    desc: 'Fill checkboxes/text & sign any PDF contract, then click "Encrypt in Vault (AES-256) →"',
+    kicker: '⚡ Recipe',
+    keywords: 'recipe workflow sign contract form fill checkbox encrypt aes 256 vault secure',
+    action: (nav) => {
+      nav('pdf-sign');
+      showToast('Recipe: 1) Click-to-fill & sign PDF → 2) Click "Encrypt in Vault (AES-256) →"');
+    },
+  },
+  {
     id: 'contact',
     title: 'Contact & Request a Studio',
     desc: 'Report a bug, request a local tool, or reach @eaybee_tahir on X / email',

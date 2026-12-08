@@ -6958,3 +6958,164 @@ body.lx-resizing * {
   border-color: rgba(215, 0, 21, 0.35) !important;
   background: var(--danger-soft) !important;
 }
+
+/* ==========================================================================
+   PDF Form Filler Click-to-Place Bar, Diagram Studio & Overview Recipes
+   ========================================================================== */
+.sign-click-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.sign-click-lbl {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-tertiary);
+  margin-inline-end: 2px;
+}
+
+.sign-mode-chip {
+  appearance: none;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 550;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: color 0.14s, border-color 0.14s, background-color 0.14s;
+}
+
+.sign-mode-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.sign-mode-chip.active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sign-stage-wrap.click-placing {
+  cursor: crosshair;
+}
+
+/* Offline Diagram & Flowchart Studio Preview Stage */
+.dg-preview-stage {
+  min-height: 380px;
+  padding: 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+
+.dg-svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Calm 1-Click Workflow Recipes Strip on Overview */
+.overview-recipes {
+  margin: 0 0 36px;
+}
+
+.overview-recipes-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.overview-recipes-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recipe-pill-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  background: var(--bg-elevated);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.18s var(--ease-spring), border-color 0.16s var(--ease-apple), box-shadow 0.18s var(--ease-apple);
+}
+
+.recipe-pill-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+
+.recipe-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  font-size: 15px;
+}
+
+.recipe-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.recipe-txt strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recipe-txt span {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 960px) {
+  .overview-recipes-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .overview-recipes-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

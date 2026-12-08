@@ -1171,15 +1171,16 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Dedicated SEO landing pages (zero UA cloaking, FAQPage JSON-LD) and 24-URL sitemap.xml are valid',
+          name: 'Dedicated SEO landing pages (zero UA cloaking, FAQPage JSON-LD) and 25-URL sitemap.xml are valid',
           fn: async () => {
             const compRes = await fetch('./compress-pdf/index.html');
             assertEqual(compRes.status, 200, 'compress-pdf page status');
             const compHtml = await compRes.text();
             assert(compHtml.includes('Compress PDF Under 2 MB'), 'Tailored SEO title missing');
+            assert(compHtml.includes('/icons/og/og-compress.png'), 'Tailored OG card wired for compress-pdf');
 
             for (const slug of [
-              'latex-editor', 'word-to-latex', 'sepa-qr', 'resume-builder', 'passport-photo', 'gpa-calculator',
+              'latex-editor', 'word-to-latex', 'diagrams', 'sepa-qr', 'resume-builder', 'passport-photo', 'gpa-calculator',
               'redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools', 'ocr', 'invoice-generator', 'screen-recorder', 'contact',
             ]) {
               const r = await fetch(`./${slug}/index.html`);
@@ -1195,7 +1196,7 @@ function buildSuites(ctx) {
             assertEqual(mapRes.status, 200, 'sitemap.xml status');
             const mapXml = await mapRes.text();
             const urlCount = (mapXml.match(/<loc>/g) || []).length;
-            assertEqual(urlCount, 24, 'sitemap.xml URL count');
+            assertEqual(urlCount, 25, 'sitemap.xml URL count');
             assert(!mapXml.includes('/ftir/'), 'Unlisted /ftir/ must stay out of sitemap.xml');
           },
         },
@@ -2369,6 +2370,52 @@ function buildSuites(ctx) {
             assertEqual(doc.getElementById('imgfx-compare').value, '50', '50/50 Split toggled compare slider to 50');
             splitBtn.click();
             assertEqual(doc.getElementById('imgfx-compare').value, '100', '50/50 Split toggled compare slider back to 100');
+          },
+        },
+        {
+          name: 'PDF Form Filler Click-to-Place, Offline Diagram Studio (SVG/Sequence/MindMap) & Privacy Workflow Recipes',
+          fn: async () => {
+            const { win, doc } = ctx;
+            const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+
+            // 1. Offline Diagram & Flowchart Studio (#data-studio/diagram)
+            win.location.hash = '#data-studio/diagram';
+            await waitFor(() => !doc.getElementById('data-pane-diagram')?.classList.contains('hidden'), 3000, 40, 'Diagram tab opened');
+            const dgPrev = doc.getElementById('data-diag-preview');
+            assert(Boolean(dgPrev?.querySelector('svg.dg-svg')), 'Default Flowchart rendered SVG');
+
+            // Switch to Sequence Diagram template
+            const dgTpl = doc.getElementById('data-diag-tpl');
+            dgTpl.value = 'seq';
+            dgTpl.dispatchEvent(new win.Event('change', { bubbles: true }));
+            await pause(30);
+            assert((dgPrev?.textContent || '').includes('WebCrypto'), 'Sequence diagram rendered actors & messages');
+
+            // Switch to Mind Map template & download SVG
+            dgTpl.value = 'mind';
+            dgTpl.dispatchEvent(new win.Event('change', { bubbles: true }));
+            await pause(30);
+            assert((dgPrev?.textContent || '').includes('Sac-Norad Local Studio'), 'Mind Map rendered cleanly');
+            ctx.dl.clear();
+            doc.getElementById('data-diag-dl-svg').click();
+            const svgOut = await ctx.dl.waitForDownload(4000);
+            assertEqual(svgOut.filename, 'sac-norad-diagram.svg', 'Downloaded diagram SVG');
+
+            // 2. PDF Form Filler Click-to-Place bar + Vault chain button
+            doc.querySelector('.nav-link[data-route="pdf-sign"]').click();
+            await pause(30);
+            const checkModeBtn = doc.querySelector('#sign-click-mode-bar .sign-mode-chip[data-click-mode="check"]');
+            assert(Boolean(checkModeBtn), 'PDF Form Filler click-to-place mode bar mounted');
+            assert(Boolean(doc.getElementById('sign-chain-vault')), 'PDF Sign -> AES-256 Vault chain button mounted');
+            checkModeBtn.click();
+            assert(doc.getElementById('sign-stage-wrap').classList.contains('click-placing'), 'Click-to-place crosshair active');
+            doc.querySelector('#sign-click-mode-bar .sign-mode-chip[data-click-mode="move"]')?.click();
+
+            // 3. Overview Privacy Workflow Recipes bar & Spotlight recipe lookup
+            doc.querySelector('.nav-link[data-route="overview"]').click();
+            await pause(30);
+            const recBar = doc.getElementById('overview-recipes');
+            assert(Boolean(recBar) && recBar.querySelectorAll('.recipe-pill-btn').length === 4, 'Overview mounts 4 Privacy Workflow Recipes');
           },
         },
         {

@@ -7,6 +7,7 @@ import { initLatexIde } from './latexIde.js';
 import { initLatexImporter } from './latexImporter.js';
 import { renderLatexDocument } from './latexRenderer.js';
 import { initLatexWorkspace } from './latexWorkspace.js';
+import { initDiagramStudio } from './diagramStudio.js';
 
 function sortKeysDeep(val) {
   if (Array.isArray(val)) return val.map(sortKeysDeep);
@@ -406,11 +407,13 @@ export function initDataStudio() {
   const tabDiff = document.getElementById('data-tab-diff');
   const tabMd = document.getElementById('data-tab-md');
   const tabLatex = document.getElementById('data-tab-latex');
+  const tabDiagram = document.getElementById('data-tab-diagram');
   const paneJson = document.getElementById('data-pane-json');
   const paneCsv = document.getElementById('data-pane-csv');
   const paneDiff = document.getElementById('data-pane-diff');
   const paneMd = document.getElementById('data-pane-md');
   const paneLatex = document.getElementById('data-pane-latex');
+  const paneDiagram = document.getElementById('data-pane-diagram');
 
   function setTab(name) {
     tabJson.classList.toggle('active', name === 'json');
@@ -418,11 +421,13 @@ export function initDataStudio() {
     tabDiff.classList.toggle('active', name === 'diff');
     if (tabMd) tabMd.classList.toggle('active', name === 'md');
     if (tabLatex) tabLatex.classList.toggle('active', name === 'latex');
+    if (tabDiagram) tabDiagram.classList.toggle('active', name === 'diagram');
     paneJson.classList.toggle('hidden', name !== 'json');
     paneCsv.classList.toggle('hidden', name !== 'csv');
     paneDiff.classList.toggle('hidden', name !== 'diff');
     if (paneMd) paneMd.classList.toggle('hidden', name !== 'md');
     if (paneLatex) paneLatex.classList.toggle('hidden', name !== 'latex');
+    if (paneDiagram) paneDiagram.classList.toggle('hidden', name !== 'diagram');
     if (name === 'latex') syncLatex();
   }
 
@@ -431,6 +436,7 @@ export function initDataStudio() {
   tabDiff.addEventListener('click', () => setTab('diff'));
   if (tabMd) tabMd.addEventListener('click', () => setTab('md'));
   if (tabLatex) tabLatex.addEventListener('click', () => setTab('latex'));
+  if (tabDiagram) tabDiagram.addEventListener('click', () => setTab('diagram'));
 
   // =========================================================================
   // TAB 1: JSON Formatter & Validator
@@ -845,6 +851,23 @@ export function initDataStudio() {
   }
   initLatexIde(latexInput, latexPreview, syncLatex);
   latexWs = initLatexWorkspace(latexInput, syncLatex);
+  initDiagramStudio((imgName, dataUrl) => {
+    if (latexWs) {
+      latexWs.addImage(imgName, dataUrl);
+      const val = latexInput.value;
+      const endDoc = val.lastIndexOf('\\end{document}');
+      const fig = `\n\\begin{figure}[h]\n  \\centering\n  \\includegraphics[width=0.85\\linewidth]{${imgName}}\n  \\caption{Generated local diagram.}\n\\end{figure}\n`;
+      if (endDoc >= 0) {
+        latexInput.value = val.slice(0, endDoc) + fig + val.slice(endDoc);
+      } else {
+        latexInput.value = val + fig;
+      }
+      latexInput._refreshLatexIde?.();
+    }
+    setTab('latex');
+    syncLatex();
+    showToast(`Inserted ${imgName} into LaTeX IDE`);
+  });
   initLatexImporter(
     (tex) => {
       if (!latexInput) return;

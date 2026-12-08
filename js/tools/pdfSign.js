@@ -63,11 +63,16 @@ export function initPdfSign() {
   const exportBtn = document.getElementById('sign-export-btn');
   const chainCompressBtn = document.getElementById('sign-chain-compress');
   const chainReaderBtn = document.getElementById('sign-chain-reader');
+  const chainVaultBtn = document.getElementById('sign-chain-vault');
+  const clickModeBar = document.getElementById('sign-click-mode-bar');
+  const undoBtn = document.getElementById('sign-undo-btn');
+  const circleBtn = document.getElementById('sign-circle-btn');
 
   let rawPdfBytes = null;
   let pdfDoc = null;
   let currentPage = 1;
   let signMode = 'draw';
+  let clickStampMode = 'move';
   let inkColor = '#1d1d1f';
   let hasDrawing = false;
   let drawing = false;
@@ -258,6 +263,8 @@ export function initPdfSign() {
       ctx.moveTo(28, 86);
       ctx.lineTo(66, 124);
       ctx.lineTo(134, 38);
+    } else if (kind === 'circle') {
+      ctx.arc(80, 80, 52, 0, Math.PI * 2);
     } else {
       ctx.moveTo(34, 34);
       ctx.lineTo(126, 126);
@@ -268,18 +275,27 @@ export function initPdfSign() {
     return trimCanvasToDataUrl(c);
   }
 
-  function addPlacement(rendered, customWFrac = null) {
+  function addPlacement(rendered, customWFrac = null, atPos = null) {
     if (!pdfDoc || !rendered) return;
     const wFrac =
       customWFrac !== null
         ? Math.max(0.03, Math.min(0.55, customWFrac))
         : Number(sizeSlider.value) / 100;
+    const hFrac = wFrac * rendered.aspect * (pdfCanvas.width / Math.max(1, pdfCanvas.height));
+    const xFrac = atPos
+      ? Math.max(0.01, Math.min(1 - wFrac, atPos.xFrac - wFrac / 2))
+      : Math.max(0.05, 0.5 - wFrac / 2);
+    const yFrac = atPos
+      ? Math.max(0.01, Math.min(0.96, atPos.yFrac - hFrac / 2))
+      : customWFrac !== null
+        ? 0.45
+        : 0.72;
     const item = {
       id: uid(),
       pageNum: currentPage,
       dataUrl: rendered.dataUrl,
-      xFrac: Math.max(0.05, 0.5 - wFrac / 2),
-      yFrac: customWFrac !== null ? 0.45 : 0.72,
+      xFrac,
+      yFrac,
       wFrac,
       aspect: rendered.aspect,
     };
@@ -288,7 +304,7 @@ export function initPdfSign() {
     sizeSlider.value = String(Math.round(wFrac * 100));
     sizeVal.textContent = `${sizeSlider.value}%`;
     renderOverlays();
-    showToast(`Placed on page ${currentPage} — drag to position`);
+    if (!atPos) showToast(`Placed on page ${currentPage} — drag to position`);
   }
 
   placeSigBtn.addEventListener('click', () => {
@@ -426,7 +442,7 @@ export function initPdfSign() {
       dropzone.classList.add('compact');
       workspace.classList.remove('hidden');
       exportBtn.disabled = false;
-      [chainCompressBtn, chainReaderBtn].forEach((b) => {
+      [chainCompressBtn, chainReaderBtn, chainVaultBtn].forEach((b) => {
         if (b) b.disabled = false;
       });
 
@@ -679,6 +695,90 @@ export function initPdfSign() {
 
   if (chainCompressBtn) chainCompressBtn.addEventListener('click', () => sendToTool('compress-studio', chainCompressBtn));
   if (chainReaderBtn) chainReaderBtn.addEventListener('click', () => sendToTool('pdf-reader', chainReaderBtn));
+  if (chainVaultBtn) {
+    chainVaultBtn.addEventListener('click', async () => {
+      if (!rawPdfBytes) return;
+      const prev = chainVaultBtn.textContent;
+      chainVaultBtn.disabled = true;
+      chainVaultBtn.textContent = 'Preparing…';
+      try {
+        const { file } = await buildSignedPdfFile();
+        await handoffFile('file-vault', file, 'pdf-sign', { tab: 'lock' });
+      } catch (err) {
+        console.error(err);
+        showToast('Could not prepare signed PDF for File Vault.');
+      } finally {
+        chainVaultBtn.textContent = prev;
+        chainVaultBtn.disabled = false;
+      }
+    });
+  }
+
+  // Click-to-Place Form Filler Modes (Text, ✓, ✕, ○, Date directly where clicked on the PDF!)
+  function setClickMode(mode) {
+    clickStampMode = mode;
+    if (clickModeBar) {
+      clickModeBar.querySelectorAll('.sign-mode-chip').forEach((b) => {
+        const act = b.dataset.clickMode === mode;
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-pressed', String(act));
+      });
+    }
+    stageWrap?.classList.toggle('click-placing', mode !== 'move');
+  }
+
+  clickModeBar?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.sign-mode-chip');
+    if (!btn) return;
+    setClickMode(btn.dataset.clickMode || 'move');
+  });
+
+  if (circleBtn) {
+    circleBtn.addEventListener('click', () => {
+      if (!pdfDoc) return;
+      addPlacement(renderStampToPng('circle', inkColor), 0.05);
+    });
+  }
+
+  if (undoBtn) {
+    undoBtn.addEventListener('click', () => {
+      if (!placements.length) return;
+      placements.pop();
+      selectedId = placements.length ? placements[placements.length - 1].id : null;
+      renderOverlays();
+      showToast('Undid last placement');
+    });
+  }
+
+  stageWrap?.addEventListener('click', (e) => {
+    if (!pdfDoc || clickStampMode === 'move') return;
+    if (e.target.closest('.sig-placed')) return;
+    const rect = pdfCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const xFrac = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width));
+    const yFrac = Math.max(0.02, Math.min(0.98, (e.clientY - rect.top) / rect.height));
+    const atPos = { xFrac, yFrac };
+
+    if (clickStampMode === 'check' || clickStampMode === 'cross' || clickStampMode === 'circle') {
+      addPlacement(renderStampToPng(clickStampMode, inkColor), 0.045, atPos);
+    } else if (clickStampMode === 'date') {
+      const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+      const rendered = renderFormTextToPng(today, inkColor);
+      if (rendered) addPlacement(rendered, 0.16, atPos);
+    } else if (clickStampMode === 'text') {
+      const txt = fillInput?.value?.trim();
+      if (!txt) {
+        showToast('Type your form text in "Quick Form Fill" first');
+        fillInput?.focus();
+        return;
+      }
+      const rendered = renderFormTextToPng(txt, inkColor);
+      if (rendered) {
+        const wFrac = Math.max(0.1, Math.min(0.45, txt.length * 0.015));
+        addPlacement(rendered, wFrac, atPos);
+      }
+    }
+  });
 
   registerToolLoader('pdf-sign', (files) => {
     if (files[0]) return loadPdf(files[0]);
