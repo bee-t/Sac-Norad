@@ -10,7 +10,7 @@ const XLSX_CDN = {
 
 let xlsxPromise = null;
 
-async function ensureSheetJs() {
+export async function ensureSheetJs() {
   if (window.XLSX?.read) return window.XLSX;
   if (xlsxPromise) return xlsxPromise;
   xlsxPromise = new Promise((resolve, reject) => {

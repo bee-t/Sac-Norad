@@ -13,6 +13,7 @@ import {
 import { buildExcel, buildPdf, buildZipReport } from './reporting.js';
 import { createTranslator } from './i18n.js';
 import { decryptDataset } from './cryptoGate.js';
+import { initTgaWorkspace } from './tgaUi.js';
 
 const STORAGE_LANG_KEY = 'sac-norad-lang';
 const STORAGE_THEME_KEY = 'sac-norad-theme';
@@ -20,6 +21,8 @@ const SESSION_PASS_KEY = 'sac-norad-ftir-pass';
 
 const state = {
   lang: 'en',
+  labMode: 'ftir', // 'ftir' | 'tga'
+  tga: null,
   unlocked: false,
   encDemoBuffer: null,
   useDemo: true,
@@ -116,6 +119,24 @@ function applyLang(lang, persist = true) {
   if (state.records.length) {
     renderResults();
   }
+  state.tga?.applyLang();
+}
+
+function setLabMode(mode) {
+  state.labMode = mode === 'tga' ? 'tga' : 'ftir';
+  document.querySelectorAll('[data-lab-mode]').forEach((b) => {
+    const active = b.dataset.labMode === state.labMode;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  if (!state.unlocked) return;
+  document.getElementById('ftir-shell').classList.toggle('hidden', state.labMode !== 'ftir');
+  document.getElementById('tga-shell').classList.toggle('hidden', state.labMode !== 'tga');
+  if (state.labMode === 'tga') {
+    state.tga?.ensureDemoLoaded();
+  } else {
+    Object.values(state.plots).forEach((p) => p?.rerender?.());
+  }
 }
 
 function showGlobalAlert(msg, kind = 'warn') {
@@ -160,9 +181,10 @@ async function unlockWithPassphrase(passphrase, silent = false) {
     } catch {}
 
     document.getElementById('ftir-lock-gate').classList.add('hidden');
-    document.getElementById('ftir-shell').classList.remove('hidden');
+    document.getElementById('lab-mode-switch').classList.remove('hidden');
     document.getElementById('ftir-lock-btn').classList.remove('hidden');
     document.getElementById('lock-pass-input').value = '';
+    setLabMode(state.labMode);
     await rebuildSources(true);
     return true;
   } catch (err) {
@@ -193,6 +215,8 @@ function lockWorkspace() {
     sessionStorage.removeItem(SESSION_PASS_KEY);
   } catch {}
   document.getElementById('ftir-shell').classList.add('hidden');
+  document.getElementById('tga-shell').classList.add('hidden');
+  document.getElementById('lab-mode-switch').classList.add('hidden');
   document.getElementById('ftir-lock-btn').classList.add('hidden');
   document.getElementById('ftir-lock-gate').classList.remove('hidden');
   document.getElementById('lock-error').classList.add('hidden');
@@ -971,20 +995,28 @@ function bindEvents() {
       localStorage.setItem(STORAGE_THEME_KEY, next);
     } catch {}
     Object.values(state.plots).forEach((p) => p?.rerender?.());
+    state.tga?.renderPlots();
+  });
+
+  // Lab mode switcher (FTIR | TGA / DTG)
+  document.querySelectorAll('[data-lab-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => setLabMode(btn.dataset.labMode));
   });
 
   // Mobile sidebar toggle
-  const sidebar = document.getElementById('ftir-sidebar');
+  const getActiveSidebar = () =>
+    document.getElementById(state.labMode === 'tga' ? 'tga-sidebar' : 'ftir-sidebar');
   document.getElementById('ftir-sidebar-toggle').addEventListener('click', () => {
-    sidebar.classList.toggle('open');
+    getActiveSidebar()?.classList.toggle('open');
   });
   document.addEventListener('click', (e) => {
+    const sb = getActiveSidebar();
     if (
-      sidebar.classList.contains('open') &&
-      !e.target.closest('#ftir-sidebar') &&
+      sb?.classList.contains('open') &&
+      !e.target.closest('.ftir-sidebar') &&
       !e.target.closest('#ftir-sidebar-toggle')
     ) {
-      sidebar.classList.remove('open');
+      sb.classList.remove('open');
     }
   });
 
@@ -1153,8 +1185,15 @@ function bindEvents() {
 }
 
 async function init() {
+  state.tga = initTgaWorkspace(() => state.lang);
   bindEvents();
   syncDisabledControls();
+
+  // Support direct jump to TGA via ?tool=tga or #tga
+  const urlTool = new URLSearchParams(window.location.search).get('tool')?.toLowerCase();
+  if (urlTool === 'tga' || window.location.hash.toLowerCase() === '#tga') {
+    state.labMode = 'tga';
+  }
 
   // Detect ?lang=fi or saved Sac-Norad language preference
   const urlLang = new URLSearchParams(window.location.search).get('lang')?.toLowerCase();
@@ -1181,13 +1220,17 @@ async function init() {
 window.__FTIR_LAB__ = {
   getState: () => ({
     lang: state.lang,
+    labMode: state.labMode,
     unlocked: state.unlocked,
     sourceCount: state.sources.length,
     recordCount: state.records.length,
     records: state.records,
     lastDeconv: state.lastDeconv,
+    tga: state.tga?.getState() || null,
   }),
+  setLabMode,
   runDeconvolution,
+  tga: () => state.tga,
 };
 
 init();

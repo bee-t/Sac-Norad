@@ -1032,3 +1032,82 @@ html, body {
   color: var(--ftir-text-3);
   line-height: 1.4;
 }
+
+/* Lab Mode Switcher (FTIR | TGA / DTG) & TGA Workspace Styles */
+.lab-mode-switch {
+  margin-left: 4px;
+}
+
+.tga-param-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tga-plot-wrap {
+  position: relative;
+  width: 100%;
+  border: 1px solid var(--ftir-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ftir-surface);
+}
+
+.tga-plot-canvas {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}
+
+.tga-plot-tip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 10;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  background: color-mix(in srgb, var(--ftir-surface) 94%, transparent);
+  border: 1px solid var(--ftir-border-strong);
+  box-shadow: var(--ftir-shadow);
+  color: var(--ftir-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.tga-flag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tga-flag.sig {
+  background: var(--ftir-err-bg);
+  color: var(--ftir-err-text);
+  border: 1px solid var(--ftir-err-border);
+}
+
+.tga-flag.ok {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+}
+
+[data-theme='dark'] .tga-flag.ok {
+  color: #86efac;
+}
+
+.tga-subhead {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ftir-text);
+}
+
+.tga-mini-in {
+  width: 82px;
+  padding: 4px 7px;
+  font-size: 12px;
+}

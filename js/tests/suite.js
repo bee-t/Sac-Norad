@@ -2476,6 +2476,47 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'FTIR Protected Lab — TGA / DTG / d²TG Engine (Stepwise, Tangential, LOI & 6-Sheet Live-Formula XLSX)',
+          fn: async () => {
+            const tga = await import('../../ftir/js/tgaEngine.js');
+            const wbMod = await import('../../ftir/js/tgaWorkbook.js');
+            const JSZip = await (await import('../utils.js')).ensureJsZip();
+
+            // 1. Demo cement paste dataset + full numerical pipeline
+            const { raw, meta } = tga.generateDemoTgaData();
+            const P = tga.defaultTgaParams();
+            const pr = tga.processTga(raw, P);
+            assert(pr.grid.length > 1800, `Expected >1800 0.5°C bins, got ${pr.grid.length}`);
+            assert(pr.cross_pm.length >= 2, 'Detected d²TG +->- zero crossings');
+
+            // 2. Auto region detection + Stepwise & Tangential quantification
+            const regs = tga.detectTgaRegions(pr, P);
+            assert(regs.length >= 3, `Expected >=3 detected regions on cement paste demo, got ${regs.length}`);
+            const res = tga.quantifyTga(pr, P, regs);
+            const hasPort = res.some((d) => d.equivalent?.ratioStr === '74/18' && d.step > 2 && d.tan > 1.5);
+            const hasCalc = res.some((d) => d.equivalent?.ratioStr === '100/44' && d.step > 4 && d.tan > 4);
+            assert(hasPort, 'Detected portlandite Ca(OH)2 peak (400-520 °C) with Stepwise & Tangential loss');
+            assert(hasCalc, 'Detected calcite CaCO3 peak (650-900 °C) with Stepwise & Tangential loss');
+
+            // 3. Manual boundary override & LOI calculation
+            const customRegs = tga.regionsFromBoundaries(pr, P, [40, 196, 285, 685, 920]);
+            assertEqual(customRegs.length, 4, 'Manual boundaries produce 4 regions');
+            const loi = tga.computeLoiRows(pr, P, {});
+            assert(loi[2].loiPct > 18 && loi[2].loiPct < 28, `LOI 950°C realistic range: ${loi[2].loiPct}`);
+
+            // 4. 6-Sheet Live-Formula OpenXML .xlsx workbook verification
+            const xlsxBlob = await wbMod.buildTgaWorkbookBlob(pr, P, regs, res, meta, { rate: 10, atmosphere: 'Nitrogen' });
+            const zip = await JSZip.loadAsync(await xlsxBlob.arrayBuffer());
+            for (let s = 1; s <= 6; s++) {
+              assert(Boolean(zip.file(`xl/worksheets/sheet${s}.xml`)), `Missing sheet${s}.xml in TGA workbook`);
+            }
+            const wbXml = await zip.file('xl/workbook.xml').async('string');
+            assert(wbXml.includes('fullCalcOnLoad="1"') && wbXml.includes('Tangential Analysis'), 'Workbook has fullCalcOnLoad & 6 sheets');
+            const tanXml = await zip.file('xl/worksheets/sheet4.xml').async('string');
+            assert(tanXml.includes('SLOPE(') && tanXml.includes('INTERCEPT('), 'Tangential sheet contains live SLOPE/INTERCEPT formulas');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FTIR Talc Analysis Lab — Sac-Norad</title>
+  <title>FTIR &amp; TGA Analysis Lab — Sac-Norad</title>
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="description" content="Browser-local exploratory FTIR spectroscopy analysis lab for synthetic talc materials." />
+  <meta name="description" content="Browser-local exploratory FTIR spectroscopy and TGA/DTG/d²TG thermogravimetric analysis lab." />
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
-  <link rel="stylesheet" href="./ftir.css?v=2" />
+  <link rel="stylesheet" href="./ftir.css?v=3" />
   <script>
     (function () {
       try {
@@ -29,6 +29,10 @@
       </button>
       <a href="../index.html" class="ftir-back-link" data-fi="back_home">← Sac-Norad</a>
       <span class="ftir-brand-badge">◫ <span data-fi="app_title">FTIR Talc Analysis</span></span>
+      <div id="lab-mode-switch" class="ftir-lang-toggle lab-mode-switch hidden" role="tablist" aria-label="Lab tool">
+        <button type="button" class="ftir-lang-btn active" data-lab-mode="ftir" role="tab" aria-selected="true">FTIR</button>
+        <button type="button" class="ftir-lang-btn" data-lab-mode="tga" role="tab" aria-selected="false">TGA / DTG</button>
+      </div>
     </div>
 
     <div class="ftir-topbar-right">
@@ -373,6 +377,9 @@
     </main>
   </div>
 
-  <script type="module" src="./js/app.js?v=2"></script>
+  <!-- TGA / DTG / d²TG Workspace (mounted inside same protected lab) -->
+  <div id="tga-shell" class="ftir-shell hidden"></div>
+
+  <script type="module" src="./js/app.js?v=3"></script>
 </body>
 </html>
