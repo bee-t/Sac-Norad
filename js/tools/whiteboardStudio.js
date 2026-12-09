@@ -380,6 +380,9 @@ export function initWhiteboardStudio(onSendToLatex) {
   let spaceDown = false;
   let simRaf = null;
   let editingId = null;
+  let lastStageW = 0;
+  let lastStageH = 0;
+  let isFitted = true;
 
   // Load saved board or default Three-Tier Web App template
   function loadInitial() {
@@ -431,12 +434,40 @@ export function initWhiteboardStudio(onSendToLatex) {
   function resizeCanvas() {
     const rect = stage.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
+    const prevW = lastStageW;
+    const prevH = lastStageH;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(rect.width * dpr);
     canvas.height = Math.round(rect.height * dpr);
     canvas.style.width = `${rect.width}px`;
     canvas.style.height = `${rect.height}px`;
     canvas.__dpr = dpr;
+    lastStageW = rect.width;
+    lastStageH = rect.height;
+
+    if (prevW > 10 && prevH > 10 && (Math.abs(rect.width - prevW) > 1 || Math.abs(rect.height - prevH) > 1)) {
+      if (isFitted && state.elements.length) {
+        zoomToFit();
+        return;
+      }
+      // Preserve the exact world point at the center of the viewport when width/height changes
+      const worldCx = state.camX + prevW / (2 * state.zoom);
+      const worldCy = state.camY + prevH / (2 * state.zoom);
+      state.camX = worldCx - rect.width / (2 * state.zoom);
+      state.camY = worldCy - rect.height / (2 * state.zoom);
+    }
+    render();
+  }
+
+  function zoomAroundCenter(nextZoom) {
+    const rect = stage.getBoundingClientRect();
+    const cx = state.camX + rect.width / (2 * state.zoom);
+    const cy = state.camY + rect.height / (2 * state.zoom);
+    state.zoom = Math.max(0.2, Math.min(3.5, nextZoom));
+    state.camX = cx - rect.width / (2 * state.zoom);
+    state.camY = cy - rect.height / (2 * state.zoom);
+    isFitted = false;
+    zoomResetBtn.textContent = `${Math.round(state.zoom * 100)}%`;
     render();
   }
 
@@ -446,6 +477,7 @@ export function initWhiteboardStudio(onSendToLatex) {
       state.camX = 0;
       state.camY = 0;
       state.zoom = 1;
+      isFitted = true;
       zoomResetBtn.textContent = '100%';
       render();
       return;
@@ -468,13 +500,14 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
     const bw = Math.max(120, maxX - minX);
     const bh = Math.max(120, maxY - minY);
-    const padX = 110;
-    const padY = 120;
+    const padX = Math.min(110, Math.max(48, rect.width * 0.08));
+    const padY = Math.min(120, Math.max(68, rect.height * 0.14));
     state.zoom = Math.max(0.25, Math.min(1.4, Math.min((rect.width - padX * 2) / bw, (rect.height - padY * 2) / bh)));
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
     state.camX = cx - rect.width / (2 * state.zoom);
     state.camY = cy - rect.height / (2 * state.zoom);
+    isFitted = true;
     zoomResetBtn.textContent = `${Math.round(state.zoom * 100)}%`;
     render();
   }
@@ -1009,6 +1042,7 @@ export function initWhiteboardStudio(onSendToLatex) {
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
     if (drag.mode === 'pan') {
+      isFitted = false;
       state.camX = drag.cx0 - (e.clientX - drag.sx) / state.zoom;
       state.camY = drag.cy0 - (e.clientY - drag.sy) / state.zoom;
       render();
@@ -1140,8 +1174,10 @@ export function initWhiteboardStudio(onSendToLatex) {
         state.zoom = Math.max(0.2, Math.min(3.5, state.zoom * factor));
         state.camX = before.x - sx / state.zoom;
         state.camY = before.y - sy / state.zoom;
+        isFitted = false;
         zoomResetBtn.textContent = `${Math.round(state.zoom * 100)}%`;
       } else {
+        isFitted = false;
         state.camX += e.deltaX / state.zoom;
         state.camY += e.deltaY / state.zoom;
       }
@@ -1368,26 +1404,14 @@ export function initWhiteboardStudio(onSendToLatex) {
     e.currentTarget.classList.toggle('active', state.showGrid);
     render();
   });
-  document.getElementById('wb-zoom-in').addEventListener('click', () => {
-    state.zoom = Math.min(3.5, state.zoom * 1.2);
-    zoomResetBtn.textContent = `${Math.round(state.zoom * 100)}%`;
-    render();
-  });
-  document.getElementById('wb-zoom-out').addEventListener('click', () => {
-    state.zoom = Math.max(0.2, state.zoom / 1.2);
-    zoomResetBtn.textContent = `${Math.round(state.zoom * 100)}%`;
-    render();
-  });
-  zoomResetBtn.addEventListener('click', () => {
-    state.zoom = 1;
-    zoomResetBtn.textContent = '100%';
-    render();
-  });
+  document.getElementById('wb-zoom-in').addEventListener('click', () => zoomAroundCenter(state.zoom * 1.2));
+  document.getElementById('wb-zoom-out').addEventListener('click', () => zoomAroundCenter(state.zoom / 1.2));
+  zoomResetBtn.addEventListener('click', () => zoomAroundCenter(1));
   document.getElementById('wb-zoom-fit').addEventListener('click', zoomToFit);
 
   document.getElementById('wb-fs-btn').addEventListener('click', () => {
     stage.classList.toggle('wb-fullscreen');
-    setTimeout(() => { resizeCanvas(); zoomToFit(); }, 50);
+    requestAnimationFrame(() => resizeCanvas());
   });
 
   document.getElementById('wb-clear-btn').addEventListener('click', () => {
@@ -1501,8 +1525,11 @@ export function initWhiteboardStudio(onSendToLatex) {
     if (e.key === ' ') { spaceDown = false; setTool(state.tool); }
   });
 
-  // Observe theme changes to repaint canvas immediately
+  // Observe theme changes & stage container size changes (Full Width <-> Standard, Sidebar toggle, Fullscreen)
   new MutationObserver(() => render()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => resizeCanvas()).observe(stage);
+  }
   window.addEventListener('resize', resizeCanvas, { passive: true });
 
   loadInitial();
