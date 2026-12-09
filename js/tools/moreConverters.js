@@ -871,7 +871,7 @@ export function buildExtraOfficePanesHtml() {
       </div>
       <textarea id="off-md-in" class="code-area" style="min-height:220px;" spellcheck="false"># Project Proposal
 
-Paste **Markdown** from Notion, GitHub, or AI chats to export a real formatted *Word .docx*, crisp vector PDF, or `.epub` e-book locally.
+Paste **Markdown** from Notion, GitHub, or AI chats to export a real formatted *Word .docx*, crisp vector PDF, or EPUB e-book locally.
 
 ## Milestones
 
