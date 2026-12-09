@@ -2642,7 +2642,7 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Apple-Inspired Infinite Whiteboard (#whiteboard): Sidebar Rail, Templates, Traffic Simulator & SVG Export',
+          name: 'Apple-Inspired Infinite Whiteboard (#whiteboard): Sidebar Rail, Draw.io Shapes, Connectors, Traffic Simulator & .drawio/SVG Export',
           fn: async () => {
             const { win, doc } = ctx;
             const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
@@ -2654,9 +2654,28 @@ function buildSuites(ctx) {
             wbRail.click();
             await waitFor(() => doc.getElementById('view-whiteboard')?.classList.contains('active'), 3000, 40, 'Whiteboard studio opened');
             assertEqual(doc.querySelectorAll('#wb-tool-dock [data-wb-tool]').length, 11, 'All 11 drawing tools mounted');
-            assertEqual(doc.querySelectorAll('#wb-tpl-list .wb-pop-item').length, 7, 'All 7 architecture templates mounted');
+            assertEqual(doc.querySelectorAll('#wb-tpl-list .wb-pop-item').length, 8, 'All 8 architecture templates mounted');
+            assertEqual(doc.querySelectorAll('#wb-shapes-grid .wb-shape-card').length, 8, 'All 8 draw.io diagram shapes mounted');
 
-            // 2. Traffic simulation math: healthy at 1,200 RPS, overloaded at 50,000 RPS, failover on kill
+            // 2. Open Shapes popover & quick-drop a Database Cylinder, toggle Snap-to-Grid & Connector Routing
+            doc.getElementById('wb-shapes-btn').click();
+            await pause(25);
+            assert(!doc.getElementById('wb-shapes-pop').classList.contains('hidden'), 'Shapes popover opened');
+            doc.querySelector('#wb-shapes-grid .wb-shape-card[data-wb-shape="cylinder"] .wb-shape-drop').click();
+            await pause(25);
+            assert(doc.getElementById('wb-shapes-pop').classList.contains('hidden'), 'Shapes popover closes after drop');
+            assert(doc.getElementById('wb-front-btn').style.display !== 'none', 'Layer controls appear for dropped shape');
+
+            doc.getElementById('wb-snap-btn').click();
+            assert(doc.getElementById('wb-snap-btn').classList.contains('active'), 'Snap-to-Grid toggles on');
+            doc.getElementById('wb-snap-btn').click();
+
+            doc.querySelector('#wb-style-bar [data-wb-route="curve"]').click();
+            assert(doc.querySelector('#wb-style-bar [data-wb-route="curve"]').classList.contains('active'), 'Curved connector routing toggles on');
+            doc.getElementById('wb-arrowhead-btn').click();
+            assertEqual(doc.getElementById('wb-arrowhead-btn').textContent.trim(), '↔', 'Arrowhead cycles to bidirectional');
+
+            // 3. Traffic simulation math with Actor/Cloud/Hexagon/VPC Frame/Cylinder template
             const els = wbData.BOARD_TEMPLATES[0].build();
             const simLow = wbData.runTrafficSimulation(els, 1200, new Set());
             assertEqual(simLow.overloaded.length, 0, 'Three-tier template healthy at 1,200 RPS');
@@ -2665,7 +2684,11 @@ function buildSuites(ctx) {
             const simKill = wbData.runTrafficSimulation(els, 2000, new Set(['n_app1']));
             assert(simKill.nodes.get('n_app1').status === 'down' && simKill.nodes.get('n_app2').rps > 0, 'Killing App Server #1 shifts load to App Server #2');
 
-            // 3. Toggle live Simulate HUD & export SVG
+            // 4. Native .drawio XML exporter validation
+            const drawioXml = wbData.exportBoardToDrawioXml(els, false);
+            assert(drawioXml.includes('<mxfile') && drawioXml.includes('shape=cylinder3') && drawioXml.includes('edgeStyle=orthogonalEdgeStyle'), '.drawio XML contains valid mxfile, cylinder3 & orthogonal edge styles');
+
+            // 5. Toggle live Simulate HUD & export SVG + .drawio
             doc.getElementById('wb-sim-btn').click();
             await pause(40);
             assert(!doc.getElementById('wb-sim-hud').classList.contains('hidden'), 'Traffic Simulator HUD opened');
@@ -2676,6 +2699,11 @@ function buildSuites(ctx) {
             doc.getElementById('wb-export-svg').click();
             const svgOut = await ctx.dl.waitForDownload(4000);
             assertEqual(svgOut.filename, 'sac-norad-whiteboard.svg', 'Exported Whiteboard SVG');
+
+            ctx.dl.clear();
+            doc.getElementById('wb-export-drawio').click();
+            const dioOut = await ctx.dl.waitForDownload(4000);
+            assertEqual(dioOut.filename, 'sac-norad-whiteboard.drawio', 'Exported native .drawio XML file');
           },
         },
         {
