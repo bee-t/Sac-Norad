@@ -2545,17 +2545,17 @@ function buildSuites(ctx) {
             assert(extractedPages.length >= 1 && extractedPages[0].lines.length >= 3, 'Extracted PDF layout lines');
 
             const docxBlob = await off.pdfPagesToDocxBlob(extractedPages);
-            const docxZip = await JSZip.loadAsync(await docxBlob.arrayBuffer());
+            const docxZip = await JSZip.loadAsync(new Uint8Array(await docxBlob.arrayBuffer()));
             const docXml = await docxZip.file('word/document.xml').async('string');
             assert(docXml.includes('Cloud Hosting') || docXml.includes('Q4 Budget'), 'PDF -> Word (.docx) contains document text');
 
             const xlsxBlob = await off.pdfPagesToXlsxBlob(extractedPages);
-            const xlsxZip = await JSZip.loadAsync(await xlsxBlob.arrayBuffer());
+            const xlsxZip = await JSZip.loadAsync(new Uint8Array(await xlsxBlob.arrayBuffer()));
             const sheet1Xml = await xlsxZip.file('xl/worksheets/sheet1.xml').async('string');
             assert(sheet1Xml.includes('Q4 Budget') || sheet1Xml.includes('Category'), 'PDF -> Excel (.xlsx) contains tabular cells');
 
             // 3. Roundtrip Word (.docx) -> Blocks -> Vector PDF & Markdown
-            const fakeDocxFile = new win.File([docxBlob], 'roundtrip.docx', {
+            const fakeDocxFile = new File([docxBlob], 'roundtrip.docx', {
               type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             });
             const docBlocks = await off.parseDocxToBlocks(fakeDocxFile);

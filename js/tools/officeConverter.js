@@ -106,7 +106,7 @@ function parseDelimitedText(text) {
 
 async function readXlsxOfflineFallback(arrayBuffer) {
   const JSZip = await ensureJsZip();
-  const zip = await JSZip.loadAsync(arrayBuffer);
+  const zip = await JSZip.loadAsync(new Uint8Array(arrayBuffer));
   const parser = new DOMParser();
   const shared = [];
   const ssFile = zip.file('xl/sharedStrings.xml');
@@ -394,7 +394,7 @@ export async function sheetsToPdfBytes(sheets, opts = {}) {
 // =========================================================================
 export async function parseDocxToBlocks(file) {
   const JSZip = await ensureJsZip();
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const zip = await JSZip.loadAsync(new Uint8Array(await file.arrayBuffer()));
   const docFile = zip.file('word/document.xml');
   if (!docFile) throw new Error('Invalid .docx file (missing word/document.xml)');
 
