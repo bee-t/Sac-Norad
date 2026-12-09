@@ -326,7 +326,7 @@ function buildSuites(ctx) {
             assert(rail.classList.contains('hidden'), 'Studio rail should be hidden on Overview');
             ctx.doc.querySelector('.nav-link[data-route="pdf-studio"]').click();
             assert(!rail.classList.contains('hidden'), 'Studio rail should appear inside studios');
-            assertEqual(rail.querySelectorAll('.rail-item').length, 15, 'Studio rail should list all 15 studios');
+            assertEqual(rail.querySelectorAll('.rail-item').length, 16, 'Studio rail should list all 16 studios');
             ctx.doc.getElementById('rail-toggle-btn').click();
             assert(rail.classList.contains('expanded'), 'Studio rail should expand on toggle');
             rail.querySelector('.rail-item[data-route="file-vault"]').click();
@@ -1997,7 +1997,7 @@ function buildSuites(ctx) {
             assertEqual(visiblePrivacy, 2, 'Privacy category filter should show 2 studios');
             ctx.doc.querySelector('#bento-filter .bento-filter-btn[data-cat="all"]').click();
             const visibleAll = ctx.doc.querySelectorAll('#studio-tools .bento-card:not(.bento-hidden)').length;
-            assertEqual(visibleAll, 15, 'All category filter should restore 15 studios');
+            assertEqual(visibleAll, 16, 'All category filter should restore 16 studios');
 
             // Test Keyboard Shortcuts modal opens on ? and closes on Escape
             const scModal = ctx.doc.getElementById('shortcuts-modal');
@@ -2642,15 +2642,17 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Apple-Inspired Infinite Whiteboard (#data-studio/board): Templates, Bound Connectors, Traffic Simulator & SVG Export',
+          name: 'Apple-Inspired Infinite Whiteboard (#whiteboard): Sidebar Rail, Templates, Traffic Simulator & SVG Export',
           fn: async () => {
             const { win, doc } = ctx;
             const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
             const wbData = await import('../tools/whiteboardData.js');
 
-            // 1. Open #data-studio/board deep link
-            win.location.hash = '#data-studio/board';
-            await waitFor(() => !doc.getElementById('data-pane-board')?.classList.contains('hidden'), 3000, 40, 'Whiteboard tab opened');
+            // 1. Open standalone #whiteboard via Sidebar Rail
+            const wbRail = doc.querySelector('#studio-rail .rail-item[data-route="whiteboard"]');
+            assert(Boolean(wbRail), 'Whiteboard item mounted in Sidebar Studio Rail');
+            wbRail.click();
+            await waitFor(() => doc.getElementById('view-whiteboard')?.classList.contains('active'), 3000, 40, 'Whiteboard studio opened');
             assertEqual(doc.querySelectorAll('#wb-tool-dock [data-wb-tool]').length, 11, 'All 11 drawing tools mounted');
             assertEqual(doc.querySelectorAll('#wb-tpl-list .wb-pop-item').length, 7, 'All 7 architecture templates mounted');
 

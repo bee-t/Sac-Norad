@@ -55,7 +55,6 @@ export const SUBTAB_MAPS = {
     md: 'data-tab-md',
     latex: 'data-tab-latex',
     diagram: 'data-tab-diagram',
-    board: 'data-tab-board',
   },
   'dev-studio': {
     codec: 'dev-tab-codec',
@@ -89,6 +88,7 @@ const STUDIO_LABELS = {
   'qr-studio': 'QR, Barcodes & Calc',
   'data-studio': 'Data Studio',
   'dev-studio': 'Dev Studio',
+  whiteboard: 'Whiteboard',
 };
 
 function isTestSandbox() {
@@ -342,6 +342,7 @@ function initPinnedAndCopyLink() {
     const WIDE_STUDIOS = {
       'data-studio': { id: 'data-width-toggle', key: 'sac-norad-latex-fullwidth-v1', cls: 'lx-fullwidth' },
       'dev-studio': { id: 'dev-width-toggle', key: 'sac-norad-dev-fullwidth-v1', cls: 'studio-fullwidth' },
+      whiteboard: { id: 'wb-width-toggle', key: 'sac-norad-wb-fullwidth-v1', cls: 'studio-fullwidth' },
       'pdf-reader': { id: 'reader-width-toggle', key: 'sac-norad-reader-fullwidth-v1', cls: 'studio-fullwidth' },
     };
     const wideCfg = WIDE_STUDIOS[route];

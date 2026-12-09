@@ -334,7 +334,7 @@ function buildWhiteboardHtml() {
 }
 
 export function initWhiteboardStudio(onSendToLatex) {
-  const host = document.getElementById('data-pane-board');
+  const host = document.getElementById('whiteboard-host') || document.getElementById('data-pane-board');
   if (!host) return null;
   host.innerHTML = buildWhiteboardHtml();
 
@@ -1483,9 +1483,10 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
   });
 
-  // Keyboard shortcuts scoped when Whiteboard tab is visible
+  // Keyboard shortcuts scoped when Whiteboard studio is active
   window.addEventListener('keydown', (e) => {
-    if (host.classList.contains('hidden')) return;
+    const viewEl = document.getElementById('view-whiteboard');
+    if (viewEl ? !viewEl.classList.contains('active') : host.classList.contains('hidden')) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase();
     if (e.key === ' ') { spaceDown = true; canvas.style.cursor = 'grab'; return; }
@@ -1506,13 +1507,19 @@ export function initWhiteboardStudio(onSendToLatex) {
 
   loadInitial();
 
+  const onShow = () => {
+    setTimeout(() => {
+      resizeCanvas();
+      if (state.camX === 0 && state.camY === 0 && state.zoom === 1) zoomToFit();
+    }, 35);
+  };
+
+  window.addEventListener('sac-norad:route', (e) => {
+    if (e.detail?.route === 'whiteboard') onShow();
+  });
+
   return {
-    onShow() {
-      setTimeout(() => {
-        resizeCanvas();
-        if (state.camX === 0 && state.camY === 0 && state.zoom === 1) zoomToFit();
-      }, 30);
-    },
+    onShow,
     toggleSim,
     getState: () => ({ count: state.elements.length, simActive: state.simActive, simResult: state.simResult }),
   };

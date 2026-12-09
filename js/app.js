@@ -19,6 +19,7 @@ import { initRedactStudio } from './tools/redactStudio.js';
 import { initFileVault } from './tools/fileVault.js';
 import { initDataStudio } from './tools/dataStudio.js';
 import { initDevStudio } from './tools/devStudio.js';
+import { initWhiteboardStudio } from './tools/whiteboardStudio.js';
 import { initPdfReader } from './tools/pdfReader.js';
 import { initImageOptimizer } from './tools/imageOptimizer.js';
 import { initAudioStudio } from './tools/audioStudio.js';
@@ -43,6 +44,7 @@ const ROUTE_TITLES = {
   'ocr-studio': 'OCR Studio (Image & Searchable PDF OCR) — Sac-Norad',
   'data-studio': 'Data Studio (JSON, CSV Charts, Bank Cashflow, Markdown & LaTeX IDE) — Sac-Norad',
   'dev-studio': 'Dev Studio (134+ Dev, Visual CSS/SVG & Text Tools) — Sac-Norad',
+  whiteboard: 'Freeform Whiteboard & System Design Simulator — Sac-Norad',
   'qr-studio': 'QR, Barcodes, Calculators & Student Tools — Sac-Norad',
   contact: 'Contact — Sac-Norad',
 };
@@ -365,6 +367,7 @@ function initStudioBreadcrumbs() {
     'qr-studio': 'Media',
     'data-studio': 'Data & Dev',
     'dev-studio': 'Data & Dev',
+    whiteboard: 'Data & Dev',
     contact: 'About',
   };
 
@@ -453,6 +456,12 @@ document.addEventListener('DOMContentLoaded', () => {
   initAudioStudio();
   initDataStudio();
   initDevStudio();
+  initWhiteboardStudio((imgName, dataUrl) => {
+    navigate('data-studio', true, 'latex');
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('sac-norad:insert-latex-figure', { detail: { imgName, dataUrl } }));
+    }, 50);
+  });
   initQrStudio();
   initOcrStudio();
   initInvoiceStudio();

@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=82" />
+  <link rel="stylesheet" href="./css/styles.css?v=83" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=82"></script>
+  <script type="module" src="./js/app.js?v=83"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -191,6 +191,10 @@
             <button type="button" class="nav-link nav-drop-item" data-route="dev-studio" role="menuitem">
               <span class="nav-drop-title">Dev Studio</span>
               <span class="nav-drop-sub">130+ dev tools, visual CSS/SVG &amp; fancy text</span>
+            </button>
+            <button type="button" class="nav-link nav-drop-item" data-route="whiteboard" role="menuitem">
+              <span class="nav-drop-title">Whiteboard</span>
+              <span class="nav-drop-sub">Infinite canvas, shapes, sticky notes &amp; traffic sim</span>
             </button>
           </div>
         </div>
@@ -609,6 +613,27 @@
               </div>
               <div class="bento-footer">
                 <span>Open Dev Studio</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="whiteboard" data-cat="data-dev">
+              <div>
+                <div class="bento-icon green">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="14" rx="2"/>
+                    <path d="M8 20h8M12 18v2"/>
+                    <path d="M7 13l3-3 2.5 2.5L17 8"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">Design &amp; Architecture</div>
+                <h3 class="bento-title">Whiteboard</h3>
+                <p class="bento-desc">
+                  Apple-style infinite canvas with bound arrows, sticky notes, architecture templates, live RPS traffic simulation &amp; SVG/PNG export.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open Whiteboard</span>
                 <span class="bento-arrow">→</span>
               </div>
             </button>
@@ -2417,7 +2442,7 @@
           <p class="tool-subtitle">Format &amp; validate JSON/YAML, convert CSV ↔ JSON, compare diffs, write Markdown, and typeset LaTeX math locally.</p>
         </div>
 
-        <div class="comp-tabs-wrap" style="max-width:980px;">
+        <div class="comp-tabs-wrap" style="max-width:860px;">
           <div class="segmented data-segmented">
             <button type="button" id="data-tab-json" class="active">JSON &amp; YAML</button>
             <button type="button" id="data-tab-csv">CSV ↔ JSON</button>
@@ -2425,7 +2450,6 @@
             <button type="button" id="data-tab-md">Markdown Studio</button>
             <button type="button" id="data-tab-latex">LaTeX Studio</button>
             <button type="button" id="data-tab-diagram">Diagrams</button>
-            <button type="button" id="data-tab-board">Whiteboard</button>
           </div>
         </div>
 
@@ -2667,9 +2691,20 @@ Upload local photos via \textbf{↑ Up} and include them with \verb|\includegrap
             </div>
           </div>
         </div>
+      </div>
+    </section>
 
-        <!-- TAB 7: Apple-Inspired Infinite Freeform Whiteboard & System Design Simulator -->
-        <div id="data-pane-board" class="hidden"></div>
+    <!-- ====================================================================
+         VIEW: Freeform Whiteboard & System Design Simulator (#whiteboard)
+         ==================================================================== -->
+    <section id="view-whiteboard" class="view">
+      <div class="container workspace">
+        <div class="tool-header" style="margin-bottom:14px;">
+          <div class="tool-eyebrow">Data &amp; Dev</div>
+          <h1 class="tool-title">Whiteboard</h1>
+          <p class="tool-subtitle">Infinite local canvas for diagrams, sticky notes &amp; system architecture — simulate live RPS traffic &amp; node failover with zero uploads.</p>
+        </div>
+        <div id="whiteboard-host"></div>
       </div>
     </section>
 

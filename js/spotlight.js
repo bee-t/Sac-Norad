@@ -702,7 +702,7 @@ const COMMANDS = [
     kicker: 'Data & Dev',
     keywords: 'whiteboard drawer freeform canvas draw sketch excalidraw miro system design simulate traffic rps failover sticky notes',
     action: (nav) => {
-      nav('data-studio', true, 'board');
+      nav('whiteboard');
     },
   },
   {
