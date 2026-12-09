@@ -1061,22 +1061,46 @@ export function initWhiteboardStudio(onSendToLatex) {
     ctx.fillStyle = dark ? '#0b0b0e' : '#f5f5f7';
     ctx.fillRect(0, 0, W, H);
 
-    // Infinite dot grid
+    // Infinite dot grid (aligned to 20px Snap-to-Grid with subtle 100px major dots)
     if (state.showGrid) {
-      const step = state.zoom < 0.5 ? 48 : 24;
+      const step = state.zoom < 0.45 ? GRID_SNAP * 2 : GRID_SNAP;
+      const majorStep = step * 5;
       const sx0 = Math.floor(state.camX / step) * step;
       const sy0 = Math.floor(state.camY / step) * step;
       const endX = state.camX + W / state.zoom;
       const endY = state.camY + H / state.zoom;
-      ctx.fillStyle = dark ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.12)';
-      const r = Math.max(0.8, Math.min(1.5, state.zoom));
+      const minorR = Math.max(1.15, Math.min(1.85, 1.35 * Math.sqrt(state.zoom)));
+      const majorR = Math.max(1.65, Math.min(2.6, 2.0 * Math.sqrt(state.zoom)));
+
+      // Minor dots
+      ctx.fillStyle = dark ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.22)';
+      ctx.beginPath();
       for (let gx = sx0; gx <= endX; gx += step) {
         const px = (gx - state.camX) * state.zoom;
+        const isMajorX = Math.round(gx) % majorStep === 0;
         for (let gy = sy0; gy <= endY; gy += step) {
+          if (isMajorX && Math.round(gy) % majorStep === 0) continue;
           const py = (gy - state.camY) * state.zoom;
-          ctx.fillRect(px - r * 0.5, py - r * 0.5, r, r);
+          ctx.moveTo(px + minorR, py);
+          ctx.arc(px, py, minorR, 0, Math.PI * 2);
         }
       }
+      ctx.fill();
+
+      // Major intersection dots (every 5 grid steps)
+      ctx.fillStyle = dark ? 'rgba(255,255,255,0.40)' : 'rgba(15,23,42,0.38)';
+      ctx.beginPath();
+      const msx0 = Math.floor(state.camX / majorStep) * majorStep;
+      const msy0 = Math.floor(state.camY / majorStep) * majorStep;
+      for (let gx = msx0; gx <= endX; gx += majorStep) {
+        const px = (gx - state.camX) * state.zoom;
+        for (let gy = msy0; gy <= endY; gy += majorStep) {
+          const py = (gy - state.camY) * state.zoom;
+          ctx.moveTo(px + majorR, py);
+          ctx.arc(px, py, majorR, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
     }
 
     // World transform
