@@ -55,6 +55,7 @@ export const SUBTAB_MAPS = {
     md: 'data-tab-md',
     latex: 'data-tab-latex',
     diagram: 'data-tab-diagram',
+    board: 'data-tab-board',
   },
   'dev-studio': {
     codec: 'dev-tab-codec',

@@ -696,6 +696,16 @@ const COMMANDS = [
     },
   },
   {
+    id: 'data-whiteboard',
+    title: 'Freeform Whiteboard & System Design Simulator (Infinite Canvas)',
+    desc: 'Apple-style infinite canvas with shapes, bound arrows, sticky notes, AWS templates & live RPS traffic simulation',
+    kicker: 'Data & Dev',
+    keywords: 'whiteboard drawer freeform canvas draw sketch excalidraw miro system design simulate traffic rps failover sticky notes',
+    action: (nav) => {
+      nav('data-studio', true, 'board');
+    },
+  },
+  {
     id: 'recipe-safe-id',
     title: 'Recipe: Safe ID Share (Redact → Strip EXIF → Compress <2 MB)',
     desc: 'Step 1: Permanently black out sensitive ID numbers in Redact Studio, then chain straight to Compress Studio',

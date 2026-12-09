@@ -2642,6 +2642,41 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'Apple-Inspired Infinite Whiteboard (#data-studio/board): Templates, Bound Connectors, Traffic Simulator & SVG Export',
+          fn: async () => {
+            const { win, doc } = ctx;
+            const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+            const wbData = await import('../tools/whiteboardData.js');
+
+            // 1. Open #data-studio/board deep link
+            win.location.hash = '#data-studio/board';
+            await waitFor(() => !doc.getElementById('data-pane-board')?.classList.contains('hidden'), 3000, 40, 'Whiteboard tab opened');
+            assertEqual(doc.querySelectorAll('#wb-tool-dock [data-wb-tool]').length, 11, 'All 11 drawing tools mounted');
+            assertEqual(doc.querySelectorAll('#wb-tpl-list .wb-pop-item').length, 7, 'All 7 architecture templates mounted');
+
+            // 2. Traffic simulation math: healthy at 1,200 RPS, overloaded at 50,000 RPS, failover on kill
+            const els = wbData.BOARD_TEMPLATES[0].build();
+            const simLow = wbData.runTrafficSimulation(els, 1200, new Set());
+            assertEqual(simLow.overloaded.length, 0, 'Three-tier template healthy at 1,200 RPS');
+            const simHigh = wbData.runTrafficSimulation(els, 50000, new Set());
+            assert(simHigh.overloaded.length >= 1, 'Three-tier template flags bottleneck at 50,000 RPS');
+            const simKill = wbData.runTrafficSimulation(els, 2000, new Set(['n_app1']));
+            assert(simKill.nodes.get('n_app1').status === 'down' && simKill.nodes.get('n_app2').rps > 0, 'Killing App Server #1 shifts load to App Server #2');
+
+            // 3. Toggle live Simulate HUD & export SVG
+            doc.getElementById('wb-sim-btn').click();
+            await pause(40);
+            assert(!doc.getElementById('wb-sim-hud').classList.contains('hidden'), 'Traffic Simulator HUD opened');
+            assert((doc.getElementById('wb-sim-stats')?.textContent || '').length > 10, 'Traffic Simulator renders live stats');
+            doc.getElementById('wb-sim-btn').click(); // turn off loop cleanly
+
+            ctx.dl.clear();
+            doc.getElementById('wb-export-svg').click();
+            const svgOut = await ctx.dl.waitForDownload(4000);
+            assertEqual(svgOut.filename, 'sac-norad-whiteboard.svg', 'Exported Whiteboard SVG');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

@@ -8,6 +8,7 @@ import { initLatexImporter } from './latexImporter.js';
 import { renderLatexDocument } from './latexRenderer.js';
 import { initLatexWorkspace } from './latexWorkspace.js';
 import { initDiagramStudio } from './diagramStudio.js';
+import { initWhiteboardStudio } from './whiteboardStudio.js';
 
 function sortKeysDeep(val) {
   if (Array.isArray(val)) return val.map(sortKeysDeep);
@@ -408,12 +409,15 @@ export function initDataStudio() {
   const tabMd = document.getElementById('data-tab-md');
   const tabLatex = document.getElementById('data-tab-latex');
   const tabDiagram = document.getElementById('data-tab-diagram');
+  const tabBoard = document.getElementById('data-tab-board');
   const paneJson = document.getElementById('data-pane-json');
   const paneCsv = document.getElementById('data-pane-csv');
   const paneDiff = document.getElementById('data-pane-diff');
   const paneMd = document.getElementById('data-pane-md');
   const paneLatex = document.getElementById('data-pane-latex');
   const paneDiagram = document.getElementById('data-pane-diagram');
+  const paneBoard = document.getElementById('data-pane-board');
+  let wbApi = null;
 
   function setTab(name) {
     tabJson.classList.toggle('active', name === 'json');
@@ -422,13 +426,16 @@ export function initDataStudio() {
     if (tabMd) tabMd.classList.toggle('active', name === 'md');
     if (tabLatex) tabLatex.classList.toggle('active', name === 'latex');
     if (tabDiagram) tabDiagram.classList.toggle('active', name === 'diagram');
+    if (tabBoard) tabBoard.classList.toggle('active', name === 'board');
     paneJson.classList.toggle('hidden', name !== 'json');
     paneCsv.classList.toggle('hidden', name !== 'csv');
     paneDiff.classList.toggle('hidden', name !== 'diff');
     if (paneMd) paneMd.classList.toggle('hidden', name !== 'md');
     if (paneLatex) paneLatex.classList.toggle('hidden', name !== 'latex');
     if (paneDiagram) paneDiagram.classList.toggle('hidden', name !== 'diagram');
+    if (paneBoard) paneBoard.classList.toggle('hidden', name !== 'board');
     if (name === 'latex') syncLatex();
+    if (name === 'board') wbApi?.onShow();
   }
 
   tabJson.addEventListener('click', () => setTab('json'));
@@ -437,6 +444,7 @@ export function initDataStudio() {
   if (tabMd) tabMd.addEventListener('click', () => setTab('md'));
   if (tabLatex) tabLatex.addEventListener('click', () => setTab('latex'));
   if (tabDiagram) tabDiagram.addEventListener('click', () => setTab('diagram'));
+  if (tabBoard) tabBoard.addEventListener('click', () => setTab('board'));
 
   // =========================================================================
   // TAB 1: JSON Formatter & Validator
@@ -851,7 +859,7 @@ export function initDataStudio() {
   }
   initLatexIde(latexInput, latexPreview, syncLatex);
   latexWs = initLatexWorkspace(latexInput, syncLatex);
-  initDiagramStudio((imgName, dataUrl) => {
+  const sendFigureToLatex = (imgName, dataUrl) => {
     if (latexWs) {
       latexWs.addImage(imgName, dataUrl);
       const val = latexInput.value;
@@ -867,7 +875,9 @@ export function initDataStudio() {
     setTab('latex');
     syncLatex();
     showToast(`Inserted ${imgName} into LaTeX IDE`);
-  });
+  };
+  initDiagramStudio(sendFigureToLatex);
+  wbApi = initWhiteboardStudio(sendFigureToLatex);
   initLatexImporter(
     (tex) => {
       if (!latexInput) return;

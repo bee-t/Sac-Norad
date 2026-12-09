@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=81" />
+  <link rel="stylesheet" href="./css/styles.css?v=82" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -85,7 +85,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=81"></script>
+  <script type="module" src="./js/app.js?v=82"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -2417,7 +2417,7 @@
           <p class="tool-subtitle">Format &amp; validate JSON/YAML, convert CSV ↔ JSON, compare diffs, write Markdown, and typeset LaTeX math locally.</p>
         </div>
 
-        <div class="comp-tabs-wrap" style="max-width:860px;">
+        <div class="comp-tabs-wrap" style="max-width:980px;">
           <div class="segmented data-segmented">
             <button type="button" id="data-tab-json" class="active">JSON &amp; YAML</button>
             <button type="button" id="data-tab-csv">CSV ↔ JSON</button>
@@ -2425,6 +2425,7 @@
             <button type="button" id="data-tab-md">Markdown Studio</button>
             <button type="button" id="data-tab-latex">LaTeX Studio</button>
             <button type="button" id="data-tab-diagram">Diagrams</button>
+            <button type="button" id="data-tab-board">Whiteboard</button>
           </div>
         </div>
 
@@ -2666,6 +2667,9 @@ Upload local photos via \textbf{↑ Up} and include them with \verb|\includegrap
             </div>
           </div>
         </div>
+
+        <!-- TAB 7: Apple-Inspired Infinite Freeform Whiteboard & System Design Simulator -->
+        <div id="data-pane-board" class="hidden"></div>
       </div>
     </section>
 
