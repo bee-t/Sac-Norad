@@ -1,4 +1,5 @@
 import { downloadBlob, ensurePdfLib, formatBytes, loadPdfJs, showToast, trackEvent } from '../utils.js';
+import { initOfficeConverter } from './officeConverter.js';
 
 function pdfSafe(str) {
   return String(str || '').replace(/[^\x20-\x7E]/g, ' ');
@@ -197,14 +198,18 @@ Paste meeting notes, agreements, or plain-text documents here to generate a cris
 
 export function initPdfStudioPro(getSharedDoc) {
   const host = document.getElementById('pdf-pro-host');
-  if (!host) return;
+  if (!host) return null;
   host.innerHTML = buildPdfProHtml();
+
+  let setTabRef = null;
+  const office = initOfficeConverter(getSharedDoc, () => setTabRef?.('office'));
 
   const tabs = {
     org: [document.getElementById('pdf-tab-org'), document.getElementById('pdf-pane-org')],
     inspect: [document.getElementById('pdf-tab-inspect'), document.getElementById('pdf-pane-inspect')],
     stamp: [document.getElementById('pdf-tab-stamp'), document.getElementById('pdf-pane-stamp')],
     layout: [document.getElementById('pdf-tab-layout'), document.getElementById('pdf-pane-layout')],
+    office: [document.getElementById('pdf-tab-office'), document.getElementById('pdf-pane-office')],
   };
 
   let inspDoc = null; // { name, bytes }
@@ -234,6 +239,7 @@ export function initPdfStudioPro(getSharedDoc) {
     }
   }
 
+  setTabRef = setTab;
   Object.entries(tabs).forEach(([k, [btn]]) => {
     if (btn) btn.addEventListener('click', () => setTab(k));
   });
@@ -707,4 +713,6 @@ export function initPdfStudioPro(getSharedDoc) {
     downloadBlob(new Blob([out], { type: 'application/pdf' }), 'sac-norad-text.pdf');
     trackEvent('pdf_pro_text_to_pdf');
   });
+
+  return { setTab, office };
 }

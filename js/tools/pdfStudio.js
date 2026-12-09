@@ -348,7 +348,17 @@ export function initPdfStudio() {
   if (chainSignBtn) chainSignBtn.addEventListener('click', () => sendToTool('pdf-sign', chainSignBtn));
   if (chainReaderBtn) chainReaderBtn.addEventListener('click', () => sendToTool('pdf-reader', chainReaderBtn));
 
-  registerToolLoader('pdf-studio', (files) => addPdfFiles(files));
+  let proApi = null;
+  registerToolLoader('pdf-studio', (files, opts = {}) => {
+    const f0 = files?.[0];
+    const isOffice =
+      opts?.tab === 'office' ||
+      (f0 && /\.(xlsx|xls|docx|html|htm)$/i.test(f0.name || ''));
+    if (isOffice && proApi?.office) {
+      return proApi.office.handleHandoff(files, opts);
+    }
+    return addPdfFiles(files);
+  });
 
   exportSplitBtn.addEventListener('click', async () => {
     const selected = pages.filter((p) => p.selected);
@@ -499,7 +509,7 @@ export function initPdfStudio() {
     });
   }
 
-  initPdfStudioPro(() => {
+  proApi = initPdfStudioPro(() => {
     const first = sourceDocs.values().next().value;
     return first ? { name: first.name, bytes: first.bytes } : null;
   });

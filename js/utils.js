@@ -43,6 +43,11 @@ export const CDN_LIBS = {
     integrity: 'sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL',
     ready: () => typeof window.heic2any === 'function',
   },
+  sheetJs: {
+    url: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+    integrity: 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw',
+    ready: () => Boolean(window.XLSX?.read),
+  },
 };
 
 function loadScriptVerified(lib) {
@@ -95,6 +100,11 @@ export async function ensureTesseract() {
 export async function ensureHeic2Any() {
   await loadScriptVerified(CDN_LIBS.heic2any);
   return window.heic2any;
+}
+
+export async function ensureSheetJs() {
+  await loadScriptVerified(CDN_LIBS.sheetJs);
+  return window.XLSX;
 }
 
 let katexCssLoaded = false;

@@ -15,6 +15,7 @@ export const SUBTAB_MAPS = {
     inspect: 'pdf-tab-inspect',
     stamp: 'pdf-tab-stamp',
     layout: 'pdf-tab-layout',
+    office: 'pdf-tab-office',
   },
   'image-optimizer': {
     opt: 'img-tab-opt',

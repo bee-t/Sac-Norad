@@ -55,6 +55,54 @@ const COMMANDS = [
     },
   },
   {
+    id: 'office-excel-to-pdf',
+    title: 'Excel (.xlsx / .xls / .csv) → PDF Converter',
+    desc: 'Convert multi-sheet spreadsheets locally to clean A4/Letter vector PDF, CSV, or JSON',
+    kicker: 'Documents',
+    keywords: 'xlsx xls excel spreadsheet csv to pdf convert table landscape portrait sheet',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-office')?.click();
+      document.querySelector('#off-mode-bar [data-off-mode="excel"]')?.click();
+    },
+  },
+  {
+    id: 'office-word-to-pdf',
+    title: 'Word (.docx) → PDF, Markdown & Text Converter',
+    desc: 'Convert Word .docx headings, lists, tables & images to crisp local PDF or Markdown',
+    kicker: 'Documents',
+    keywords: 'word docx to pdf markdown txt convert document offline local',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-office')?.click();
+      document.querySelector('#off-mode-bar [data-off-mode="word"]')?.click();
+    },
+  },
+  {
+    id: 'office-pdf-to-word-excel',
+    title: 'PDF → Word (.docx) & PDF → Excel (.xlsx)',
+    desc: 'Reconstruct editable Word documents or aligned Excel tables from PDF text layers locally',
+    kicker: 'Documents',
+    keywords: 'pdf to word docx pdf to excel xlsx extract table convert editable',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-office')?.click();
+      document.querySelector('#off-mode-bar [data-off-mode="pdf2off"]')?.click();
+    },
+  },
+  {
+    id: 'office-html-to-pdf',
+    title: 'HTML → PDF Converter (Sandboxed Local Preview)',
+    desc: 'Paste or drop .html pages/receipts and export clean A4/Letter PDF completely offline',
+    kicker: 'Documents',
+    keywords: 'html webpage htm to pdf convert print receipt report offline',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-office')?.click();
+      document.querySelector('#off-mode-bar [data-off-mode="html"]')?.click();
+    },
+  },
+  {
     id: 'file-vault',
     title: 'File Vault — AES-256 Encrypt & Decrypt',
     desc: 'Lock any file with a password (.sacvault) + generate strong passphrases locally',
@@ -1315,11 +1363,39 @@ export function initSpotlightAndUniversalDrop(navigate) {
       files.length === 1 && (files[0].name.toLowerCase().endsWith('.zip') || files[0].type.includes('zip'));
     const singleVault =
       files.length === 1 && files[0].name.toLowerCase().endsWith('.sacvault');
+    const singleOfficeSpreadsheet =
+      files.length === 1 && /\.(xlsx|xls)$/i.test(files[0].name);
+    const singleHtml =
+      files.length === 1 && /\.(html|htm)$/i.test(files[0].name);
+    const singleDocx =
+      files.length === 1 && /\.docx$/i.test(files[0].name);
     const singleData =
-      files.length === 1 && /\.(json|csv|md|markdown|yaml|yml|tex|latex|bib|docx)$/i.test(files[0].name);
+      files.length === 1 && /\.(json|csv|md|markdown|yaml|yml|tex|latex|bib)$/i.test(files[0].name);
 
     if (singleVault) {
       handoffFiles('file-vault', files, source, { tab: 'unlock' });
+      return;
+    }
+
+    if (singleOfficeSpreadsheet || singleHtml) {
+      handoffFiles('pdf-studio', files, source, { tab: 'office' });
+      return;
+    }
+
+    if (singleDocx) {
+      const f = files[0];
+      showQuickPick(f.name, `Word (.docx) · ${formatBytes(f.size)} — choose conversion`, [
+        {
+          label: 'Word (.docx) → PDF / Markdown (Office Converter)',
+          desc: 'Export clean A4/Letter PDF, Markdown, or plain text locally',
+          onSelect: () => handoffFiles('pdf-studio', [f], source, { tab: 'office', mode: 'word' }),
+        },
+        {
+          label: 'Word (.docx) → LaTeX IDE (.tex)',
+          desc: 'Convert headings, tables & OMML equations into editable LaTeX',
+          onSelect: () => handoffFiles('data-studio', [f], source),
+        },
+      ]);
       return;
     }
 
@@ -1370,6 +1446,11 @@ export function initSpotlightAndUniversalDrop(navigate) {
           label: 'Merge, Split or Reorder Pages',
           desc: 'Open in PDF Studio to pick ranges, rotate, or split pages',
           onSelect: () => handoffFiles('pdf-studio', [f], source),
+        },
+        {
+          label: 'PDF → Word (.docx) or Excel (.xlsx)',
+          desc: 'Extract editable Word paragraphs or aligned Excel spreadsheet tables locally',
+          onSelect: () => handoffFiles('pdf-studio', [f], source, { tab: 'office', mode: 'pdf2off' }),
         },
         {
           label: 'OCR → Searchable PDF & Text',

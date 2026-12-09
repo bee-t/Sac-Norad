@@ -2517,6 +2517,75 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'Office Converter: Excel/CSV → PDF, Word (.docx) → PDF/MD, PDF → Word/Excel & HTML → PDF',
+          fn: async () => {
+            const { win, doc } = ctx;
+            const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+            const off = await import('../tools/officeConverter.js');
+            const utils = await import('../utils.js');
+            const JSZip = await utils.ensureJsZip();
+
+            assert(utils.CDN_LIBS.sheetJs?.integrity?.startsWith('sha384-'), 'SheetJS pinned with SHA-384 SRI');
+
+            // 1. Open #pdf-studio/office & run Sample Budget Excel -> Vector PDF
+            win.location.hash = '#pdf-studio/office';
+            await waitFor(() => !doc.getElementById('pdf-pane-office')?.classList.contains('hidden'), 3000, 40, 'Office Converter tab opened');
+            doc.getElementById('off-xl-demo').click();
+            await pause(30);
+            ctx.dl.clear();
+            doc.getElementById('off-xl-pdf').click();
+            const xlPdf = await ctx.dl.waitForDownload(5000);
+            assertEqual(xlPdf.filename, 'sample-budget.pdf', 'Excel -> PDF downloaded');
+            const xlBytes = new Uint8Array(await xlPdf.blob.arrayBuffer());
+            assert(new TextDecoder('latin1').decode(xlBytes.slice(0, 5)) === '%PDF-', 'Valid %PDF- header from Excel');
+            assert(!doc.getElementById('off-chain-bar').classList.contains('hidden'), 'RAM chaining bar revealed');
+
+            // 2. Roundtrip PDF -> Word (.docx) & PDF -> Excel (.xlsx) from generated vector PDF
+            const extractedPages = await off.extractPdfLayout(xlBytes);
+            assert(extractedPages.length >= 1 && extractedPages[0].lines.length >= 3, 'Extracted PDF layout lines');
+
+            const docxBlob = await off.pdfPagesToDocxBlob(extractedPages);
+            const docxZip = await JSZip.loadAsync(await docxBlob.arrayBuffer());
+            const docXml = await docxZip.file('word/document.xml').async('string');
+            assert(docXml.includes('Cloud Hosting') || docXml.includes('Q4 Budget'), 'PDF -> Word (.docx) contains document text');
+
+            const xlsxBlob = await off.pdfPagesToXlsxBlob(extractedPages);
+            const xlsxZip = await JSZip.loadAsync(await xlsxBlob.arrayBuffer());
+            const sheet1Xml = await xlsxZip.file('xl/worksheets/sheet1.xml').async('string');
+            assert(sheet1Xml.includes('Q4 Budget') || sheet1Xml.includes('Category'), 'PDF -> Excel (.xlsx) contains tabular cells');
+
+            // 3. Roundtrip Word (.docx) -> Blocks -> Vector PDF & Markdown
+            const fakeDocxFile = new win.File([docxBlob], 'roundtrip.docx', {
+              type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            });
+            const docBlocks = await off.parseDocxToBlocks(fakeDocxFile);
+            assert(docBlocks.length >= 2, 'Parsed blocks back from .docx');
+            const md = off.blocksToMarkdown(docBlocks);
+            assert(md.length > 20, 'Word -> Markdown conversion');
+            const docPdfBytes = await off.blocksToPdfBytes(docBlocks, { docTitle: 'roundtrip' });
+            assert(new TextDecoder('latin1').decode(docPdfBytes.slice(0, 5)) === '%PDF-', 'Word (.docx) -> Vector PDF');
+
+            // 4. HTML -> Vector PDF
+            doc.querySelector('#off-mode-bar [data-off-mode="html"]').click();
+            await pause(20);
+            ctx.dl.clear();
+            doc.getElementById('off-html-pdf').click();
+            const htmlPdf = await ctx.dl.waitForDownload(5000);
+            assertEqual(htmlPdf.filename, 'webpage.pdf', 'HTML -> PDF downloaded');
+
+            // 5. Spotlight surfaces Excel -> PDF
+            doc.getElementById('spotlight-trigger').click();
+            const spIn = doc.getElementById('spotlight-input');
+            spIn.value = 'xlsx to pdf';
+            spIn.dispatchEvent(new win.Event('input', { bubbles: true }));
+            const spHit = Array.from(doc.querySelectorAll('#spotlight-list .spotlight-item')).find((el) =>
+              el.textContent.includes('Excel (.xlsx / .xls / .csv)')
+            );
+            assert(Boolean(spHit), 'Spotlight surfaces Excel -> PDF converter');
+            doc.getElementById('spotlight-close')?.click();
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(
