@@ -100,7 +100,7 @@ function applyLang(lang, persist = true) {
     } catch {}
   }
 
-  document.querySelectorAll('.ftir-lang-btn').forEach((btn) => {
+  document.querySelectorAll('.ftir-lang-btn[data-lang]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.lang === state.lang);
   });
 
@@ -983,7 +983,7 @@ async function handleExport(mode) {
 
 function bindEvents() {
   // Language switcher
-  document.querySelectorAll('.ftir-lang-btn').forEach((btn) => {
+  document.querySelectorAll('.ftir-lang-btn[data-lang]').forEach((btn) => {
     btn.addEventListener('click', () => applyLang(btn.dataset.lang, true));
   });
 
@@ -1095,13 +1095,13 @@ function bindEvents() {
   // Analyze button
   document.getElementById('analyze-btn').addEventListener('click', runAnalysis);
 
-  // Result tabs
-  document.querySelectorAll('.ftir-tab').forEach((tabBtn) => {
+  // Result tabs (scoped strictly to FTIR tabs so TGA tabs stay independent)
+  document.querySelectorAll('#ftir-shell .ftir-tab[data-tab]').forEach((tabBtn) => {
     tabBtn.addEventListener('click', () => {
       const target = tabBtn.dataset.tab;
       state.activeTab = target;
-      document.querySelectorAll('.ftir-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
-      document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === target));
+      document.querySelectorAll('#ftir-shell .ftir-tab[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
+      document.querySelectorAll('#ftir-shell .tab-pane[data-pane]').forEach((p) => p.classList.toggle('active', p.dataset.pane === target));
       // Rerender canvas charts when becoming visible so dimensions are exact
       requestAnimationFrame(() => {
         if (target === 'spectra') state.plots.spectra?.rerender();
