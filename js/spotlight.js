@@ -103,6 +103,66 @@ const COMMANDS = [
     },
   },
   {
+    id: 'office-md-to-word',
+    title: 'Markdown (.md) → Word (.docx), PDF & EPUB',
+    desc: 'Turn Markdown from Notion, GitHub, or AI chats into real formatted Word .docx, PDF or .epub locally',
+    kicker: 'Documents',
+    keywords: 'markdown md to word docx pdf epub convert chatgpt claude notion github offline',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-office')?.click();
+      document.querySelector('#off-mode-bar [data-off-mode="md2doc"]')?.click();
+    },
+  },
+  {
+    id: 'office-data-to-excel',
+    title: 'CSV / TSV / JSON → Formatted Excel (.xlsx)',
+    desc: 'Convert CSV or JSON arrays into styled UTF-8 .xlsx workbooks with frozen navy headers locally',
+    kicker: 'Documents',
+    keywords: 'csv json tsv to excel xlsx spreadsheet workbook convert table offline',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-office')?.click();
+      document.querySelector('#off-mode-bar [data-off-mode="data2xl"]')?.click();
+    },
+  },
+  {
+    id: 'office-epub-converter',
+    title: 'EPUB E-Book ↔ PDF, Markdown & Text',
+    desc: 'Extract DRM-free .epub chapters to PDF/Markdown or package Markdown into an .epub e-book',
+    kicker: 'Documents',
+    keywords: 'epub ebook kindle kobo to pdf markdown txt convert book offline',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-office')?.click();
+      document.querySelector('#off-mode-bar [data-off-mode="epub"]')?.click();
+    },
+  },
+  {
+    id: 'office-eml-vcf',
+    title: 'Email (.eml) → PDF & Contacts (.vcf vCard) → Excel / CSV',
+    desc: 'Archive .eml emails to clean PDFs or export phone .vcf vCard contacts to Excel & CSV locally',
+    kicker: 'Documents',
+    keywords: 'eml email to pdf archive vcf vcard contacts to csv excel xlsx iphone outlook offline',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-office')?.click();
+      document.querySelector('#off-mode-bar [data-off-mode="eml"]')?.click();
+    },
+  },
+  {
+    id: 'office-svg-to-png',
+    title: 'SVG → High-DPI PNG / JPG / WebP (1× / 2× / 4×)',
+    desc: 'Rasterize one or more .svg vector logos & diagrams at crisp Retina scale or custom pixel width',
+    kicker: 'Images',
+    keywords: 'svg to png jpg webp rasterize vector logo icon retina 2x 4x batch zip offline',
+    action: (nav) => {
+      nav('pdf-studio');
+      document.getElementById('pdf-tab-office')?.click();
+      document.querySelector('#off-mode-bar [data-off-mode="svg"]')?.click();
+    },
+  },
+  {
     id: 'file-vault',
     title: 'File Vault — AES-256 Encrypt & Decrypt',
     desc: 'Lock any file with a password (.sacvault) + generate strong passphrases locally',
@@ -1367,6 +1427,9 @@ export function initSpotlightAndUniversalDrop(navigate) {
       files.length === 1 && /\.(xlsx|xls)$/i.test(files[0].name);
     const singleHtml =
       files.length === 1 && /\.(html|htm)$/i.test(files[0].name);
+    const singleExtraOffice =
+      files.length === 1 && /\.(epub|eml|vcf|vcard)$/i.test(files[0].name);
+    const allSvg = files.every((f) => /\.svg$/i.test(f.name) || f.type === 'image/svg+xml');
     const singleDocx =
       files.length === 1 && /\.docx$/i.test(files[0].name);
     const singleData =
@@ -1377,8 +1440,13 @@ export function initSpotlightAndUniversalDrop(navigate) {
       return;
     }
 
-    if (singleOfficeSpreadsheet || singleHtml) {
+    if (singleOfficeSpreadsheet || singleHtml || singleExtraOffice) {
       handoffFiles('pdf-studio', files, source, { tab: 'office' });
+      return;
+    }
+
+    if (allSvg) {
+      handoffFiles('pdf-studio', files, source, { tab: 'office', mode: 'svg' });
       return;
     }
 

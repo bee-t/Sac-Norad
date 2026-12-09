@@ -2586,6 +2586,62 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'Extended Local Converters: MD → Word/EPUB, JSON/CSV → Excel, EPUB ↔ PDF, EML → PDF, vCard → XLSX & SVG → 2× PNG',
+          fn: async () => {
+            const { win, doc } = ctx;
+            const mc = await import('../tools/moreConverters.js');
+            const utils = await import('../utils.js');
+            const JSZip = await utils.ensureJsZip();
+
+            // 1. Markdown -> Word (.docx) & EPUB -> Parse Roundtrip
+            const mdSample = '# Chapter One\n\nHello **Sac-Norad** *local* world.\n\n| Key | Val |\n| --- | --- |\n| Speed | Fast |\n';
+            const mdBlocks = mc.parseMarkdownToBlocks(mdSample);
+            assert(mdBlocks.some((b) => b.type === 'heading') && mdBlocks.some((b) => b.type === 'table'), 'Parsed Markdown heading & table');
+
+            const docxBlob = await mc.blocksToDocxBlob(mdBlocks, 'TestDoc');
+            const docxZip = await JSZip.loadAsync(new Uint8Array(await docxBlob.arrayBuffer()));
+            const docXml = await docxZip.file('word/document.xml').async('string');
+            assert(docXml.includes('Heading1') && docXml.includes('<w:b/>') && docXml.includes('<w:tbl>'), 'Markdown -> .docx includes styles, bold & table');
+
+            const epubBlob = await mc.blocksToEpubBlob(mdBlocks, { title: 'Local Handbook' });
+            const epubFile = new File([epubBlob], 'handbook.epub', { type: 'application/epub+zip' });
+            const parsedEpub = await mc.parseEpubToBlocks(epubFile);
+            assertEqual(parsedEpub.title, 'Local Handbook', 'EPUB roundtrip title preserved');
+            assert(parsedEpub.blocks.some((b) => (b.text || '').includes('Chapter One')), 'EPUB roundtrip content preserved');
+
+            // 2. JSON -> Styled Excel (.xlsx)
+            const sheets = mc.parseDataTextToSheets('[{"Name":"Ada","Grant":18500},{"Name":"Alan","Grant":19800}]', 'Grants');
+            const xlBlob = await mc.tablesToStyledXlsxBlob(sheets);
+            const xlZip = await JSZip.loadAsync(new Uint8Array(await xlBlob.arrayBuffer()));
+            const s1 = await xlZip.file('xl/worksheets/sheet1.xml').async('string');
+            assert(s1.includes('<v>18500</v>') && s1.includes('autoFilter'), 'JSON -> Styled .xlsx writes numeric cells & autoFilter');
+
+            // 3. Email (.eml) -> Archive PDF
+            const rawEml = 'From: alice@example.com\r\nTo: bob@example.com\r\nDate: Wed, 9 Dec 2026 12:00:00 +0100\r\nSubject: Visa Confirmation\r\n\r\nHello Bob,\r\n\r\nYour application is approved.\r\n';
+            const eml = mc.parseEmlText(rawEml);
+            assertEqual(eml.subject, 'Visa Confirmation', 'Parsed EML subject');
+            const emlPdf = await mc.emlToPdfBytes(eml);
+            assert(new TextDecoder('latin1').decode(emlPdf.slice(0, 5)) === '%PDF-', 'EML -> Archive PDF valid header');
+
+            // 4. vCard (.vcf) -> Spreadsheet rows
+            const rawVcf = 'BEGIN:VCARD\nVERSION:3.0\nFN:Sac Norad\nORG:Local Studio\nTEL:+358401234567\nEMAIL:hi@sac-norad.net\nEND:VCARD\n';
+            const vcfRows = mc.parseVcfText(rawVcf);
+            assertEqual(vcfRows.length, 2, 'Parsed 1 vCard contact + header');
+            assertEqual(vcfRows[1][0], 'Sac Norad', 'vCard FN parsed');
+            assertEqual(vcfRows[1][4], 'hi@sac-norad.net', 'vCard EMAIL parsed');
+
+            // 5. SVG -> 2x Retina PNG
+            const svgStr = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><rect width="100" height="50" fill="#0071e3"/></svg>';
+            const raster = await mc.rasterizeSvgText(svgStr, { scale: 2, format: 'image/png' });
+            assertEqual(raster.width, 200, 'SVG 2x width');
+            assertEqual(raster.height, 100, 'SVG 2x height');
+            assert(raster.blob && raster.blob.size > 100, 'SVG -> PNG blob generated');
+
+            // 6. All 9 converter mode buttons mounted inside #off-mode-bar
+            assertEqual(doc.querySelectorAll('#off-mode-bar [data-off-mode]').length, 9, 'All 9 Office Converter modes mounted');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

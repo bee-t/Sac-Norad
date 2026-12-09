@@ -19,6 +19,11 @@ import {
   trackEvent,
 } from '../utils.js';
 import { handoffFile } from '../handoff.js';
+import {
+  buildExtraOfficeButtonsHtml,
+  buildExtraOfficePanesHtml,
+  initExtraConverters,
+} from './moreConverters.js';
 
 function escHtml(s) {
   return String(s ?? '')
@@ -1023,11 +1028,12 @@ function buildOfficeHtml() {
         <h2 class="panel-title" style="margin:0;">Local Office &amp; Format Converter</h2>
         <div class="grid-meta">100% browser-local conversion — Excel, Word, HTML &amp; PDF stay in RAM with zero uploads.</div>
       </div>
-      <div class="segmented" id="off-mode-bar" style="width:auto;">
+      <div class="segmented" id="off-mode-bar" style="width:100%;flex-wrap:wrap;gap:4px;margin-top:8px;">
         <button type="button" class="active" data-off-mode="excel">Excel → PDF</button>
         <button type="button" data-off-mode="word">Word (.docx) → PDF</button>
         <button type="button" data-off-mode="pdf2off">PDF → Word / Excel</button>
         <button type="button" data-off-mode="html">HTML → PDF</button>
+        ${buildExtraOfficeButtonsHtml()}
       </div>
     </div>
 
@@ -1155,6 +1161,8 @@ function buildOfficeHtml() {
       </div>
     </div>
 
+    ${buildExtraOfficePanesHtml()}
+
     <!-- Shared RAM Chaining Strip after any PDF conversion -->
     <div id="off-chain-bar" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
       <span id="off-chain-label" class="badge badge-success">✓ PDF Ready in RAM</span>
@@ -1178,6 +1186,7 @@ export function initOfficeConverter(getSharedDoc, onOpenOfficeTab) {
     pdf2off: document.getElementById('off-pane-pdf2off'),
     html: document.getElementById('off-pane-html'),
   };
+  let extraApi = null;
 
   let xlSheets = [];
   let xlSelected = new Set();
@@ -1553,6 +1562,9 @@ export function initOfficeConverter(getSharedDoc, onOpenOfficeTab) {
     openPrintView(htmlName, htmlIn.value, false);
   });
 
+  extraApi = initExtraConverters({ setLastPdf, sheetsToPdfBytes });
+  Object.assign(panes, extraApi.extraPanes);
+
   async function handleHandoff(files, opts = {}) {
     onOpenOfficeTab?.();
     const f = files?.[0];
@@ -1560,6 +1572,7 @@ export function initOfficeConverter(getSharedDoc, onOpenOfficeTab) {
       if (opts.mode) setMode(opts.mode);
       return;
     }
+    if (await extraApi.handleExtraHandoff(files, setMode)) return;
     const lower = (f.name || '').toLowerCase();
     if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv') || lower.endsWith('.tsv')) {
       setMode('excel');

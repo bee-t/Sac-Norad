@@ -353,7 +353,7 @@ export function initPdfStudio() {
     const f0 = files?.[0];
     const isOffice =
       opts?.tab === 'office' ||
-      (f0 && /\.(xlsx|xls|docx|html|htm)$/i.test(f0.name || ''));
+      (f0 && /\.(xlsx|xls|docx|html|htm|epub|eml|vcf|vcard|svg)$/i.test(f0.name || ''));
     if (isOffice && proApi?.office) {
       return proApi.office.handleHandoff(files, opts);
     }
