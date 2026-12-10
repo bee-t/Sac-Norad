@@ -2713,6 +2713,21 @@ function buildSuites(ctx) {
             doc.getElementById('wb-export-drawio').click();
             const dioOut = await ctx.dl.waitForDownload(4000);
             assertEqual(dioOut.filename, 'sac-norad-whiteboard.drawio', 'Exported native .drawio XML file');
+
+            // 6. Live Simulation 60fps MP4 Video Recording (start -> record frames -> stop & download)
+            const mp4Btn = doc.getElementById('wb-export-mp4');
+            assert(Boolean(mp4Btn) && Boolean(doc.getElementById('wb-sim-rec')), 'MP4 recording controls mounted');
+            ctx.dl.clear();
+            mp4Btn.click();
+            await pause(550);
+            assert(mp4Btn.classList.contains('recording'), 'MP4 button enters live recording state');
+            mp4Btn.click();
+            const vidOut = await ctx.dl.waitForDownload(5000);
+            assert(/^sac-norad-simulation\.(mp4|webm)$/.test(vidOut.filename), `Exported simulation video (${vidOut.filename})`);
+            assert(vidOut.blob && vidOut.blob.size > 0, `Simulation video non-empty (${vidOut.blob?.size || 0} B)`);
+            if (doc.getElementById('wb-sim-btn').classList.contains('active')) {
+              doc.getElementById('wb-sim-btn').click(); // turn off sim loop cleanly
+            }
           },
         },
         {

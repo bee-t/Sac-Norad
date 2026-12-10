@@ -7545,6 +7545,48 @@ body.lx-resizing * {
 [data-theme='dark'] .wb-sim-bad { color: #ff453a; }
 .wb-sim-hint { font-size: 11px; color: var(--text-tertiary); line-height: 1.35; }
 
+.wb-sim-rec-row {
+  display: flex;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.wb-sim-rec-btn {
+  width: 100%;
+  appearance: none;
+  border: 1px solid color-mix(in srgb, #ef4444 35%, var(--border-card));
+  background: color-mix(in srgb, #ef4444 10%, var(--bg-subtle));
+  color: #dc2626;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 650;
+  height: 32px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+[data-theme='dark'] .wb-sim-rec-btn { color: #ff453a; }
+.wb-sim-rec-btn:hover {
+  background: color-mix(in srgb, #ef4444 18%, var(--bg-subtle));
+}
+
+.wb-mp4-btn.recording,
+.wb-sim-rec-btn.recording {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+  animation: wbRecPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes wbRecPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+}
+
 @media (max-width: 780px) {
   .wb-stage { height: 70vh; min-height: 480px; }
   .wb-bottom-left { display: none; }

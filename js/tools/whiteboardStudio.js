@@ -765,6 +765,7 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-export-png" class="wb-label-btn" title="Export 2× Retina PNG">PNG</button>
     <button type="button" id="wb-export-svg" class="wb-label-btn" title="Export Vector SVG">SVG</button>
     <button type="button" id="wb-export-drawio" class="wb-label-btn" title="Export native .drawio XML (opens in app.diagrams.net)">.drawio</button>
+    <button type="button" id="wb-export-mp4" class="wb-label-btn wb-mp4-btn" title="Record live Traffic Simulation as 60fps MP4 video (click again to stop &amp; save)">MP4</button>
     <button type="button" id="wb-to-latex" class="wb-label-btn" title="Insert Board Figure into LaTeX IDE">→ LaTeX</button>
     <span class="wb-sep"></span>
     <button type="button" id="wb-save-json" class="wb-icon-btn" title="Save Board (.json)">↓</button>
@@ -811,6 +812,9 @@ function buildWhiteboardHtml() {
     </label>
     <input id="wb-sim-rps" class="range" type="range" min="100" max="50000" step="100" value="1200" />
     <div id="wb-sim-stats" class="wb-sim-stats"></div>
+    <div class="wb-sim-rec-row">
+      <button type="button" id="wb-sim-rec" class="wb-sim-rec-btn" title="Record live simulation at 60fps (H.264 MP4)">⏺ Record MP4</button>
+    </div>
     <div class="wb-sim-hint">Tip: Click any service box on the board to simulate an outage (kill / revive node).</div>
   </div>
 
@@ -903,6 +907,8 @@ export function initWhiteboardStudio(onSendToLatex) {
   const cbRoute = document.getElementById('wb-cb-route');
   const cbLabel = document.getElementById('wb-cb-label');
   const cbReset = document.getElementById('wb-cb-reset');
+  const exportMp4Btn = document.getElementById('wb-export-mp4');
+  const simRecBtn = document.getElementById('wb-sim-rec');
 
   const state = {
     elements: [],
@@ -939,6 +945,7 @@ export function initWhiteboardStudio(onSendToLatex) {
   let hoverShapeId = null;
   let hoverPort = null;
   let hoverConnHandle = null;
+  let recSession = null;
 
   function snapVal(v) {
     return state.snapToGrid ? Math.round(v / GRID_SNAP) * GRID_SNAP : v;
@@ -1039,8 +1046,9 @@ export function initWhiteboardStudio(onSendToLatex) {
     const prevW = lastStageW;
     const prevH = lastStageH;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
+    // Keep even pixel dimensions for crisp H.264 MP4 MediaRecorder compatibility
+    canvas.width = Math.max(2, Math.round(rect.width * dpr) & ~1);
+    canvas.height = Math.max(2, Math.round(rect.height * dpr) & ~1);
     canvas.style.width = `${rect.width}px`;
     canvas.style.height = `${rect.height}px`;
     canvas.__dpr = dpr;
@@ -1749,6 +1757,42 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
 
     ctx.restore(); // world
+
+    // Subtle presentation-ready Simulation status badge burned into canvas ONLY while recording MP4
+    if (recSession && state.simActive && state.simResult) {
+      const r = state.simResult;
+      const downCnt = state.deadIds.size;
+      const statusText = r.overloaded.length
+        ? `${r.overloaded.length} Overloaded`
+        : downCnt
+          ? `${downCnt} Node${downCnt > 1 ? 's' : ''} Down · Failover`
+          : 'All Healthy';
+      const dotCol = r.overloaded.length ? '#ff453a' : downCnt ? '#ff9f0a' : '#30d158';
+      const label = `⚡ ${state.simRps.toLocaleString()} RPS  ·  ${statusText}`;
+      ctx.save();
+      ctx.font = `650 12.5px ${FONT_UI}`;
+      const tw = ctx.measureText(label).width;
+      const pw = tw + 34;
+      const ph = 30;
+      const px = W - pw - 18;
+      const py = H - ph - 18;
+      drawRoundedRectPath(ctx, px, py, pw, ph, 15);
+      ctx.fillStyle = dark ? 'rgba(22,22,28,0.88)' : 'rgba(255,255,255,0.92)';
+      ctx.fill();
+      ctx.strokeStyle = dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.10)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(px + 14, py + ph / 2, 4, 0, Math.PI * 2);
+      ctx.fillStyle = dotCol;
+      ctx.fill();
+      ctx.fillStyle = dark ? '#f5f5f7' : '#1d1d1f';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, px + 24, py + ph / 2 + 0.5);
+      ctx.restore();
+    }
+
     ctx.restore(); // dpr
 
     syncConnectorBar(selEl, selConnPath);
@@ -1757,7 +1801,7 @@ export function initWhiteboardStudio(onSendToLatex) {
   function startSimLoop() {
     if (simRaf) return;
     const loop = (ts) => {
-      if (!state.simActive) { simRaf = null; return; }
+      if (!state.simActive && !recSession) { simRaf = null; return; }
       render(ts);
       simRaf = requestAnimationFrame(loop);
     };
@@ -2832,6 +2876,127 @@ export function initWhiteboardStudio(onSendToLatex) {
     showToast('Exported .drawio XML — opens directly in app.diagrams.net');
     trackEvent('whiteboard_export_drawio');
   });
+
+  // 60fps MP4 Simulation Video Recorder (100% browser-local via Canvas MediaRecorder)
+  function pickBestVideoMime() {
+    const candidates = [
+      { mime: 'video/mp4;codecs=avc1.640028', ext: 'mp4', label: 'MP4 (H.264)' },
+      { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4', label: 'MP4 (H.264)' },
+      { mime: 'video/mp4', ext: 'mp4', label: 'MP4' },
+      { mime: 'video/webm;codecs=vp9', ext: 'webm', label: 'WebM (VP9)' },
+      { mime: 'video/webm;codecs=vp8', ext: 'webm', label: 'WebM' },
+      { mime: 'video/webm', ext: 'webm', label: 'WebM' },
+    ];
+    if (typeof window.MediaRecorder === 'function') {
+      for (const c of candidates) {
+        try {
+          if (MediaRecorder.isTypeSupported(c.mime)) return c;
+        } catch {}
+      }
+    }
+    return { mime: '', ext: 'webm', label: 'Video' };
+  }
+
+  function updateRecButtons() {
+    if (!recSession) {
+      exportMp4Btn.classList.remove('recording');
+      exportMp4Btn.textContent = 'MP4';
+      simRecBtn.classList.remove('recording');
+      simRecBtn.textContent = '⏺ Record MP4';
+      return;
+    }
+    const sec = Math.max(0, Math.floor((performance.now() - recSession.startedAt) / 1000));
+    const mm = Math.floor(sec / 60);
+    const ss = String(sec % 60).padStart(2, '0');
+    exportMp4Btn.classList.add('recording');
+    exportMp4Btn.textContent = `⏹ ${mm}:${ss}`;
+    simRecBtn.classList.add('recording');
+    simRecBtn.textContent = `⏹ Stop & Save (${mm}:${ss})`;
+  }
+
+  function stopMp4Recording() {
+    if (!recSession) return;
+    const sess = recSession;
+    clearInterval(sess.timer);
+    clearTimeout(sess.maxTimer);
+    if (sess.recorder && sess.recorder.state !== 'inactive') {
+      try { sess.recorder.stop(); } catch {}
+    } else {
+      recSession = null;
+      updateRecButtons();
+    }
+  }
+
+  function toggleMp4Recording() {
+    if (recSession) {
+      stopMp4Recording();
+      return;
+    }
+    if (typeof canvas.captureStream !== 'function' || typeof window.MediaRecorder !== 'function') {
+      showToast('Canvas video recording is not supported in this browser');
+      return;
+    }
+    // Auto-start Live Traffic Simulation so traffic packets & metrics animate cleanly
+    if (!state.simActive) toggleSim(true);
+    state.selectedId = null;
+    syncSelectionUi();
+
+    const fmt = pickBestVideoMime();
+    const stream = canvas.captureStream(60);
+    const opts = { videoBitsPerSecond: 6000000 };
+    if (fmt.mime) opts.mimeType = fmt.mime;
+
+    let recorder;
+    try {
+      recorder = new MediaRecorder(stream, opts);
+    } catch {
+      try {
+        recorder = new MediaRecorder(stream);
+      } catch {
+        showToast('Could not start local video recorder');
+        return;
+      }
+    }
+
+    const chunks = [];
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    recorder.onstop = () => {
+      try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+      const blobType = recorder.mimeType || fmt.mime || 'video/mp4';
+      const outExt = blobType.includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type: blobType });
+      recSession = null;
+      updateRecButtons();
+      render();
+      if (blob.size > 0) {
+        downloadBlob(blob, `sac-norad-simulation.${outExt}`);
+        showToast(`Saved ${outExt.toUpperCase()} simulation video (${(blob.size / 1024 / 1024).toFixed(2)} MB)`);
+        trackEvent('whiteboard_export_mp4', { ext: outExt });
+      }
+    };
+
+    recSession = {
+      recorder,
+      startedAt: performance.now(),
+      timer: setInterval(updateRecButtons, 300),
+      maxTimer: setTimeout(() => {
+        if (recSession) {
+          showToast('60s recording limit reached — saving video');
+          stopMp4Recording();
+        }
+      }, 60000),
+    };
+
+    recorder.start(250);
+    startSimLoop();
+    updateRecButtons();
+    showToast(`Recording 60fps ${fmt.label} — adjust RPS or kill nodes, then click ⏹ to save`);
+  }
+
+  exportMp4Btn.addEventListener('click', toggleMp4Recording);
+  simRecBtn.addEventListener('click', toggleMp4Recording);
 
   document.getElementById('wb-to-latex').addEventListener('click', async () => {
     if (!onSendToLatex) return;
