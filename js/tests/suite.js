@@ -2693,6 +2693,15 @@ function buildSuites(ctx) {
             doc.getElementById('wb-arrowhead-btn').click();
             assertEqual(doc.getElementById('wb-arrowhead-btn').textContent.trim(), '↔', 'Arrowhead cycles to bidirectional');
 
+            // 2b. Sticky Note Inspector (6 pastel note colours, 4 text sizes, opacity)
+            doc.querySelector('#wb-tool-dock [data-wb-tool="sticky"]').click();
+            await pause(20);
+            assert(!doc.getElementById('wb-sticky-panel').classList.contains('hidden'), 'Sticky Note Inspector opens when Note tool is active');
+            assertEqual(doc.querySelectorAll('#wb-sticky-swatches .wb-sticky-swatch').length, 6, '6 pastel sticky note colours mounted');
+            doc.querySelector('#wb-sticky-swatches .wb-sticky-swatch[data-wb-sticky-color="mint"]').click();
+            assert(doc.querySelector('#wb-sticky-swatches .wb-sticky-swatch[data-wb-sticky-color="mint"]').classList.contains('active'), 'Sticky note colour switches to Mint');
+            doc.querySelector('#wb-tool-dock [data-wb-tool="select"]').click();
+
             // 3. Traffic simulation math with Actor/Cloud/Hexagon/VPC Frame/Cylinder template
             const els = wbData.BOARD_TEMPLATES[0].build();
             const simLow = wbData.runTrafficSimulation(els, 1200, new Set());

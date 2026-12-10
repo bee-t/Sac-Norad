@@ -12,11 +12,12 @@ export const WB_COLORS = [
 ];
 
 export const STICKY_COLORS = [
-  { id: 'yellow', bg: '#fef08a', border: '#eab308', text: '#422006' },
-  { id: 'sky', bg: '#bae6fd', border: '#0284c7', text: '#082f49' },
-  { id: 'mint', bg: '#bbf7d0', border: '#16a34a', text: '#052e16' },
-  { id: 'lavender', bg: '#e9d5ff', border: '#9333ea', text: '#3b0764' },
-  { id: 'peach', bg: '#fed7aa', border: '#ea580c', text: '#431407' },
+  { id: 'yellow', label: 'Butter Yellow', bg: '#fef08a', border: '#eab308', text: '#422006' },
+  { id: 'peach', label: 'Warm Rose', bg: '#fecaca', border: '#ef4444', text: '#450a0a' },
+  { id: 'sky', label: 'Sky Blue', bg: '#bae6fd', border: '#0284c7', text: '#082f49' },
+  { id: 'mint', label: 'Fresh Mint', bg: '#bbf7d0', border: '#16a34a', text: '#052e16' },
+  { id: 'lavender', label: 'Soft Lavender', bg: '#e9d5ff', border: '#9333ea', text: '#3b0764' },
+  { id: 'cloud', label: 'Paper Gray', bg: '#e5e7eb', border: '#9ca3af', text: '#1f2937' },
 ];
 
 export const SYSTEM_PROMPTS = [

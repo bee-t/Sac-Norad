@@ -7209,6 +7209,97 @@ body.lx-resizing * {
   font-size: 14px;
 }
 
+/* Contextual Sticky Note Inspector Card (Note Colour, Text Size, Opacity) */
+.wb-sticky-panel {
+  position: absolute;
+  top: 118px;
+  left: 14px;
+  z-index: 26;
+  width: 214px;
+  padding: 13px 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border: 1px solid var(--border-card);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wb-sp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wb-sp-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.wb-sp-label strong {
+  color: var(--text-primary);
+  font-weight: 650;
+}
+
+.wb-sticky-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.wb-sticky-swatch {
+  appearance: none;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 7px;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.wb-sticky-swatch:hover { transform: scale(1.08); }
+.wb-sticky-swatch.active {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 4px var(--accent);
+}
+
+.wb-sticky-sizes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.wb-sticky-size-btn {
+  appearance: none;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.wb-sticky-size-btn:hover { background: var(--bg-pill); }
+.wb-sticky-size-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
 .wb-tool-dock {
   bottom: 14px;
   left: 50%;

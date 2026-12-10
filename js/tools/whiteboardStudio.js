@@ -636,7 +636,8 @@ function renderShapeSvgParts(el, col, dark) {
     out.push(`<path d="M ${el.x} ${el.y + hdrH} L ${el.x + el.w} ${el.y + hdrH}" stroke="${col.stroke}" stroke-opacity="0.45" stroke-width="1.4"/>`);
   } else if (el.type === 'sticky') {
     const st = resolveSticky(el.stickyColor);
-    out.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="10" fill="${st.bg}" stroke="${st.border}" stroke-width="1.4"/>`);
+    const op = el.opacity != null && el.opacity < 1 ? ` opacity="${el.opacity.toFixed(2)}"` : '';
+    out.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="10" fill="${st.bg}" stroke="${st.border}" stroke-width="1.4"${op}/>`);
   } else if (el.type === 'pen' && el.points?.length > 1) {
     const d = el.points.map(([px, py], i) => `${i === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${py.toFixed(1)}`).join(' ');
     out.push(`<path d="${d}" fill="none" stroke="${col.stroke}" stroke-width="${el.strokeWidth || 2.5}" stroke-linecap="round" stroke-linejoin="round"/>`);
@@ -661,9 +662,12 @@ function renderShapeSvgParts(el, col, dark) {
       const cx = el.type === 'sticky' ? el.x + 14 : el.x + (el.w || 120) / 2;
       const anchor = el.type === 'sticky' || el.type === 'text' ? 'start' : 'middle';
       const yOffset = el.type === 'cylinder' ? 8 : el.type === 'cloud' ? 6 : 0;
-      const baseY = el.type === 'sticky' ? el.y + 26 : el.type === 'text' ? el.y + 20 : el.y + (el.h || 60) / 2 + yOffset - ((lines.length - 1) * 18) / 2 + 5;
+      const fs = el.type === 'sticky' ? (el.fontSize || 13) : el.type === 'text' ? 16 : 13.5;
+      const lh = Math.round(fs * 1.38);
+      const baseY = el.type === 'sticky' ? el.y + 14 + fs : el.type === 'text' ? el.y + 20 : el.y + (el.h || 60) / 2 + yOffset - ((lines.length - 1) * lh) / 2 + 5;
+      const op = el.type === 'sticky' && el.opacity != null && el.opacity < 1 ? ` opacity="${el.opacity.toFixed(2)}"` : '';
       lines.forEach((ln, li) => {
-        out.push(`<text x="${(el.type === 'text' ? el.x : cx).toFixed(1)}" y="${(baseY + li * 18).toFixed(1)}" text-anchor="${anchor}" font-family="Inter, sans-serif" font-size="${el.type === 'text' ? 16 : 13.5}" font-weight="${li === 0 ? 600 : 400}" fill="${tCol}">${escXml(ln)}</text>`);
+        out.push(`<text x="${(el.type === 'text' ? el.x : cx).toFixed(1)}" y="${(baseY + li * lh).toFixed(1)}" text-anchor="${anchor}" font-family="Inter, sans-serif" font-size="${fs}" font-weight="${li === 0 ? 600 : 400}" fill="${tCol}"${op}>${escXml(ln)}</text>`);
       });
     }
   }
@@ -866,6 +870,27 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-del-btn" class="wb-mini-pill wb-danger" style="display:none;" title="Delete (Del)">Del</button>
   </div>
 
+  <!-- Contextual Sticky Note Inspector Card (Note Colour, Text Size, Opacity) -->
+  <div id="wb-sticky-panel" class="wb-sticky-panel hidden">
+    <div class="wb-sp-section">
+      <div class="wb-sp-label">Note colour</div>
+      <div id="wb-sticky-swatches" class="wb-sticky-swatches"></div>
+    </div>
+    <div class="wb-sp-section">
+      <div class="wb-sp-label">Text size</div>
+      <div class="wb-sticky-sizes">
+        <button type="button" class="wb-sticky-size-btn" data-wb-sfs="11.5" style="font-size:11px;" title="Small text">A</button>
+        <button type="button" class="wb-sticky-size-btn active" data-wb-sfs="13" style="font-size:13.5px;" title="Medium text">A</button>
+        <button type="button" class="wb-sticky-size-btn" data-wb-sfs="15.5" style="font-size:16px;" title="Large text">A</button>
+        <button type="button" class="wb-sticky-size-btn" data-wb-sfs="19" style="font-size:19px;" title="Extra large text">A</button>
+      </div>
+    </div>
+    <div class="wb-sp-section">
+      <div class="wb-sp-label"><span>Opacity</span><strong id="wb-sticky-op-val" class="tabular">100%</strong></div>
+      <input id="wb-sticky-opacity" class="range" type="range" min="25" max="100" step="5" value="100" />
+    </div>
+  </div>
+
   <!-- Floating Contextual Connector Quick-Bar (appears above selected arrow/line) -->
   <div id="wb-conn-bar" class="wb-pill wb-conn-bar hidden">
     <button type="button" id="wb-cb-dash" class="wb-icon-btn" title="Toggle Dashed Line">╌</button>
@@ -956,6 +981,10 @@ export function initWhiteboardStudio(onSendToLatex) {
   const cbReset = document.getElementById('wb-cb-reset');
   const exportMp4Btn = document.getElementById('wb-export-mp4');
   const simRecBtn = document.getElementById('wb-sim-rec');
+  const stickyPanel = document.getElementById('wb-sticky-panel');
+  const stickySwatchesHost = document.getElementById('wb-sticky-swatches');
+  const stickyOpacityInput = document.getElementById('wb-sticky-opacity');
+  const stickyOpacityVal = document.getElementById('wb-sticky-op-val');
 
   const state = {
     elements: [],
@@ -964,6 +993,8 @@ export function initWhiteboardStudio(onSendToLatex) {
     tool: 'select',
     color: 'blue',
     stickyColor: 'yellow',
+    stickyFontSize: 13,
+    stickyOpacity: 1,
     strokeWidth: 2,
     dashed: false,
     filled: true,
@@ -1149,6 +1180,28 @@ export function initWhiteboardStudio(onSendToLatex) {
       document.querySelectorAll('#wb-style-bar [data-wb-route]').forEach((b) => b.classList.toggle('active', b.dataset.wbRoute === state.routing));
       arrowHeadBtn.textContent = arrowHeadGlyph(state.arrowHead);
     }
+
+    syncStickyPanelUi();
+  }
+
+  function syncStickyPanelUi() {
+    const selStickies = getSelectedElements().filter((e) => e.type === 'sticky');
+    const showPanel = !state.simActive && (state.tool === 'sticky' || selStickies.length > 0);
+    stickyPanel.classList.toggle('hidden', !showPanel);
+    if (!showPanel) return;
+    const ref = selStickies[0];
+    const activeCol = ref ? (ref.stickyColor || 'yellow') : state.stickyColor;
+    const activeFs = ref ? (ref.fontSize || 13) : state.stickyFontSize;
+    const activeOp = ref ? (ref.opacity ?? 1) : state.stickyOpacity;
+    stickySwatchesHost.querySelectorAll('.wb-sticky-swatch').forEach((b) => {
+      b.classList.toggle('active', b.dataset.wbStickyColor === activeCol);
+    });
+    stickyPanel.querySelectorAll('[data-wb-sfs]').forEach((b) => {
+      b.classList.toggle('active', Math.abs(Number(b.dataset.wbSfs) - activeFs) < 0.2);
+    });
+    const pct = Math.round(activeOp * 100);
+    stickyOpacityInput.value = String(pct);
+    stickyOpacityVal.textContent = `${pct}%`;
   }
 
   function worldToScreen(wx, wy) {
@@ -1597,6 +1650,8 @@ export function initWhiteboardStudio(onSendToLatex) {
         }
       } else if (el.type === 'sticky') {
         const st = resolveSticky(el.stickyColor);
+        const op = el.opacity != null ? Math.max(0.2, Math.min(1, el.opacity)) : 1;
+        ctx.globalAlpha = op;
         ctx.shadowColor = dark ? 'rgba(0,0,0,0.48)' : 'rgba(0,0,0,0.13)';
         ctx.shadowBlur = 16;
         ctx.shadowOffsetY = 6;
@@ -1615,7 +1670,7 @@ export function initWhiteboardStudio(onSendToLatex) {
         ctx.fillStyle = 'rgba(0,0,0,0.08)';
         ctx.fill();
         if (el.text && el.id !== editingId) {
-          drawWrappedText(ctx, el.text, el.x, el.y, el.w, el.h, 'left', st.text, 13, false);
+          drawWrappedText(ctx, el.text, el.x, el.y, el.w, el.h, 'left', st.text, el.fontSize || 13, false);
         }
       } else if (el.type === 'text') {
         if (el.text && el.id !== editingId) {
@@ -2085,6 +2140,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     shapesBtn.textContent = isExtraShape ? `⊞ ${SHAPE_BY_ID.get(tool).name}` : '⊞ Shapes';
     canvas.style.cursor =
       tool === 'pan' ? 'grab' : tool === 'select' ? 'default' : tool === 'eraser' ? 'cell' : 'crosshair';
+    syncStickyPanelUi();
   }
 
   function openInlineEditor(el) {
@@ -2443,7 +2499,20 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
 
     if (state.tool === 'sticky') {
-      const el = { id: uid(), type: 'sticky', x: snapVal(pt.x - 95), y: snapVal(pt.y - 60), w: 195, h: 120, text: 'Sticky note…', stickyColor: state.stickyColor, color: 'ink', filled: true };
+      const el = {
+        id: uid(),
+        type: 'sticky',
+        x: snapVal(pt.x - 95),
+        y: snapVal(pt.y - 60),
+        w: 195,
+        h: 120,
+        text: 'Sticky note…',
+        stickyColor: state.stickyColor,
+        fontSize: state.stickyFontSize,
+        opacity: state.stickyOpacity,
+        color: 'ink',
+        filled: true,
+      };
       state.elements.push(el);
       selectSingle(el.id);
       syncSelectionUi();
@@ -2896,14 +2965,74 @@ export function initWhiteboardStudio(onSendToLatex) {
     b.addEventListener('click', () => {
       state.color = c.id;
       swHost.querySelectorAll('.wb-swatch').forEach((x) => x.classList.toggle('active', x === b));
+      const stickyFallbackMap = { ink: 'cloud', blue: 'sky', indigo: 'lavender', green: 'mint', orange: 'yellow', red: 'peach', pink: 'peach' };
       const selEls = getSelectedElements();
       if (selEls.length) {
-        selEls.forEach((el) => { el.color = c.id; });
+        selEls.forEach((el) => {
+          el.color = c.id;
+          if (el.type === 'sticky') {
+            el.stickyColor = stickyFallbackMap[c.id] || 'yellow';
+            state.stickyColor = el.stickyColor;
+          }
+        });
+        syncStickyPanelUi();
         pushHistory();
         render();
       }
     });
     swHost.appendChild(b);
+  });
+
+  // Build Sticky Note Inspector controls (6 Pastel Colours, 4 Text Sizes, Opacity)
+  STICKY_COLORS.forEach((sc) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `wb-sticky-swatch${sc.id === state.stickyColor ? ' active' : ''}`;
+    b.style.background = sc.bg;
+    b.style.borderColor = sc.border;
+    b.title = sc.label || sc.id;
+    b.dataset.wbStickyColor = sc.id;
+    b.addEventListener('click', () => {
+      state.stickyColor = sc.id;
+      const selStickies = getSelectedElements().filter((e) => e.type === 'sticky');
+      if (selStickies.length) {
+        selStickies.forEach((el) => { el.stickyColor = sc.id; });
+        pushHistory();
+        render();
+      }
+      syncStickyPanelUi();
+    });
+    stickySwatchesHost.appendChild(b);
+  });
+
+  stickyPanel.querySelectorAll('[data-wb-sfs]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const fs = Number(btn.dataset.wbSfs) || 13;
+      state.stickyFontSize = fs;
+      const selStickies = getSelectedElements().filter((e) => e.type === 'sticky');
+      if (selStickies.length) {
+        selStickies.forEach((el) => { el.fontSize = fs; });
+        pushHistory();
+        render();
+      }
+      syncStickyPanelUi();
+    });
+  });
+
+  stickyOpacityInput.addEventListener('input', () => {
+    const pct = Number(stickyOpacityInput.value) || 100;
+    const op = Math.max(0.25, Math.min(1, pct / 100));
+    state.stickyOpacity = op;
+    stickyOpacityVal.textContent = `${pct}%`;
+    const selStickies = getSelectedElements().filter((e) => e.type === 'sticky');
+    if (selStickies.length) {
+      selStickies.forEach((el) => { el.opacity = op; });
+      render();
+    }
+  });
+  stickyOpacityInput.addEventListener('change', () => {
+    const selStickies = getSelectedElements().filter((e) => e.type === 'sticky');
+    if (selStickies.length) pushHistory();
   });
 
   // Tool dock buttons
