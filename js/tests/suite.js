@@ -2759,6 +2759,20 @@ function buildSuites(ctx) {
             assertEqual(selBadge.style.display, 'none', 'Escape clears multi-selection cleanly');
             assert(Boolean(doc.getElementById('wb-minimap-canvas')) && Boolean(doc.getElementById('wb-ctx-menu')), 'Collapsible Minimap & Right-Click Context Menu mounted');
 
+            // 6b. Diagram Lock & Unlock (Whole-board lock + per-element Ctrl+L lock)
+            const boardLockBtn = doc.getElementById('wb-board-lock-btn');
+            assert(Boolean(boardLockBtn) && Boolean(doc.getElementById('wb-lock-btn')), 'Board lock & element lock buttons mounted');
+            boardLockBtn.click();
+            assert(doc.getElementById('wb-stage').classList.contains('wb-board-locked'), 'Whole-diagram lock activates read-only mode');
+            boardLockBtn.click();
+            assert(!doc.getElementById('wb-stage').classList.contains('wb-board-locked'), 'Whole-diagram lock toggles off cleanly');
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+            doc.getElementById('wb-lock-btn').click();
+            assert(doc.getElementById('wb-lock-btn').classList.contains('wb-locked-active'), 'Selected elements lock cleanly');
+            doc.getElementById('wb-lock-btn').click();
+            assert(!doc.getElementById('wb-lock-btn').classList.contains('wb-locked-active'), 'Selected elements unlock cleanly');
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
             // 7. Live Simulation 60fps MP4 Video Recording (start -> record frames -> stop & download)
             const mp4Btn = doc.getElementById('wb-export-mp4');
             assert(Boolean(mp4Btn) && Boolean(doc.getElementById('wb-sim-rec')), 'MP4 recording controls mounted');

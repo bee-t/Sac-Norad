@@ -767,6 +767,7 @@ function buildWhiteboardHtml() {
   <div class="wb-pill wb-top-right">
     <button type="button" id="wb-grid-btn" class="wb-icon-btn active" title="Toggle Dot Grid">⊞</button>
     <button type="button" id="wb-snap-btn" class="wb-icon-btn" title="Toggle Snap-to-Grid (20px)">⌗</button>
+    <button type="button" id="wb-board-lock-btn" class="wb-icon-btn wb-lock-pill" title="Lock Entire Diagram (Read-Only / Present Mode)">🔓</button>
     <span class="wb-sep"></span>
     <button type="button" id="wb-export-png" class="wb-label-btn" title="Export 2× Retina PNG">PNG</button>
     <button type="button" id="wb-export-svg" class="wb-label-btn" title="Export Vector SVG">SVG</button>
@@ -864,6 +865,7 @@ function buildWhiteboardHtml() {
       <button type="button" class="wb-mini-pill" id="wb-dist-h" data-wb-align="distH" style="display:none;" title="Distribute Horizontally">⬌</button>
       <button type="button" class="wb-mini-pill" id="wb-dist-v" data-wb-align="distV" style="display:none;" title="Distribute Vertically">⬍</button>
     </span>
+    <button type="button" id="wb-lock-btn" class="wb-mini-pill" style="display:none;" title="Lock / Unlock Selected (Ctrl+L)">🔒</button>
     <button type="button" id="wb-back-btn" class="wb-mini-pill" style="display:none;" title="Send to Back">⤓</button>
     <button type="button" id="wb-front-btn" class="wb-mini-pill" style="display:none;" title="Bring to Front">⤒</button>
     <button type="button" id="wb-dup-btn" class="wb-mini-pill" style="display:none;" title="Duplicate (Ctrl+D)">Dup</button>
@@ -958,6 +960,8 @@ export function initWhiteboardStudio(onSendToLatex) {
   const zoomResetBtn = document.getElementById('wb-zoom-reset');
   const undoBtn = document.getElementById('wb-undo');
   const redoBtn = document.getElementById('wb-redo');
+  const boardLockBtn = document.getElementById('wb-board-lock-btn');
+  const lockBtn = document.getElementById('wb-lock-btn');
   const backBtn = document.getElementById('wb-back-btn');
   const frontBtn = document.getElementById('wb-front-btn');
   const dupBtn = document.getElementById('wb-dup-btn');
@@ -1002,6 +1006,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     arrowHead: 'end',
     showGrid: true,
     snapToGrid: false,
+    boardLocked: false,
     camX: 0,
     camY: 0,
     zoom: 1,
@@ -1148,11 +1153,21 @@ export function initWhiteboardStudio(onSendToLatex) {
     return Number.isFinite(minX) ? { x: minX, y: minY, w: maxX - minX, h: maxY - minY } : null;
   }
 
+  function isElLocked(el) {
+    return Boolean(state.boardLocked || el?.locked);
+  }
+
   function syncSelectionUi() {
     const selList = getSelectedElements();
     const hasSel = selList.length > 0;
     const single = selList.length === 1 ? selList[0] : null;
     state.selectedId = single ? single.id : null;
+    const anyLocked = selList.some((e) => e.locked);
+
+    lockBtn.style.display = hasSel ? '' : 'none';
+    lockBtn.textContent = anyLocked ? '🔓' : '🔒';
+    lockBtn.title = anyLocked ? 'Unlock Selected (Ctrl+L)' : 'Lock Selected (Ctrl+L)';
+    lockBtn.classList.toggle('wb-locked-active', anyLocked);
 
     backBtn.style.display = hasSel ? '' : 'none';
     frontBtn.style.display = hasSel ? '' : 'none';
@@ -1781,6 +1796,27 @@ export function initWhiteboardStudio(onSendToLatex) {
       drawShapeElement(el);
     }
 
+    // 3b. Subtle lock badge on individually locked elements (hidden during MP4 recording)
+    if (!recSession) {
+      for (const el of state.elements) {
+        if (!el.locked) continue;
+        const b = getElementBox(el);
+        const bx = b.x + b.w - 4;
+        const by = b.y - 4;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(bx, by, 9 / state.zoom, 0, Math.PI * 2);
+        ctx.fillStyle = dark ? 'rgba(255,159,10,0.92)' : 'rgba(217,119,6,0.94)';
+        ctx.fill();
+        ctx.font = `700 ${Math.round(9.5 / state.zoom)}px ${FONT_UI}`;
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🔒', bx, by + 0.5 / state.zoom);
+        ctx.restore();
+      }
+    }
+
     // 4. Selection bounding box (single or multi-select group), resize handle, connector handles & marquee
     const selList = getSelectedElements();
     const selEl = selList.length === 1 ? selList[0] : null;
@@ -1843,15 +1879,17 @@ export function initWhiteboardStudio(onSendToLatex) {
       ctx.restore();
     } else if (selEl && selEl.type !== 'arrow' && selEl.type !== 'line') {
       const b = getBounds(selEl);
+      const locked = isElLocked(selEl);
+      const accentCol = locked ? (dark ? '#ff9f0a' : '#d97706') : (dark ? '#2997ff' : '#0071e3');
       ctx.save();
-      ctx.strokeStyle = dark ? '#2997ff' : '#0071e3';
+      ctx.strokeStyle = accentCol;
       ctx.lineWidth = 1.5 / state.zoom;
       ctx.setLineDash([4 / state.zoom, 3 / state.zoom]);
       ctx.strokeRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10);
-      if (selEl.type !== 'pen') {
+      if (selEl.type !== 'pen' && !locked) {
         ctx.setLineDash([]);
         ctx.fillStyle = dark ? '#16161e' : '#ffffff';
-        ctx.strokeStyle = dark ? '#2997ff' : '#0071e3';
+        ctx.strokeStyle = accentCol;
         ctx.lineWidth = 2 / state.zoom;
         const corners = [
           [b.x - 5, b.y - 5],
@@ -2221,9 +2259,9 @@ export function initWhiteboardStudio(onSendToLatex) {
   }
 
   function findSelectedConnectorHandle(pt) {
-    if (!state.selectedId || state.simActive) return null;
+    if (!state.selectedId || state.simActive || state.boardLocked) return null;
     const sel = state.elements.find((x) => x.id === state.selectedId);
-    if (!sel || (sel.type !== 'arrow' && sel.type !== 'line')) return null;
+    if (!sel || sel.locked || (sel.type !== 'arrow' && sel.type !== 'line')) return null;
     const path = computeConnectorPath(sel, state.elements);
     const hitR = 12 / state.zoom;
     if (Math.hypot(pt.x - path.x1, pt.y - path.y1) <= hitR) {
@@ -2264,9 +2302,9 @@ export function initWhiteboardStudio(onSendToLatex) {
   }
 
   function findShapeResizeCorner(pt) {
-    if (!state.selectedId) return null;
+    if (!state.selectedId || state.boardLocked) return null;
     const sel = state.elements.find((x) => x.id === state.selectedId);
-    if (!sel || sel.type === 'pen' || sel.type === 'arrow' || sel.type === 'line') return null;
+    if (!sel || sel.locked || sel.type === 'pen' || sel.type === 'arrow' || sel.type === 'line') return null;
     const b = getBounds(sel);
     const hitR = 11 / state.zoom;
     const corners = [
@@ -2313,8 +2351,15 @@ export function initWhiteboardStudio(onSendToLatex) {
       }
     }
 
+    // When entire diagram is locked, left-click drag smoothly pans (presentation/read-only mode)
+    if (state.boardLocked) {
+      drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx0: state.camX, cy0: state.camY };
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
+
     if (state.tool === 'eraser') {
-      const hit = findTopHit(pt, 14 / state.zoom);
+      const hit = findTopHit(pt, 14 / state.zoom, (el) => !el.locked);
       if (hit) {
         const idx = state.elements.indexOf(hit);
         if (idx >= 0) {
@@ -2410,9 +2455,14 @@ export function initWhiteboardStudio(onSendToLatex) {
         return;
       }
 
-      // Helper to start moving a group of selected elements together
+      // Helper to start moving a group of selected elements together (skipping locked items!)
       const startGroupMove = (elsToMove) => {
-        const snapshots = elsToMove.map((el) => ({
+        const movable = elsToMove.filter((el) => !el.locked);
+        if (!movable.length) {
+          showToast('Selection is locked — click 🔓 or press Ctrl+L to unlock');
+          return;
+        }
+        const snapshots = movable.map((el) => ({
           el,
           x0: el.x,
           y0: el.y,
@@ -2441,6 +2491,10 @@ export function initWhiteboardStudio(onSendToLatex) {
       if (hit) {
         selectSingle(hit.id);
         syncSelectionUi();
+        if (hit.locked) {
+          render();
+          return;
+        }
         if ((hit.type === 'arrow' || hit.type === 'line') && (hit.fromId || hit.toId)) {
           const path = computeConnectorPath(hit, state.elements);
           let nearest = path.handles?.[0] || null;
@@ -2725,7 +2779,7 @@ export function initWhiteboardStudio(onSendToLatex) {
       return;
     }
     if (drag.mode === 'erase') {
-      const hit = findTopHit(pt, 14 / state.zoom);
+      const hit = findTopHit(pt, 14 / state.zoom, (el) => !el.locked);
       if (hit) {
         const idx = state.elements.indexOf(hit);
         if (idx >= 0) {
@@ -2909,6 +2963,10 @@ export function initWhiteboardStudio(onSendToLatex) {
   });
 
   canvas.addEventListener('dblclick', (e) => {
+    if (state.boardLocked) {
+      showToast('Diagram is locked — click 🔒 in top-right to unlock');
+      return;
+    }
     const pt = pointerWorld(e);
     // Double-clicking a bend handle cleanly resets custom waypoints back to auto-routing
     const ch = findSelectedConnectorHandle(pt);
@@ -2924,6 +2982,10 @@ export function initWhiteboardStudio(onSendToLatex) {
     if (hit) {
       selectSingle(hit.id);
       syncSelectionUi();
+      if (hit.locked) {
+        showToast('Locked — click 🔓 or press Ctrl+L to unlock');
+        return;
+      }
       openInlineEditor(hit);
     }
   });
@@ -3149,25 +3211,84 @@ export function initWhiteboardStudio(onSendToLatex) {
   frontBtn.addEventListener('click', bringToFront);
   backBtn.addEventListener('click', sendToBack);
 
+  function toggleLockSelected() {
+    const selEls = getSelectedElements();
+    if (!selEls.length) return;
+    const shouldUnlock = selEls.some((e) => e.locked);
+    selEls.forEach((e) => { e.locked = !shouldUnlock; });
+    syncSelectionUi();
+    pushHistory();
+    render();
+    showToast(shouldUnlock ? `Unlocked ${selEls.length} item${selEls.length > 1 ? 's' : ''}` : `Locked ${selEls.length} item${selEls.length > 1 ? 's' : ''}`);
+  }
+
+  function unlockAllElements() {
+    let changed = false;
+    state.elements.forEach((e) => {
+      if (e.locked) { e.locked = false; changed = true; }
+    });
+    if (state.boardLocked) {
+      toggleBoardLock(false);
+    }
+    if (changed) {
+      syncSelectionUi();
+      pushHistory();
+      render();
+      showToast('Unlocked all diagram elements');
+    }
+  }
+
+  function toggleBoardLock(forceVal) {
+    state.boardLocked = typeof forceVal === 'boolean' ? forceVal : !state.boardLocked;
+    boardLockBtn.textContent = state.boardLocked ? '🔒' : '🔓';
+    boardLockBtn.classList.toggle('wb-locked-active', state.boardLocked);
+    boardLockBtn.title = state.boardLocked ? 'Unlock Diagram (Currently Locked)' : 'Lock Entire Diagram (Read-Only / Present Mode)';
+    stage.classList.toggle('wb-board-locked', state.boardLocked);
+    if (state.boardLocked) {
+      if (editingId) commitInlineEditor();
+      clearSelection();
+      syncSelectionUi();
+      canvas.style.cursor = 'grab';
+      showToast('Diagram locked — pan, zoom & Simulate active (click 🔒 to unlock)');
+    } else {
+      setTool(state.tool);
+      showToast('Diagram unlocked — editing enabled');
+    }
+    render();
+  }
+
+  lockBtn.addEventListener('click', toggleLockSelected);
+  boardLockBtn.addEventListener('click', () => toggleBoardLock());
+
   function deleteSelected() {
-    if (!state.selectedIds.size) return;
-    const doomed = state.selectedIds;
+    if (state.boardLocked || !state.selectedIds.size) return;
+    const selEls = getSelectedElements();
+    const deletableIds = new Set(selEls.filter((e) => !e.locked).map((e) => e.id));
+    if (!deletableIds.size) {
+      showToast('Selection is locked — unlock first (Ctrl+L)');
+      return;
+    }
     state.elements = state.elements.filter(
-      (e) => !doomed.has(e.id) && !(e.fromId && doomed.has(e.fromId)) && !(e.toId && doomed.has(e.toId))
+      (e) => !deletableIds.has(e.id) && !(e.fromId && deletableIds.has(e.fromId)) && !(e.toId && deletableIds.has(e.toId))
     );
-    clearSelection();
+    setSelection([...state.selectedIds].filter((id) => !deletableIds.has(id)));
     syncSelectionUi();
     pushHistory();
     render();
   }
 
   function duplicateSelected() {
+    if (state.boardLocked) {
+      showToast('Diagram is locked — click 🔒 to unlock');
+      return;
+    }
     const selEls = getSelectedElements();
     if (!selEls.length) return;
     const idMap = new Map();
     const clones = selEls.map((el) => {
       const clone = JSON.parse(JSON.stringify(el));
       clone.id = uid();
+      delete clone.locked;
       idMap.set(el.id, clone.id);
       return clone;
     });
@@ -3201,6 +3322,10 @@ export function initWhiteboardStudio(onSendToLatex) {
 
   // Undo / Redo
   function undo() {
+    if (state.boardLocked) {
+      showToast('Diagram is locked — click 🔒 to unlock');
+      return;
+    }
     if (!state.history.length) return;
     state.future.push(JSON.stringify(state.elements));
     state.elements = JSON.parse(state.history.pop());
@@ -3212,6 +3337,10 @@ export function initWhiteboardStudio(onSendToLatex) {
     render();
   }
   function redo() {
+    if (state.boardLocked) {
+      showToast('Diagram is locked — click 🔒 to unlock');
+      return;
+    }
     if (!state.future.length) return;
     state.history.push(JSON.stringify(state.elements));
     state.elements = JSON.parse(state.future.pop());
@@ -3845,7 +3974,8 @@ export function initWhiteboardStudio(onSendToLatex) {
 
   // Align & Distribute (contextual when 2+ / 3+ shapes selected)
   function alignSelected(mode) {
-    const items = getSelectedElements().filter((e) => e.type !== 'arrow' && e.type !== 'line' && e.type !== 'pen');
+    if (state.boardLocked) return;
+    const items = getSelectedElements().filter((e) => !e.locked && e.type !== 'arrow' && e.type !== 'line' && e.type !== 'pen');
     if (items.length < 2) return;
     if (mode === 'left') {
       const minX = Math.min(...items.map((e) => e.x));
@@ -3898,6 +4028,10 @@ export function initWhiteboardStudio(onSendToLatex) {
   }
 
   function pasteClipboard() {
+    if (state.boardLocked) {
+      showToast('Diagram is locked — click 🔒 to unlock');
+      return;
+    }
     if (!clipboard.length) return;
     pasteSerial += 1;
     const offset = 28 * pasteSerial;
@@ -3905,6 +4039,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     const clones = clipboard.map((el) => {
       const clone = JSON.parse(JSON.stringify(el));
       clone.id = uid();
+      delete clone.locked;
       idMap.set(el.id, clone.id);
       return clone;
     });
@@ -3934,7 +4069,8 @@ export function initWhiteboardStudio(onSendToLatex) {
   }
 
   function nudgeSelected(dx, dy) {
-    const selEls = getSelectedElements();
+    if (state.boardLocked) return;
+    const selEls = getSelectedElements().filter((e) => !e.locked);
     if (!selEls.length) return;
     for (const el of selEls) {
       if (el.type === 'pen') {
@@ -3998,13 +4134,15 @@ export function initWhiteboardStudio(onSendToLatex) {
     const isConn = Boolean(single && (single.type === 'arrow' || single.type === 'line'));
     const items = [];
 
-    if (single && single.type !== 'pen') {
+    if (single && single.type !== 'pen' && !isElLocked(single)) {
       items.push({ label: isConn ? 'Edit Label' : 'Edit Text', hint: 'Dbl-click', fn: () => openInlineEditor(single) });
     }
-    if (isConn && single.bend) {
+    if (isConn && single.bend && !isElLocked(single)) {
       items.push({ label: 'Reset Connector Bends', hint: '↺', fn: () => { single.bend = null; pushHistory(); render(); } });
     }
-    if (selEls.length) {
+    if (selEls.length && !state.boardLocked) {
+      const anyLocked = selEls.some((e) => e.locked);
+      items.push({ label: anyLocked ? 'Unlock' : 'Lock', hint: 'Ctrl+L', fn: toggleLockSelected });
       items.push({ label: 'Copy', hint: 'Ctrl+C', fn: copySelected });
       items.push({ label: 'Duplicate', hint: 'Ctrl+D', fn: duplicateSelected });
       items.push({ sep: true });
@@ -4013,10 +4151,16 @@ export function initWhiteboardStudio(onSendToLatex) {
       items.push({ sep: true });
       items.push({ label: selEls.length > 1 ? `Delete (${selEls.length})` : 'Delete', hint: 'Del', danger: true, fn: deleteSelected });
     } else {
-      if (clipboard.length) {
+      if (clipboard.length && !state.boardLocked) {
         items.push({ label: `Paste (${clipboard.length})`, hint: 'Ctrl+V', fn: pasteClipboard });
       }
-      items.push({ label: 'Select All', hint: 'Ctrl+A', fn: () => { setSelection(state.elements.map((x) => x.id)); syncSelectionUi(); render(); } });
+      items.push({ label: state.boardLocked ? 'Unlock Diagram' : 'Lock Entire Diagram', hint: state.boardLocked ? '🔓' : '🔒', fn: () => toggleBoardLock() });
+      if (state.elements.some((e) => e.locked)) {
+        items.push({ label: 'Unlock All Items', hint: '🔓', fn: unlockAllElements });
+      }
+      if (!state.boardLocked) {
+        items.push({ label: 'Select All', hint: 'Ctrl+A', fn: () => { setSelection(state.elements.map((x) => x.id)); syncSelectionUi(); render(); } });
+      }
       items.push({ label: 'Zoom to Fit', hint: '⤢', fn: zoomToFit });
     }
 
@@ -4080,6 +4224,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     const k = e.key.toLowerCase();
     if (e.key === ' ') { spaceDown = true; canvas.style.cursor = 'grab'; return; }
     if ((e.ctrlKey || e.metaKey) && k === 'a') {
+      if (state.boardLocked) return;
       e.preventDefault();
       setSelection(state.elements.map((el) => el.id));
       syncSelectionUi();
@@ -4088,6 +4233,12 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
     if ((e.ctrlKey || e.metaKey) && k === 'c') { if (state.selectedIds.size) { e.preventDefault(); copySelected(); } return; }
     if ((e.ctrlKey || e.metaKey) && k === 'v') { if (clipboard.length) { e.preventDefault(); pasteClipboard(); } return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'l') {
+      e.preventDefault();
+      if (state.selectedIds.size && !state.boardLocked) toggleLockSelected();
+      else toggleBoardLock();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); duplicateSelected(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { if (state.selectedIds.size) { e.preventDefault(); deleteSelected(); } return; }

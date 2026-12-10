@@ -7384,6 +7384,17 @@ body.lx-resizing * {
   color: #dc2626;
 }
 
+.wb-locked-active {
+  background: rgba(245, 158, 11, 0.18) !important;
+  color: #d97706 !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+[data-theme='dark'] .wb-locked-active { color: #ff9f0a !important; }
+.wb-stage.wb-board-locked .wb-tool-dock {
+  opacity: 0.48;
+  pointer-events: none;
+}
+
 .wb-tool-btn {
   appearance: none;
   border: 1px solid transparent;
