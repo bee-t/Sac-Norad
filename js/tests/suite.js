@@ -2714,7 +2714,16 @@ function buildSuites(ctx) {
             const dioOut = await ctx.dl.waitForDownload(4000);
             assertEqual(dioOut.filename, 'sac-norad-whiteboard.drawio', 'Exported native .drawio XML file');
 
-            // 6. Live Simulation 60fps MP4 Video Recording (start -> record frames -> stop & download)
+            // 6. Multi-select (Ctrl+A selects all, shows count badge, Escape clears cleanly)
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+            await pause(25);
+            const selBadge = doc.getElementById('wb-sel-count');
+            assert(selBadge && selBadge.style.display !== 'none' && /\d+ selected/.test(selBadge.textContent), `Ctrl+A multi-selects all elements (${selBadge?.textContent})`);
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            await pause(20);
+            assertEqual(selBadge.style.display, 'none', 'Escape clears multi-selection cleanly');
+
+            // 7. Live Simulation 60fps MP4 Video Recording (start -> record frames -> stop & download)
             const mp4Btn = doc.getElementById('wb-export-mp4');
             assert(Boolean(mp4Btn) && Boolean(doc.getElementById('wb-sim-rec')), 'MP4 recording controls mounted');
             ctx.dl.clear();

@@ -832,6 +832,7 @@ function buildWhiteboardHtml() {
     <button type="button" class="wb-mini-pill" data-wb-route="curve" title="Smooth Curved Connector">↝</button>
     <button type="button" id="wb-arrowhead-btn" class="wb-mini-pill" title="Cycle Arrowhead: One-way (→) · Bidirectional (↔) · Plain (—)">→</button>
     <span class="wb-sep" id="wb-sel-sep" style="display:none;"></span>
+    <span id="wb-sel-count" class="wb-sel-count" style="display:none;"></span>
     <button type="button" id="wb-back-btn" class="wb-mini-pill" style="display:none;" title="Send to Back">⤓</button>
     <button type="button" id="wb-front-btn" class="wb-mini-pill" style="display:none;" title="Bring to Front">⤒</button>
     <button type="button" id="wb-dup-btn" class="wb-mini-pill" style="display:none;" title="Duplicate (Ctrl+D)">Dup</button>
@@ -900,6 +901,7 @@ export function initWhiteboardStudio(onSendToLatex) {
   const dupBtn = document.getElementById('wb-dup-btn');
   const delBtn = document.getElementById('wb-del-btn');
   const selSep = document.getElementById('wb-sel-sep');
+  const selCountEl = document.getElementById('wb-sel-count');
   const arrowHeadBtn = document.getElementById('wb-arrowhead-btn');
   const connBar = document.getElementById('wb-conn-bar');
   const cbDash = document.getElementById('wb-cb-dash');
@@ -913,6 +915,7 @@ export function initWhiteboardStudio(onSendToLatex) {
   const state = {
     elements: [],
     selectedId: null,
+    selectedIds: new Set(),
     tool: 'select',
     color: 'blue',
     stickyColor: 'yellow',
@@ -1012,18 +1015,80 @@ export function initWhiteboardStudio(onSendToLatex) {
     redoBtn.disabled = state.future.length === 0;
   }
 
+  function setSelection(ids) {
+    state.selectedIds = new Set(ids);
+    state.selectedId = state.selectedIds.size === 1 ? [...state.selectedIds][0] : null;
+  }
+
+  function selectSingle(id) {
+    setSelection(id ? [id] : []);
+  }
+
+  function clearSelection() {
+    setSelection([]);
+  }
+
+  function getSelectedElements() {
+    if (!state.selectedIds.size) return [];
+    return state.elements.filter((e) => state.selectedIds.has(e.id));
+  }
+
+  function getElementBox(el) {
+    if (el.type === 'arrow' || el.type === 'line') {
+      const p = computeConnectorPath(el, state.elements);
+      let minX = Math.min(p.x1, p.x2), minY = Math.min(p.y1, p.y2);
+      let maxX = Math.max(p.x1, p.x2), maxY = Math.max(p.y1, p.y2);
+      if (p.points) {
+        for (const [px, py] of p.points) {
+          if (px < minX) minX = px;
+          if (py < minY) minY = py;
+          if (px > maxX) maxX = px;
+          if (py > maxY) maxY = py;
+        }
+      }
+      if (p.bezier) {
+        minX = Math.min(minX, p.mid.x); maxX = Math.max(maxX, p.mid.x);
+        minY = Math.min(minY, p.mid.y); maxY = Math.max(maxY, p.mid.y);
+      }
+      return { x: minX, y: minY, w: Math.max(4, maxX - minX), h: Math.max(4, maxY - minY) };
+    }
+    return getBounds(el);
+  }
+
+  function getGroupBounds(els) {
+    if (!els.length) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const el of els) {
+      const b = getElementBox(el);
+      if (b.x < minX) minX = b.x;
+      if (b.y < minY) minY = b.y;
+      if (b.x + b.w > maxX) maxX = b.x + b.w;
+      if (b.y + b.h > maxY) maxY = b.y + b.h;
+    }
+    return Number.isFinite(minX) ? { x: minX, y: minY, w: maxX - minX, h: maxY - minY } : null;
+  }
+
   function syncSelectionUi() {
-    const sel = state.selectedId ? state.elements.find((e) => e.id === state.selectedId) : null;
-    const hasSel = Boolean(sel);
+    const selList = getSelectedElements();
+    const hasSel = selList.length > 0;
+    const single = selList.length === 1 ? selList[0] : null;
+    state.selectedId = single ? single.id : null;
+
     backBtn.style.display = hasSel ? '' : 'none';
     frontBtn.style.display = hasSel ? '' : 'none';
     dupBtn.style.display = hasSel ? '' : 'none';
     delBtn.style.display = hasSel ? '' : 'none';
     selSep.style.display = hasSel ? '' : 'none';
+    if (selList.length > 1) {
+      selCountEl.textContent = `${selList.length} selected`;
+      selCountEl.style.display = '';
+    } else {
+      selCountEl.style.display = 'none';
+    }
 
-    if (sel && (sel.type === 'arrow' || sel.type === 'line')) {
-      const r = sel.routing || 'straight';
-      const ah = sel.arrowHead || (sel.type === 'line' ? 'none' : 'end');
+    if (single && (single.type === 'arrow' || single.type === 'line')) {
+      const r = single.routing || 'straight';
+      const ah = single.arrowHead || (single.type === 'line' ? 'none' : 'end');
       document.querySelectorAll('#wb-style-bar [data-wb-route]').forEach((b) => b.classList.toggle('active', b.dataset.wbRoute === r));
       arrowHeadBtn.textContent = arrowHeadGlyph(ah);
     } else {
@@ -1537,7 +1602,7 @@ export function initWhiteboardStudio(onSendToLatex) {
       ctx.save();
       const strokeStyle = simEdge ? (simEdge.active ? (dark ? '#2997ff' : '#0071e3') : 'rgba(148,163,184,0.35)') : col;
       ctx.strokeStyle = strokeStyle;
-      ctx.lineWidth = (el.strokeWidth || 2) + (el.id === state.selectedId ? 1.4 : 0);
+      ctx.lineWidth = (el.strokeWidth || 2) + (state.selectedIds.has(el.id) ? 1.4 : 0);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       if (el.dashed) ctx.setLineDash([7, 5]);
@@ -1607,10 +1672,67 @@ export function initWhiteboardStudio(onSendToLatex) {
       drawShapeElement(el);
     }
 
-    // 4. Selection bounding box, resize handle, selected connector handles & hover/target connection ports
-    const selEl = state.selectedId ? state.elements.find((e) => e.id === state.selectedId) : null;
+    // 4. Selection bounding box (single or multi-select group), resize handle, connector handles & marquee
+    const selList = getSelectedElements();
+    const selEl = selList.length === 1 ? selList[0] : null;
     let selConnPath = null;
-    if (selEl && selEl.type !== 'arrow' && selEl.type !== 'line') {
+    if (selList.length > 1) {
+      const blue = dark ? '#4da3ff' : '#0071e3';
+      ctx.save();
+      // Subtle per-element dashed outlines
+      ctx.strokeStyle = blue;
+      ctx.lineWidth = 1.1 / state.zoom;
+      ctx.setLineDash([3 / state.zoom, 3 / state.zoom]);
+      ctx.globalAlpha = 0.65;
+      for (const el of selList) {
+        if (el.type === 'arrow' || el.type === 'line') {
+          const cp = computeConnectorPath(el, state.elements);
+          if (cp.routing === 'curve' && cp.bezier) {
+            ctx.beginPath();
+            ctx.moveTo(cp.x1, cp.y1);
+            ctx.bezierCurveTo(cp.bezier.c1x, cp.bezier.c1y, cp.bezier.c2x, cp.bezier.c2y, cp.x2, cp.y2);
+            ctx.stroke();
+          } else if (cp.routing === 'elbow' || cp.points.length > 2) {
+            traceRoundedPolylineCanvas(ctx, cp.points, 10);
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(cp.x1, cp.y1);
+            ctx.lineTo(cp.x2, cp.y2);
+            ctx.stroke();
+          }
+        } else {
+          const eb = getBounds(el);
+          ctx.strokeRect(eb.x - 2, eb.y - 2, eb.w + 4, eb.h + 4);
+        }
+      }
+      // Unified group bounding box with crisp blue corner & edge midpoint dots
+      const gb = getGroupBounds(selList);
+      if (gb) {
+        const pad = 8;
+        const gx = gb.x - pad, gy = gb.y - pad, gw = gb.w + pad * 2, gh = gb.h + pad * 2;
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.setLineDash([5 / state.zoom, 4 / state.zoom]);
+        ctx.strokeRect(gx, gy, gw, gh);
+        ctx.setLineDash([]);
+        const dots = [
+          [gx, gy], [gx + gw / 2, gy], [gx + gw, gy],
+          [gx, gy + gh / 2], [gx + gw, gy + gh / 2],
+          [gx, gy + gh], [gx + gw / 2, gy + gh], [gx + gw, gy + gh],
+        ];
+        for (const [dx, dy] of dots) {
+          ctx.beginPath();
+          ctx.arc(dx, dy, 4.6 / state.zoom, 0, Math.PI * 2);
+          ctx.fillStyle = blue;
+          ctx.fill();
+          ctx.lineWidth = 1.5 / state.zoom;
+          ctx.strokeStyle = dark ? '#0b0b0e' : '#ffffff';
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    } else if (selEl && selEl.type !== 'arrow' && selEl.type !== 'line') {
       const b = getBounds(selEl);
       ctx.save();
       ctx.strokeStyle = dark ? '#2997ff' : '#0071e3';
@@ -1740,6 +1862,23 @@ export function initWhiteboardStudio(onSendToLatex) {
           ctx.stroke();
           ctx.restore();
         }
+      }
+    }
+
+    // Marquee rubber-band selection rectangle (left-click drag on empty canvas in Select mode)
+    if (drag?.mode === 'marquee') {
+      const mx = Math.min(drag.x0, drag.x1);
+      const my = Math.min(drag.y0, drag.y1);
+      const mw = Math.abs(drag.x1 - drag.x0);
+      const mh = Math.abs(drag.y1 - drag.y0);
+      if (mw > 2 || mh > 2) {
+        ctx.save();
+        ctx.fillStyle = dark ? 'rgba(41, 151, 255, 0.14)' : 'rgba(0, 113, 227, 0.10)';
+        ctx.strokeStyle = dark ? '#4da3ff' : '#0071e3';
+        ctx.lineWidth = 1.4 / state.zoom;
+        ctx.fillRect(mx, my, mw, mh);
+        ctx.strokeRect(mx, my, mw, mh);
+        ctx.restore();
       }
     }
 
@@ -1973,7 +2112,10 @@ export function initWhiteboardStudio(onSendToLatex) {
         if (idx >= 0) {
           const remId = hit.id;
           state.elements.splice(idx, 1);
-          if (state.selectedId === remId) state.selectedId = null;
+          if (state.selectedIds.has(remId)) {
+            state.selectedIds.delete(remId);
+            state.selectedId = state.selectedIds.size === 1 ? [...state.selectedIds][0] : null;
+          }
           syncSelectionUi();
           pushHistory();
           render();
@@ -2034,17 +2176,57 @@ export function initWhiteboardStudio(onSendToLatex) {
             arrowHead: state.arrowHead,
           };
           state.elements.push(el);
-          state.selectedId = el.id;
+          selectSingle(el.id);
           drag = { mode: 'connect', el, fromPortDrag: true, sx: portHit.x, sy: portHit.y };
           render();
           return;
         }
       }
-      // 3. Select / Move element (dragging a bound connector bends it cleanly instead of breaking its links!)
+      // 3. Multi-select (Shift+Click / Group drag / Marquee rubber-band on empty canvas!)
       const hit = findTopHit(pt, 10 / state.zoom);
-      state.selectedId = hit ? hit.id : null;
-      syncSelectionUi();
+
+      if (e.shiftKey && hit) {
+        // Shift+Click toggles element in/out of selection
+        const next = new Set(state.selectedIds);
+        if (next.has(hit.id)) next.delete(hit.id);
+        else next.add(hit.id);
+        setSelection(next);
+        syncSelectionUi();
+        render();
+        return;
+      }
+
+      // Helper to start moving a group of selected elements together
+      const startGroupMove = (elsToMove) => {
+        const snapshots = elsToMove.map((el) => ({
+          el,
+          x0: el.x,
+          y0: el.y,
+          x10: el.x1,
+          y10: el.y1,
+          x20: el.x2,
+          y20: el.y2,
+          pts0: el.points ? el.points.map((p) => [...p]) : null,
+          bend0: el.bend ? { ...el.bend } : null,
+        }));
+        drag = { mode: 'group-move', snapshots, startX: pt.x, startY: pt.y, moved: false };
+      };
+
+      // If multiple items are selected and user clicks on one of them OR inside their group bounding box -> drag entire group!
+      if (state.selectedIds.size > 1) {
+        const selEls = getSelectedElements();
+        const gb = getGroupBounds(selEls);
+        const insideGroup = gb && pt.x >= gb.x - 8 && pt.x <= gb.x + gb.w + 8 && pt.y >= gb.y - 8 && pt.y <= gb.y + gb.h + 8;
+        if ((hit && state.selectedIds.has(hit.id)) || (!hit && insideGroup)) {
+          startGroupMove(selEls);
+          render();
+          return;
+        }
+      }
+
       if (hit) {
+        selectSingle(hit.id);
+        syncSelectionUi();
         if ((hit.type === 'arrow' || hit.type === 'line') && (hit.fromId || hit.toId)) {
           const path = computeConnectorPath(hit, state.elements);
           let nearest = path.handles?.[0] || null;
@@ -2071,7 +2253,13 @@ export function initWhiteboardStudio(onSendToLatex) {
           };
         }
       } else {
-        drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx0: state.camX, cy0: state.camY };
+        // Left-click drag on empty canvas in Select mode draws a marquee rubber-band selection box!
+        const baseIds = e.shiftKey ? new Set(state.selectedIds) : new Set();
+        if (!e.shiftKey) {
+          clearSelection();
+          syncSelectionUi();
+        }
+        drag = { mode: 'marquee', x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, baseIds };
       }
       render();
       return;
@@ -2088,7 +2276,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     if (state.tool === 'text') {
       const el = { id: uid(), type: 'text', x: snapVal(pt.x), y: snapVal(pt.y), w: 180, h: 34, text: 'Label', color: state.color };
       state.elements.push(el);
-      state.selectedId = el.id;
+      selectSingle(el.id);
       syncSelectionUi();
       pushHistory();
       setTool('select');
@@ -2099,7 +2287,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     if (state.tool === 'sticky') {
       const el = { id: uid(), type: 'sticky', x: snapVal(pt.x - 95), y: snapVal(pt.y - 60), w: 195, h: 120, text: 'Sticky note…', stickyColor: state.stickyColor, color: 'ink', filled: true };
       state.elements.push(el);
-      state.selectedId = el.id;
+      selectSingle(el.id);
       syncSelectionUi();
       pushHistory();
       setTool('select');
@@ -2129,7 +2317,7 @@ export function initWhiteboardStudio(onSendToLatex) {
         arrowHead: state.tool === 'line' ? 'none' : state.arrowHead,
       };
       state.elements.push(el);
-      state.selectedId = el.id;
+      selectSingle(el.id);
       drag = { mode: 'connect', el, sx: pt.x, sy: pt.y };
       render();
       return;
@@ -2154,7 +2342,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     };
     if (state.tool === 'frame') state.elements.unshift(el);
     else state.elements.push(el);
-    state.selectedId = el.id;
+    selectSingle(el.id);
     drag = { mode: 'draw', el, x0: sx, y0: sy };
     render();
   });
@@ -2243,6 +2431,60 @@ export function initWhiteboardStudio(onSendToLatex) {
       }
       return;
     }
+    if (drag.mode === 'marquee') {
+      drag.x1 = pt.x;
+      drag.y1 = pt.y;
+      const rx1 = Math.min(drag.x0, drag.x1);
+      const ry1 = Math.min(drag.y0, drag.y1);
+      const rx2 = Math.max(drag.x0, drag.x1);
+      const ry2 = Math.max(drag.y0, drag.y1);
+      const next = new Set(drag.baseIds);
+      if (rx2 - rx1 > 3 || ry2 - ry1 > 3) {
+        for (const el of state.elements) {
+          const b = getElementBox(el);
+          const intersects = b.x <= rx2 && b.x + b.w >= rx1 && b.y <= ry2 && b.y + b.h >= ry1;
+          if (intersects) next.add(el.id);
+        }
+      }
+      setSelection(next);
+      syncSelectionUi();
+      render();
+      return;
+    }
+    if (drag.mode === 'group-move') {
+      const rawDx = pt.x - drag.startX;
+      const rawDy = pt.y - drag.startY;
+      const dx = state.snapToGrid ? Math.round(rawDx / GRID_SNAP) * GRID_SNAP : rawDx;
+      const dy = state.snapToGrid ? Math.round(rawDy / GRID_SNAP) * GRID_SNAP : rawDy;
+      drag.moved = true;
+      for (const s of drag.snapshots) {
+        const el = s.el;
+        if (el.type === 'pen') {
+          el.points = s.pts0.map(([px, py]) => [px + dx, py + dy]);
+        } else if (el.type === 'arrow' || el.type === 'line') {
+          // Keep bound connectors attached to shapes; translate unbound endpoints & custom bends in lockstep!
+          if (!el.fromId) { el.x1 = s.x10 + dx; el.y1 = s.y10 + dy; }
+          if (!el.toId) { el.x2 = s.x20 + dx; el.y2 = s.y20 + dy; }
+          if (s.bend0) {
+            const b = { ...s.bend0 };
+            if (Number.isFinite(b.x)) b.x += dx;
+            if (Number.isFinite(b.y)) b.y += dy;
+            if (Number.isFinite(b.mx)) b.mx += dx;
+            if (Number.isFinite(b.my)) b.my += dy;
+            if (Number.isFinite(b.sx)) b.sx += dx;
+            if (Number.isFinite(b.sy)) b.sy += dy;
+            if (Number.isFinite(b.ex)) b.ex += dx;
+            if (Number.isFinite(b.ey)) b.ey += dy;
+            el.bend = b;
+          }
+        } else {
+          el.x = s.x0 + dx;
+          el.y = s.y0 + dy;
+        }
+      }
+      render();
+      return;
+    }
     if (drag.mode === 'pan') {
       isFitted = false;
       state.camX = drag.cx0 - (e.clientX - drag.sx) / state.zoom;
@@ -2317,7 +2559,24 @@ export function initWhiteboardStudio(onSendToLatex) {
       } else {
         let nx = snapVal(drag.x0 + dx);
         let ny = snapVal(drag.y0 + dy);
-        // Alignment snap guides against other shapes
+        // Marquee rubber-band selection rectangle (left-click drag on empty canvas in Select mode)
+    if (drag?.mode === 'marquee') {
+      const mx = Math.min(drag.x0, drag.x1);
+      const my = Math.min(drag.y0, drag.y1);
+      const mw = Math.abs(drag.x1 - drag.x0);
+      const mh = Math.abs(drag.y1 - drag.y0);
+      if (mw > 2 || mh > 2) {
+        ctx.save();
+        ctx.fillStyle = dark ? 'rgba(41, 151, 255, 0.14)' : 'rgba(0, 113, 227, 0.10)';
+        ctx.strokeStyle = dark ? '#4da3ff' : '#0071e3';
+        ctx.lineWidth = 1.4 / state.zoom;
+        ctx.fillRect(mx, my, mw, mh);
+        ctx.strokeRect(mx, my, mw, mh);
+        ctx.restore();
+      }
+    }
+
+    // Alignment snap guides against other shapes
         const snaps = [];
         const cx = nx + (el.w || 0) / 2;
         const cy = ny + (el.h || 0) / 2;
@@ -2367,17 +2626,19 @@ export function initWhiteboardStudio(onSendToLatex) {
       if (!d.el.toId && len < 14) {
         const idx = state.elements.indexOf(d.el);
         if (idx >= 0) state.elements.splice(idx, 1);
-        state.selectedId = null;
+        clearSelection();
         syncSelectionUi();
       } else {
         pushHistory();
         syncSelectionUi();
       }
       setTool('select');
+    } else if (d.mode === 'marquee') {
+      syncSelectionUi();
     } else if (
       d.mode === 'pen' ||
       d.mode === 'resize' ||
-      ((d.mode === 'move' || d.mode === 'bend' || d.mode === 'reanchor-start' || d.mode === 'reanchor-end') && d.moved)
+      ((d.mode === 'move' || d.mode === 'group-move' || d.mode === 'bend' || d.mode === 'reanchor-start' || d.mode === 'reanchor-end') && d.moved)
     ) {
       pushHistory();
       syncSelectionUi();
@@ -2408,7 +2669,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
     const hit = findTopHit(pt, 10 / state.zoom, (el) => el.type !== 'pen');
     if (hit) {
-      state.selectedId = hit.id;
+      selectSingle(hit.id);
       syncSelectionUi();
       openInlineEditor(hit);
     }
@@ -2451,9 +2712,9 @@ export function initWhiteboardStudio(onSendToLatex) {
     b.addEventListener('click', () => {
       state.color = c.id;
       swHost.querySelectorAll('.wb-swatch').forEach((x) => x.classList.toggle('active', x === b));
-      const sel = state.elements.find((e) => e.id === state.selectedId);
-      if (sel) {
-        sel.color = c.id;
+      const selEls = getSelectedElements();
+      if (selEls.length) {
+        selEls.forEach((el) => { el.color = c.id; });
         pushHistory();
         render();
       }
@@ -2466,36 +2727,35 @@ export function initWhiteboardStudio(onSendToLatex) {
     btn.addEventListener('click', () => setTool(btn.dataset.wbTool));
   });
 
-  // Style buttons
+  // Style buttons (apply to single or all multi-selected elements)
   document.querySelectorAll('#wb-style-bar [data-wb-sw]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.strokeWidth = Number(btn.dataset.wbSw) || 2;
       document.querySelectorAll('#wb-style-bar [data-wb-sw]').forEach((b) => b.classList.toggle('active', b === btn));
-      const sel = state.elements.find((e) => e.id === state.selectedId);
-      if (sel) { sel.strokeWidth = state.strokeWidth; pushHistory(); render(); }
+      const selEls = getSelectedElements();
+      if (selEls.length) { selEls.forEach((e) => { e.strokeWidth = state.strokeWidth; }); pushHistory(); render(); }
     });
   });
   document.getElementById('wb-dash-btn').addEventListener('click', (e) => {
     state.dashed = !state.dashed;
     e.currentTarget.classList.toggle('active', state.dashed);
-    const sel = state.elements.find((x) => x.id === state.selectedId);
-    if (sel) { sel.dashed = state.dashed; pushHistory(); render(); }
+    const selEls = getSelectedElements();
+    if (selEls.length) { selEls.forEach((x) => { x.dashed = state.dashed; }); pushHistory(); render(); }
   });
   document.getElementById('wb-fill-btn').addEventListener('click', (e) => {
     state.filled = !state.filled;
     e.currentTarget.classList.toggle('active', state.filled);
-    const sel = state.elements.find((x) => x.id === state.selectedId);
-    if (sel) { sel.filled = state.filled; pushHistory(); render(); }
+    const selEls = getSelectedElements();
+    if (selEls.length) { selEls.forEach((x) => { x.filled = state.filled; }); pushHistory(); render(); }
   });
 
   // Connector routing (Straight / 90° Elbow / Smooth Curve) & Arrowhead cycler (→ / ↔ / —)
   function applyConnectorRouting(nextRoute) {
     state.routing = nextRoute;
     document.querySelectorAll('#wb-style-bar [data-wb-route]').forEach((b) => b.classList.toggle('active', b.dataset.wbRoute === nextRoute));
-    const sel = state.elements.find((e) => e.id === state.selectedId);
-    if (sel && (sel.type === 'arrow' || sel.type === 'line')) {
-      sel.routing = nextRoute;
-      sel.bend = null;
+    const conns = getSelectedElements().filter((e) => e.type === 'arrow' || e.type === 'line');
+    if (conns.length) {
+      conns.forEach((c) => { c.routing = nextRoute; c.bend = null; });
       pushHistory();
       render();
     }
@@ -2507,14 +2767,17 @@ export function initWhiteboardStudio(onSendToLatex) {
 
   function cycleArrowHead() {
     const order = ['end', 'both', 'none'];
-    const sel = state.elements.find((e) => e.id === state.selectedId && (e.type === 'arrow' || e.type === 'line'));
-    const cur = sel ? (sel.arrowHead || (sel.type === 'line' ? 'none' : 'end')) : state.arrowHead;
+    const conns = getSelectedElements().filter((e) => e.type === 'arrow' || e.type === 'line');
+    const first = conns[0];
+    const cur = first ? (first.arrowHead || (first.type === 'line' ? 'none' : 'end')) : state.arrowHead;
     const next = order[(order.indexOf(cur) + 1) % order.length];
     state.arrowHead = next;
     arrowHeadBtn.textContent = arrowHeadGlyph(next);
-    if (sel) {
-      sel.arrowHead = next;
-      sel.type = next === 'none' ? 'line' : 'arrow';
+    if (conns.length) {
+      conns.forEach((c) => {
+        c.arrowHead = next;
+        c.type = next === 'none' ? 'line' : 'arrow';
+      });
       pushHistory();
       render();
     }
@@ -2553,21 +2816,19 @@ export function initWhiteboardStudio(onSendToLatex) {
   });
 
   function bringToFront() {
-    if (!state.selectedId) return;
-    const idx = state.elements.findIndex((e) => e.id === state.selectedId);
-    if (idx < 0 || idx === state.elements.length - 1) return;
-    const [el] = state.elements.splice(idx, 1);
-    state.elements.push(el);
+    if (!state.selectedIds.size) return;
+    const moving = state.elements.filter((e) => state.selectedIds.has(e.id));
+    const rest = state.elements.filter((e) => !state.selectedIds.has(e.id));
+    state.elements = [...rest, ...moving];
     pushHistory();
     render();
   }
 
   function sendToBack() {
-    if (!state.selectedId) return;
-    const idx = state.elements.findIndex((e) => e.id === state.selectedId);
-    if (idx <= 0) return;
-    const [el] = state.elements.splice(idx, 1);
-    state.elements.unshift(el);
+    if (!state.selectedIds.size) return;
+    const moving = state.elements.filter((e) => state.selectedIds.has(e.id));
+    const rest = state.elements.filter((e) => !state.selectedIds.has(e.id));
+    state.elements = [...moving, ...rest];
     pushHistory();
     render();
   }
@@ -2576,28 +2837,48 @@ export function initWhiteboardStudio(onSendToLatex) {
   backBtn.addEventListener('click', sendToBack);
 
   function deleteSelected() {
-    if (!state.selectedId) return;
-    state.elements = state.elements.filter((e) => e.id !== state.selectedId && e.fromId !== state.selectedId && e.toId !== state.selectedId);
-    state.selectedId = null;
+    if (!state.selectedIds.size) return;
+    const doomed = state.selectedIds;
+    state.elements = state.elements.filter(
+      (e) => !doomed.has(e.id) && !(e.fromId && doomed.has(e.fromId)) && !(e.toId && doomed.has(e.toId))
+    );
+    clearSelection();
     syncSelectionUi();
     pushHistory();
     render();
   }
 
   function duplicateSelected() {
-    const sel = state.elements.find((e) => e.id === state.selectedId);
-    if (!sel) return;
-    const clone = JSON.parse(JSON.stringify(sel));
-    clone.id = uid();
-    if (clone.type === 'pen') clone.points = clone.points.map(([x, y]) => [x + 28, y + 28]);
-    else if (clone.type === 'arrow' || clone.type === 'line') {
-      clone.fromId = null; clone.toId = null;
-      clone.x1 += 28; clone.y1 += 28; clone.x2 += 28; clone.y2 += 28;
-    } else {
-      clone.x += 28; clone.y += 28;
+    const selEls = getSelectedElements();
+    if (!selEls.length) return;
+    const idMap = new Map();
+    const clones = selEls.map((el) => {
+      const clone = JSON.parse(JSON.stringify(el));
+      clone.id = uid();
+      idMap.set(el.id, clone.id);
+      return clone;
+    });
+    for (const clone of clones) {
+      if (clone.type === 'pen') {
+        clone.points = clone.points.map(([x, y]) => [x + 28, y + 28]);
+      } else if (clone.type === 'arrow' || clone.type === 'line') {
+        // Remap internal links when duplicating a multi-selected subgraph!
+        clone.fromId = clone.fromId && idMap.has(clone.fromId) ? idMap.get(clone.fromId) : null;
+        clone.toId = clone.toId && idMap.has(clone.toId) ? idMap.get(clone.toId) : null;
+        if (!clone.fromId) { clone.fromPort = null; clone.x1 += 28; clone.y1 += 28; }
+        if (!clone.toId) { clone.toPort = null; clone.x2 += 28; clone.y2 += 28; }
+        if (clone.bend) {
+          for (const k of ['x', 'mx', 'sx', 'ex']) if (Number.isFinite(clone.bend[k])) clone.bend[k] += 28;
+          for (const k of ['y', 'my', 'sy', 'ey']) if (Number.isFinite(clone.bend[k])) clone.bend[k] += 28;
+        }
+      } else {
+        clone.x += 28;
+        clone.y += 28;
+      }
+      state.elements.push(clone);
     }
-    state.elements.push(clone);
-    state.selectedId = clone.id;
+    setSelection(clones.map((c) => c.id));
+    syncSelectionUi();
     pushHistory();
     render();
   }
@@ -2610,7 +2891,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     if (!state.history.length) return;
     state.future.push(JSON.stringify(state.elements));
     state.elements = JSON.parse(state.history.pop());
-    state.selectedId = null;
+    clearSelection();
     syncUndoUi();
     syncSelectionUi();
     persist();
@@ -2621,7 +2902,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     if (!state.future.length) return;
     state.history.push(JSON.stringify(state.elements));
     state.elements = JSON.parse(state.future.pop());
-    state.selectedId = null;
+    clearSelection();
     syncUndoUi();
     syncSelectionUi();
     persist();
@@ -2643,7 +2924,7 @@ export function initWhiteboardStudio(onSendToLatex) {
       state.history.push(JSON.stringify(state.elements));
       state.elements = tpl.build();
       state.deadIds.clear();
-      state.selectedId = null;
+      clearSelection();
       syncUndoUi();
       syncSelectionUi();
       persist();
@@ -2677,7 +2958,7 @@ export function initWhiteboardStudio(onSendToLatex) {
         filled: true,
       };
       state.elements.push(note);
-      state.selectedId = note.id;
+      selectSingle(note.id);
       pushHistory();
       syncSelectionUi();
       tplPop.classList.add('hidden');
@@ -2713,7 +2994,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     };
     if (shape.isContainer) state.elements.unshift(el);
     else state.elements.push(el);
-    state.selectedId = el.id;
+    selectSingle(el.id);
     pushHistory();
     syncSelectionUi();
     shapesPop.classList.add('hidden');
@@ -2821,7 +3102,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     if (!state.elements.length) return;
     pushHistory();
     state.elements = [];
-    state.selectedId = null;
+    clearSelection();
     state.deadIds.clear();
     syncSelectionUi();
     persist();
@@ -2938,7 +3219,7 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
     // Auto-start Live Traffic Simulation so traffic packets & metrics animate cleanly
     if (!state.simActive) toggleSim(true);
-    state.selectedId = null;
+    clearSelection();
     syncSelectionUi();
 
     const fmt = pickBestVideoMime();
@@ -3028,8 +3309,9 @@ export function initWhiteboardStudio(onSendToLatex) {
       if (!Array.isArray(els)) throw new Error('Invalid board JSON');
       pushHistory();
       state.elements = els;
-      state.selectedId = null;
+      clearSelection();
       state.deadIds.clear();
+      syncSelectionUi();
       persist();
       zoomToFit();
       showToast(`Opened ${f.name} (${els.length} items)`);
@@ -3045,10 +3327,20 @@ export function initWhiteboardStudio(onSendToLatex) {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase();
     if (e.key === ' ') { spaceDown = true; canvas.style.cursor = 'grab'; return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'a') {
+      e.preventDefault();
+      setSelection(state.elements.map((el) => el.id));
+      syncSelectionUi();
+      render();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); duplicateSelected(); return; }
-    if (e.key === 'Delete' || e.key === 'Backspace') { if (state.selectedId) { e.preventDefault(); deleteSelected(); } return; }
-    if (e.key === 'Escape' && stage.classList.contains('wb-fullscreen')) { stage.classList.remove('wb-fullscreen'); setTimeout(resizeCanvas, 40); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { if (state.selectedIds.size) { e.preventDefault(); deleteSelected(); } return; }
+    if (e.key === 'Escape') {
+      if (stage.classList.contains('wb-fullscreen')) { stage.classList.remove('wb-fullscreen'); setTimeout(resizeCanvas, 40); return; }
+      if (state.selectedIds.size) { clearSelection(); syncSelectionUi(); render(); return; }
+    }
     const map = { v: 'select', h: 'pan', p: 'pen', e: 'eraser', r: 'rect', o: 'ellipse', d: 'diamond', l: 'line', a: 'arrow', t: 'text', n: 'sticky' };
     if (!e.ctrlKey && !e.metaKey && !e.altKey && map[k]) setTool(map[k]);
   });
