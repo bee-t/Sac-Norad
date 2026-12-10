@@ -2793,6 +2793,7 @@ function buildSuites(ctx) {
           name: 'Cross-Device QR Handoff (LaTeX, Markdown, Whiteboard) & #fragment Compression Roundtrip',
           fn: async () => {
             const { doc, win } = ctx;
+            const pause = (ms) => new Promise((r) => setTimeout(r, ms));
             const { encodeHandoffPayload, decodeHandoffPayload } = await import('../deviceHandoff.js');
             const { parseRouteHash } = await import('../uxEnhancements.js');
 
