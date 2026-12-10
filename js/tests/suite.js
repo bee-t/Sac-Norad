@@ -2654,8 +2654,26 @@ function buildSuites(ctx) {
             wbRail.click();
             await waitFor(() => doc.getElementById('view-whiteboard')?.classList.contains('active'), 3000, 40, 'Whiteboard studio opened');
             assertEqual(doc.querySelectorAll('#wb-tool-dock [data-wb-tool]').length, 11, 'All 11 drawing tools mounted');
-            assertEqual(doc.querySelectorAll('#wb-tpl-list .wb-pop-item').length, 8, 'All 8 architecture templates mounted');
             assertEqual(doc.querySelectorAll('#wb-shapes-grid .wb-shape-card').length, 8, 'All 8 draw.io diagram shapes mounted');
+
+            // 1b. Open Visual Template Gallery modal & verify live SVG thumbnails across tabs
+            doc.getElementById('wb-tpl-btn').click();
+            await pause(35);
+            assert(!doc.getElementById('wb-tpl-pop').classList.contains('hidden'), 'Visual Template Gallery modal opened');
+            assertEqual(doc.querySelectorAll('#wb-gallery-body .wb-tpl-card').length, 8, '8 visual System Design templates with SVG thumbnails rendered');
+            assert(doc.querySelector('#wb-gallery-body .wb-tpl-thumb img')?.src.startsWith('data:image/svg+xml'), 'Live SVG thumbnail rendered directly from engine');
+            doc.querySelector('.wb-gallery-tab[data-wb-gtab="lld"]').click();
+            await pause(25);
+            assertEqual(doc.querySelectorAll('#wb-gallery-body .wb-tpl-card').length, 5, '5 visual Low-Level Design templates rendered');
+            doc.querySelector('.wb-gallery-tab[data-wb-gtab="playbook"]').click();
+            await pause(25);
+            assertEqual(doc.querySelectorAll('#wb-gallery-body .wb-pb-card').length, 12, '12 visual Architecture Playbook patterns rendered');
+            doc.querySelector('.wb-gallery-tab[data-wb-gtab="aws"]').click();
+            await pause(20);
+            assert(doc.querySelectorAll('#wb-gallery-body .wb-cloud-chip').length >= 30, 'Cloud / AWS service chips rendered');
+            doc.getElementById('wb-tpl-close').click();
+            await pause(20);
+            assert(doc.getElementById('wb-tpl-pop').classList.contains('hidden'), 'Template Gallery modal closed cleanly');
 
             // 2. Open Shapes popover & quick-drop a Database Cylinder, toggle Snap-to-Grid & Connector Routing
             doc.getElementById('wb-shapes-btn').click();

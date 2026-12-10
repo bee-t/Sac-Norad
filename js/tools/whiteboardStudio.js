@@ -5,12 +5,14 @@
 
 import { downloadBlob, showToast, trackEvent, uid } from '../utils.js';
 import {
+  ASK_GROUPS,
   BOARD_TEMPLATES,
+  CLOUD_GROUPS,
   CONNECTABLE_TYPES,
   DRAWIO_SHAPES,
+  PLAYBOOK_GROUPS,
   SIM_NODE_TYPES,
   STICKY_COLORS,
-  SYSTEM_PROMPTS,
   WB_COLORS,
   exportBoardToDrawioXml,
   runTrafficSimulation,
@@ -775,15 +777,32 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-clear-btn" class="wb-icon-btn wb-danger" title="Clear Board">✕</button>
   </div>
 
-  <!-- Templates & System Design "Ask Yourself" Popover -->
-  <div id="wb-tpl-pop" class="wb-popover hidden">
-    <div class="wb-pop-tabs">
-      <button type="button" class="wb-pop-tab active" data-wb-poptab="templates">Architecture Templates</button>
-      <button type="button" class="wb-pop-tab" data-wb-poptab="prompts">Ask Yourself (Sticky Notes)</button>
+  <!-- Visual Template Gallery Modal (System Design, LLD, Playbook, Ask Yourself, Cloud / AWS) -->
+  <div id="wb-tpl-pop" class="wb-gallery-overlay hidden" role="dialog" aria-modal="true" aria-label="Whiteboard Template Gallery">
+    <div class="wb-gallery-modal">
+      <div class="wb-gallery-head">
+        <div>
+          <strong class="wb-gallery-title">Templates &amp; Playbook</strong>
+          <div id="wb-gallery-blurb" class="wb-gallery-blurb">Drop a starting diagram onto the board, then edit every node &amp; arrow freely.</div>
+        </div>
+        <div class="wb-gallery-head-right">
+          <div class="wb-gallery-mode" id="wb-gallery-mode" title="Choose whether full templates replace or insert into the current board">
+            <button type="button" class="wb-gmode-btn active" data-wb-gmode="replace">Replace</button>
+            <button type="button" class="wb-gmode-btn" data-wb-gmode="insert">Insert</button>
+          </div>
+          <button type="button" id="wb-tpl-close" class="wb-icon-btn" title="Close (Esc)">✕</button>
+        </div>
+      </div>
+      <div class="wb-gallery-tabs" role="tablist">
+        <button type="button" class="wb-gallery-tab active" data-wb-gtab="system">System Design</button>
+        <button type="button" class="wb-gallery-tab" data-wb-gtab="lld">Low-Level Design</button>
+        <button type="button" class="wb-gallery-tab" data-wb-gtab="playbook">Playbook</button>
+        <button type="button" class="wb-gallery-tab" data-wb-gtab="ask">Ask Yourself</button>
+        <button type="button" class="wb-gallery-tab" data-wb-gtab="aws">Cloud / AWS</button>
+      </div>
+      <div id="wb-gallery-body" class="wb-gallery-body"></div>
+      <div class="wb-pop-foot">Live previews rendered by Sac-Norad engine · Inspired by <a href="https://github.com/sohailhaider/drawer" target="_blank" rel="noopener">Drawer (MIT)</a> + draw.io · 100% browser-local</div>
     </div>
-    <div id="wb-tpl-list" class="wb-pop-list"></div>
-    <div id="wb-prompt-list" class="wb-pop-list hidden"></div>
-    <div class="wb-pop-foot">Inspired by <a href="https://github.com/sohailhaider/drawer" target="_blank" rel="noopener">Drawer (MIT)</a> + draw.io · 100% browser-local</div>
   </div>
 
   <!-- Draw.io Essential Shapes Popover -->
@@ -3077,17 +3096,38 @@ export function initWhiteboardStudio(onSendToLatex) {
   undoBtn.addEventListener('click', undo);
   redoBtn.addEventListener('click', redo);
 
-  // Templates & Prompts popover
-  const tplList = document.getElementById('wb-tpl-list');
-  const promptList = document.getElementById('wb-prompt-list');
-  BOARD_TEMPLATES.forEach((tpl) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'wb-pop-item';
-    btn.innerHTML = `<strong>${tpl.name}</strong><span>${tpl.desc}</span>`;
-    btn.addEventListener('click', () => {
+  // Visual Template Gallery Modal (System Design, LLD, Playbook, Ask Yourself, Cloud / AWS)
+  const galleryBody = document.getElementById('wb-gallery-body');
+  const galleryBlurb = document.getElementById('wb-gallery-blurb');
+  const galleryModeWrap = document.getElementById('wb-gallery-mode');
+  const previewCache = new Map();
+  let galleryTab = 'system';
+  let galleryMode = 'replace'; // 'replace' | 'insert' for full templates
+
+  const GALLERY_BLURBS = {
+    system: 'Pick a visual architecture template — click to load or toggle Insert to combine with your board.',
+    lld: 'ER schemas, OOP class diagrams, sequence flows, state machines, and CI/CD pipelines.',
+    playbook: 'Start from the bottleneck you have. Clicking any pattern drops it cleanly onto your board.',
+    ask: 'The high-leverage system design questions to answer before drawing — add individual or full packs as sticky notes.',
+    aws: 'Click any cloud service chip to drop a color-coded, shape-matched node onto the board.',
+  };
+
+  function getPreviewSvgUri(cacheId, buildFn) {
+    const dark = isDarkTheme();
+    const key = `${cacheId}:${dark ? 'd' : 'l'}`;
+    if (!previewCache.has(key)) {
+      const svg = exportBoardToSvg(buildFn(), dark);
+      previewCache.set(key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+    }
+    return previewCache.get(key);
+  }
+
+  function applyElementsFromGallery(rawEls, replaceBoard, toastMsg, eventMeta = null) {
+    if (replaceBoard) {
       state.history.push(JSON.stringify(state.elements));
-      state.elements = tpl.build();
+      if (state.history.length > 50) state.history.shift();
+      state.future = [];
+      state.elements = rawEls;
       state.deadIds.clear();
       clearSelection();
       syncUndoUi();
@@ -3096,46 +3136,243 @@ export function initWhiteboardStudio(onSendToLatex) {
       if (state.simActive) recomputeSim();
       tplPop.classList.add('hidden');
       zoomToFit();
-      showToast(`Loaded "${tpl.name}" template`);
-      trackEvent('whiteboard_template', { id: tpl.id });
-    });
-    tplList.appendChild(btn);
-  });
-
-  SYSTEM_PROMPTS.forEach((pr) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'wb-pop-item';
-    btn.innerHTML = `<strong>${pr.title}</strong><span>${pr.body.replace(/\n/g, ' · ')}</span>`;
-    btn.addEventListener('click', () => {
+    } else {
+      // Remap IDs so multiple inserted patterns never collide, and center at viewport
+      const idMap = new Map();
+      const clones = rawEls.map((el) => {
+        const c = JSON.parse(JSON.stringify(el));
+        c.id = uid();
+        idMap.set(el.id, c.id);
+        return c;
+      });
+      for (const c of clones) {
+        if (c.fromId && idMap.has(c.fromId)) c.fromId = idMap.get(c.fromId);
+        if (c.toId && idMap.has(c.toId)) c.toId = idMap.get(c.toId);
+      }
+      // Compute bounding box of inserted group & shift to current viewport center
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const c of clones) {
+        if (c.type === 'arrow' || c.type === 'line') {
+          if (!c.fromId && !c.toId) {
+            minX = Math.min(minX, c.x1, c.x2); minY = Math.min(minY, c.y1, c.y2);
+            maxX = Math.max(maxX, c.x1, c.x2); maxY = Math.max(maxY, c.y1, c.y2);
+          }
+        } else {
+          const b = getBounds(c);
+          minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
+          maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h);
+        }
+      }
       const rect = stage.getBoundingClientRect();
       const center = screenToWorld(rect.width / 2, rect.height / 2);
-      const note = {
-        id: uid(),
-        type: 'sticky',
-        x: center.x - 120 + (Math.random() * 40 - 20),
-        y: center.y - 65 + (Math.random() * 40 - 20),
-        w: 245,
-        h: 132,
-        text: `${pr.title}\n${pr.body}`,
-        stickyColor: pr.sticky,
-        color: 'ink',
-        filled: true,
-      };
-      state.elements.push(note);
-      selectSingle(note.id);
+      const jitter = (Math.random() - 0.5) * 28;
+      const dx = Number.isFinite(minX) ? snapVal(center.x - (minX + maxX) / 2 + jitter) : 0;
+      const dy = Number.isFinite(minY) ? snapVal(center.y - (minY + maxY) / 2 + jitter) : 0;
+      for (const c of clones) {
+        if (c.type === 'arrow' || c.type === 'line') {
+          if (!c.fromId) { c.x1 += dx; c.y1 += dy; }
+          if (!c.toId) { c.x2 += dx; c.y2 += dy; }
+        } else if (c.type === 'pen' && c.points) {
+          c.points = c.points.map(([px, py]) => [px + dx, py + dy]);
+        } else {
+          c.x += dx; c.y += dy;
+        }
+        if (c.type === 'frame') state.elements.unshift(c);
+        else state.elements.push(c);
+      }
+      setSelection(clones.map((c) => c.id));
       pushHistory();
       syncSelectionUi();
       tplPop.classList.add('hidden');
       render();
-      showToast('Added System Design sticky note');
-    });
-    promptList.appendChild(btn);
-  });
+    }
+    if (toastMsg) showToast(toastMsg);
+    if (eventMeta) trackEvent('whiteboard_template', eventMeta);
+  }
+
+  function renderGallery() {
+    galleryBlurb.textContent = GALLERY_BLURBS[galleryTab] || '';
+    const isFullTplTab = galleryTab === 'system' || galleryTab === 'lld';
+    galleryModeWrap.style.display = isFullTplTab ? '' : 'none';
+    galleryBody.innerHTML = '';
+
+    if (isFullTplTab) {
+      const grid = document.createElement('div');
+      grid.className = 'wb-gallery-grid';
+      const list = BOARD_TEMPLATES.filter((t) => t.category === galleryTab);
+      list.forEach((tpl) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'wb-tpl-card';
+        card.dataset.wbTpl = tpl.id;
+        card.innerHTML =
+          `<span class="wb-tpl-thumb"><img src="${getPreviewSvgUri(tpl.id, tpl.build)}" alt="${escXml(tpl.name)} preview" loading="lazy" /></span>` +
+          `<span class="wb-tpl-meta"><strong>${tpl.name}</strong><span>${tpl.desc}</span></span>`;
+        card.addEventListener('click', () => {
+          const replace = galleryMode === 'replace';
+          applyElementsFromGallery(
+            tpl.build(),
+            replace,
+            replace ? `Loaded "${tpl.name}"` : `Inserted "${tpl.name}" onto board`,
+            { id: tpl.id, mode: galleryMode }
+          );
+        });
+        grid.appendChild(card);
+      });
+      galleryBody.appendChild(grid);
+      return;
+    }
+
+    if (galleryTab === 'playbook') {
+      PLAYBOOK_GROUPS.forEach((grp) => {
+        const sec = document.createElement('section');
+        sec.className = 'wb-gallery-sec';
+        sec.innerHTML = `<div class="wb-gallery-sec-head"><strong>${grp.label}</strong><span>${grp.hint}</span></div>`;
+        const grid = document.createElement('div');
+        grid.className = 'wb-gallery-grid wb-playbook-grid';
+        grp.items.forEach((item) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'wb-tpl-card wb-pb-card';
+          card.dataset.wbPlaybook = item.id;
+          card.innerHTML =
+            `<span class="wb-tpl-thumb wb-pb-thumb"><img src="${getPreviewSvgUri(item.id, item.build)}" alt="${escXml(item.name)} preview" loading="lazy" /></span>` +
+            `<span class="wb-tpl-meta"><strong>${item.name}</strong><span>${item.desc}</span></span>`;
+          card.addEventListener('click', () => {
+            applyElementsFromGallery(item.build(), false, `Inserted "${item.name}" pattern`, { id: item.id, tab: 'playbook' });
+          });
+          grid.appendChild(card);
+        });
+        sec.appendChild(grid);
+        galleryBody.appendChild(sec);
+      });
+      return;
+    }
+
+    if (galleryTab === 'ask') {
+      ASK_GROUPS.forEach((grp) => {
+        const sec = document.createElement('section');
+        sec.className = 'wb-gallery-sec';
+        const head = document.createElement('div');
+        head.className = 'wb-gallery-sec-head wb-ask-head';
+        head.innerHTML =
+          `<div><strong><i class="wb-ask-dot" style="background:${grp.color}"></i>${grp.label}</strong><span>${grp.hint}</span></div>` +
+          `<button type="button" class="wb-mini-pill wb-ask-all">+ Add all ${grp.questions.length}</button>`;
+        head.querySelector('.wb-ask-all').addEventListener('click', () => {
+          const notes = grp.questions.map((q, i) => ({
+            id: `ask_${i}`,
+            type: 'sticky',
+            x: i * 260,
+            y: 0,
+            w: 242,
+            h: 132,
+            text: `${q.title}\n${q.body}`,
+            stickyColor: grp.sticky,
+            color: 'ink',
+            filled: true,
+          }));
+          applyElementsFromGallery(notes, false, `Added ${notes.length} "${grp.label}" sticky notes`);
+        });
+        sec.appendChild(head);
+
+        const grid = document.createElement('div');
+        grid.className = 'wb-ask-grid';
+        grp.questions.forEach((q) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'wb-ask-card';
+          card.innerHTML =
+            `<strong>${q.title}</strong>` +
+            `<p>${q.body.replace(/\n/g, '<br/>')}</p>` +
+            `<span class="wb-ask-add">+ Add as sticky note</span>`;
+          card.addEventListener('click', () => {
+            applyElementsFromGallery([{
+              id: 'ask_one',
+              type: 'sticky',
+              x: 0,
+              y: 0,
+              w: 245,
+              h: 132,
+              text: `${q.title}\n${q.body}`,
+              stickyColor: grp.sticky,
+              color: 'ink',
+              filled: true,
+            }], false, `Added "${q.title}" sticky note`);
+          });
+          grid.appendChild(card);
+        });
+        sec.appendChild(grid);
+        galleryBody.appendChild(sec);
+      });
+      return;
+    }
+
+    if (galleryTab === 'aws') {
+      const dark = isDarkTheme();
+      CLOUD_GROUPS.forEach((grp) => {
+        const col = resolveColor(grp.color, dark);
+        const sec = document.createElement('section');
+        sec.className = 'wb-gallery-sec';
+        sec.innerHTML = `<div class="wb-gallery-sec-head"><strong><i class="wb-ask-dot" style="background:${col.stroke}"></i>${grp.label}</strong><span>Click any service to drop a styled node</span></div>`;
+        const row = document.createElement('div');
+        row.className = 'wb-cloud-chips';
+        grp.items.forEach((svc) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'wb-cloud-chip';
+          chip.style.borderColor = col.stroke;
+          chip.style.background = col.fill;
+          chip.textContent = svc.name;
+          chip.title = `Drop ${svc.name} (${svc.shape})`;
+          chip.addEventListener('click', () => {
+            const isFrame = svc.shape === 'frame';
+            const meta = SHAPE_BY_ID.get(svc.shape);
+            const node = {
+              id: 'svc_1',
+              type: svc.shape,
+              x: 0,
+              y: 0,
+              w: isFrame ? 320 : (meta ? meta.defaultW : 158),
+              h: isFrame ? 220 : (meta ? meta.defaultH : 74),
+              text: svc.name,
+              color: grp.color,
+              strokeWidth: state.strokeWidth,
+              dashed: isFrame,
+              filled: true,
+            };
+            applyElementsFromGallery([node], false, `Added ${svc.name}`);
+          });
+          row.appendChild(chip);
+        });
+        sec.appendChild(row);
+        galleryBody.appendChild(sec);
+      });
+    }
+  }
 
   document.getElementById('wb-tpl-btn').addEventListener('click', () => {
     shapesPop.classList.add('hidden');
+    hideContextMenu();
+    const opening = tplPop.classList.contains('hidden');
     tplPop.classList.toggle('hidden');
+    if (opening) renderGallery();
+  });
+  document.getElementById('wb-tpl-close').addEventListener('click', () => tplPop.classList.add('hidden'));
+  tplPop.addEventListener('click', (e) => {
+    if (e.target === tplPop) tplPop.classList.add('hidden');
+  });
+  document.querySelectorAll('.wb-gallery-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      galleryTab = tab.dataset.wbGtab;
+      document.querySelectorAll('.wb-gallery-tab').forEach((b) => b.classList.toggle('active', b === tab));
+      renderGallery();
+    });
+  });
+  document.querySelectorAll('.wb-gmode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      galleryMode = btn.dataset.wbGmode;
+      document.querySelectorAll('.wb-gmode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    });
   });
 
   // Build Draw.io Essential Shapes Popover
@@ -3193,14 +3430,6 @@ export function initWhiteboardStudio(onSendToLatex) {
   shapesBtn.addEventListener('click', () => {
     tplPop.classList.add('hidden');
     shapesPop.classList.toggle('hidden');
-  });
-  document.querySelectorAll('.wb-pop-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const target = tab.dataset.wbPoptab;
-      document.querySelectorAll('.wb-pop-tab').forEach((b) => b.classList.toggle('active', b === tab));
-      tplList.classList.toggle('hidden', target !== 'templates');
-      promptList.classList.toggle('hidden', target !== 'prompts');
-    });
   });
 
   // Traffic Simulation controls
@@ -3743,6 +3972,8 @@ export function initWhiteboardStudio(onSendToLatex) {
       return;
     }
     if (e.key === 'Escape') {
+      if (!tplPop.classList.contains('hidden')) { tplPop.classList.add('hidden'); return; }
+      if (!shapesPop.classList.contains('hidden')) { shapesPop.classList.add('hidden'); return; }
       if (!ctxMenu.classList.contains('hidden')) { hideContextMenu(); return; }
       if (stage.classList.contains('wb-fullscreen')) { stage.classList.remove('wb-fullscreen'); setTimeout(resizeCanvas, 40); return; }
       if (state.selectedIds.size) { clearSelection(); syncSelectionUi(); render(); return; }
