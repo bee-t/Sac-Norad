@@ -7195,6 +7195,20 @@ body.lx-resizing * {
   gap: 6px;
 }
 
+.wb-conn-bar {
+  z-index: 28;
+  padding: 4px 6px;
+  gap: 2px;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+
+.wb-conn-bar .wb-icon-btn {
+  width: 32px;
+  height: 30px;
+  font-size: 14px;
+}
+
 .wb-tool-dock {
   bottom: 14px;
   left: 50%;

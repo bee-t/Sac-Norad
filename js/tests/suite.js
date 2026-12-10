@@ -2684,9 +2684,18 @@ function buildSuites(ctx) {
             const simKill = wbData.runTrafficSimulation(els, 2000, new Set(['n_app1']));
             assert(simKill.nodes.get('n_app1').status === 'down' && simKill.nodes.get('n_app2').rps > 0, 'Killing App Server #1 shifts load to App Server #2');
 
-            // 4. Native .drawio XML exporter validation
-            const drawioXml = wbData.exportBoardToDrawioXml(els, false);
-            assert(drawioXml.includes('<mxfile') && drawioXml.includes('shape=cylinder3') && drawioXml.includes('edgeStyle=orthogonalEdgeStyle'), '.drawio XML contains valid mxfile, cylinder3 & orthogonal edge styles');
+            // 4. Native .drawio XML exporter validation (including pinned ports)
+            const elsWithPorts = els.map((e) => (e.id === 'e1' ? { ...e, fromPort: 's', toPort: 'w' } : e));
+            const drawioXml = wbData.exportBoardToDrawioXml(elsWithPorts, false);
+            assert(
+              drawioXml.includes('<mxfile') &&
+              drawioXml.includes('shape=cylinder3') &&
+              drawioXml.includes('edgeStyle=orthogonalEdgeStyle') &&
+              drawioXml.includes('exitX=0.5;exitY=1;') &&
+              drawioXml.includes('entryX=0;entryY=0.5;'),
+              '.drawio XML contains valid mxfile, cylinder3, orthogonal edge & pinned port styles'
+            );
+            assert(Boolean(doc.getElementById('wb-conn-bar')), 'Floating connector quick-bar mounted');
 
             // 5. Toggle live Simulate HUD & export SVG + .drawio
             doc.getElementById('wb-sim-btn').click();

@@ -195,73 +195,128 @@ function computeConnectorPath(el, elements) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const dist = Math.hypot(dx, dy);
+  const bend = el.bend || null;
 
   if (routing === 'curve') {
     const fDir = fromDir || (Math.abs(dx) >= Math.abs(dy) ? { dx: dx >= 0 ? 1 : -1, dy: 0 } : { dx: 0, dy: dy >= 0 ? 1 : -1 });
     const tDir = toDir || (Math.abs(dx) >= Math.abs(dy) ? { dx: dx >= 0 ? -1 : 1, dy: 0 } : { dx: 0, dy: dy >= 0 ? -1 : 1 });
     const ctrl = Math.max(38, Math.min(180, dist * 0.44));
-    const c1x = x1 + fDir.dx * ctrl;
-    const c1y = y1 + fDir.dy * ctrl;
-    const c2x = x2 + tDir.dx * ctrl;
-    const c2y = y2 + tDir.dy * ctrl;
+    const baseC1x = x1 + fDir.dx * ctrl;
+    const baseC1y = y1 + fDir.dy * ctrl;
+    const baseC2x = x2 + tDir.dx * ctrl;
+    const baseC2y = y2 + tDir.dy * ctrl;
+    const baseMid = {
+      x: 0.125 * x1 + 0.375 * baseC1x + 0.375 * baseC2x + 0.125 * x2,
+      y: 0.125 * y1 + 0.375 * baseC1y + 0.375 * baseC2y + 0.125 * y2,
+    };
+    const offX = (bend && Number.isFinite(bend.dx)) ? bend.dx / 0.75 : 0;
+    const offY = (bend && Number.isFinite(bend.dy)) ? bend.dy / 0.75 : 0;
+    const c1x = baseC1x + offX;
+    const c1y = baseC1y + offY;
+    const c2x = baseC2x + offX;
+    const c2y = baseC2y + offY;
     const mid = {
       x: 0.125 * x1 + 0.375 * c1x + 0.375 * c2x + 0.125 * x2,
       y: 0.125 * y1 + 0.375 * c1y + 0.375 * c2y + 0.125 * y2,
     };
     const startAngle = Math.atan2(c1y - y1, c1x - x1);
     const endAngle = Math.atan2(y2 - c2y, x2 - c2x);
-    return { routing, x1, y1, x2, y2, bezier: { c1x, c1y, c2x, c2y }, mid, startAngle, endAngle };
+    const handles = [{ kind: 'bend', key: 'curve', axis: 'xy', x: mid.x, y: mid.y, baseMid }];
+    return { routing, x1, y1, x2, y2, bezier: { c1x, c1y, c2x, c2y }, mid, startAngle, endAngle, handles };
   }
 
   if (routing === 'elbow') {
     const fDir = fromDir || (Math.abs(dx) >= Math.abs(dy) ? { dx: dx >= 0 ? 1 : -1, dy: 0 } : { dx: 0, dy: dy >= 0 ? 1 : -1 });
     const tDir = toDir || (Math.abs(dx) >= Math.abs(dy) ? { dx: dx >= 0 ? -1 : 1, dy: 0 } : { dx: 0, dy: dy >= 0 ? -1 : 1 });
-    const stub = 24;
+    const stub = 28;
     const pts = [[x1, y1]];
+    const handles = [];
     const horizStart = Math.abs(fDir.dx) > 0;
     const horizEnd = Math.abs(tDir.dx) > 0;
+    const b = bend || {};
 
     if (horizStart && horizEnd) {
       const goingForward = (fDir.dx > 0 && x2 > x1 + stub) || (fDir.dx < 0 && x2 < x1 - stub);
-      if (goingForward) {
-        const mx = (x1 + x2) / 2;
-        if (Math.abs(dy) > 2) pts.push([mx, y1], [mx, y2]);
-      } else {
-        const sx = x1 + fDir.dx * stub;
-        const ex = x2 + tDir.dx * stub;
-        const my = (y1 + y2) / 2 + (Math.abs(dy) < 40 ? -56 : 0);
+      if (b.my != null || !goingForward) {
+        const sx = b.sx ?? (x1 + fDir.dx * stub);
+        const ex = b.ex ?? (x2 + tDir.dx * stub);
+        const my = b.my ?? ((y1 + y2) / 2 + (Math.abs(dy) < 40 ? -64 : 0));
         pts.push([sx, y1], [sx, my], [ex, my], [ex, y2]);
+        if (Math.abs(my - y1) > 16) handles.push({ kind: 'bend', key: 'sx', axis: 'x', x: sx, y: (y1 + my) / 2 });
+        handles.push({ kind: 'bend', key: 'my', axis: 'y', x: (sx + ex) / 2, y: my });
+        if (Math.abs(y2 - my) > 16) handles.push({ kind: 'bend', key: 'ex', axis: 'x', x: ex, y: (my + y2) / 2 });
+      } else {
+        const mx = b.mx ?? (x1 + x2) / 2;
+        if (Math.abs(dy) <= 2 && b.mx == null) {
+          // Flat horizontal line: center handle bends into U-detour; side ghost dots hint bendability
+          handles.push({ kind: 'bend', key: 'my', axis: 'y', x: (x1 + x2) / 2, y: y1 });
+          if (Math.abs(dx) > 90) {
+            handles.push({ kind: 'bend', key: 'my', axis: 'y', x: x1 + dx * 0.25, y: y1, subtle: true });
+            handles.push({ kind: 'bend', key: 'my', axis: 'y', x: x1 + dx * 0.75, y: y1, subtle: true });
+          }
+        } else {
+          pts.push([mx, y1], [mx, y2]);
+          if (Math.abs(mx - x1) > 36) handles.push({ kind: 'bend', key: 'my', axis: 'y', x: (x1 + mx) / 2, y: y1, subtle: true });
+          handles.push({ kind: 'bend', key: 'mx', axis: 'x', x: mx, y: (y1 + y2) / 2 });
+          if (Math.abs(x2 - mx) > 36) handles.push({ kind: 'bend', key: 'my', axis: 'y', x: (mx + x2) / 2, y: y2, subtle: true });
+        }
       }
     } else if (!horizStart && !horizEnd) {
       const goingForward = (fDir.dy > 0 && y2 > y1 + stub) || (fDir.dy < 0 && y2 < y1 - stub);
-      if (goingForward) {
-        const my = (y1 + y2) / 2;
-        if (Math.abs(dx) > 2) pts.push([x1, my], [x2, my]);
-      } else {
-        const sy = y1 + fDir.dy * stub;
-        const ey = y2 + tDir.dy * stub;
-        const mx = (x1 + x2) / 2 + (Math.abs(dx) < 40 ? 64 : 0);
+      if (b.mx != null || !goingForward) {
+        const sy = b.sy ?? (y1 + fDir.dy * stub);
+        const ey = b.ey ?? (y2 + tDir.dy * stub);
+        const mx = b.mx ?? ((x1 + x2) / 2 + (Math.abs(dx) < 40 ? 64 : 0));
         pts.push([x1, sy], [mx, sy], [mx, ey], [x2, ey]);
+        if (Math.abs(mx - x1) > 16) handles.push({ kind: 'bend', key: 'sy', axis: 'y', x: (x1 + mx) / 2, y: sy });
+        handles.push({ kind: 'bend', key: 'mx', axis: 'x', x: mx, y: (sy + ey) / 2 });
+        if (Math.abs(x2 - mx) > 16) handles.push({ kind: 'bend', key: 'ey', axis: 'y', x: (mx + x2) / 2, y: ey });
+      } else {
+        const my = b.my ?? (y1 + y2) / 2;
+        if (Math.abs(dx) <= 2 && b.my == null) {
+          handles.push({ kind: 'bend', key: 'mx', axis: 'x', x: x1, y: (y1 + y2) / 2 });
+          if (Math.abs(dy) > 90) {
+            handles.push({ kind: 'bend', key: 'mx', axis: 'x', x: x1, y: y1 + dy * 0.25, subtle: true });
+            handles.push({ kind: 'bend', key: 'mx', axis: 'x', x: x1, y: y1 + dy * 0.75, subtle: true });
+          }
+        } else {
+          pts.push([x1, my], [x2, my]);
+          if (Math.abs(my - y1) > 36) handles.push({ kind: 'bend', key: 'mx', axis: 'x', x: x1, y: (y1 + my) / 2, subtle: true });
+          handles.push({ kind: 'bend', key: 'my', axis: 'y', x: (x1 + x2) / 2, y: my });
+          if (Math.abs(y2 - my) > 36) handles.push({ kind: 'bend', key: 'mx', axis: 'x', x: x2, y: (my + y2) / 2, subtle: true });
+        }
       }
     } else if (horizStart && !horizEnd) {
-      const sx = x1 + fDir.dx * stub;
-      const forwardX = (fDir.dx > 0 && x2 >= sx) || (fDir.dx < 0 && x2 <= sx);
+      const sxAuto = x1 + fDir.dx * stub;
+      const forwardX = (fDir.dx > 0 && x2 >= sxAuto) || (fDir.dx < 0 && x2 <= sxAuto);
       const forwardY = (tDir.dy > 0 && y1 >= y2 + stub) || (tDir.dy < 0 && y1 <= y2 - stub);
-      if (forwardX && forwardY) {
+      if (b.sx == null && b.ey == null && forwardX && forwardY) {
         pts.push([x2, y1]);
+        handles.push({ kind: 'bend', key: 'ey', axis: 'y', x: (x1 + x2) / 2, y: y1 });
+        handles.push({ kind: 'bend', key: 'sx', axis: 'x', x: x2, y: (y1 + y2) / 2 });
       } else {
-        const ey = y2 + tDir.dy * stub;
+        const sx = b.sx ?? sxAuto;
+        const ey = b.ey ?? (y2 + tDir.dy * stub);
         pts.push([sx, y1], [sx, ey], [x2, ey]);
+        if (Math.abs(ey - y1) > 12) handles.push({ kind: 'bend', key: 'sx', axis: 'x', x: sx, y: (y1 + ey) / 2 });
+        handles.push({ kind: 'bend', key: 'ey', axis: 'y', x: (sx + x2) / 2, y: ey });
       }
     } else {
-      const sy = y1 + fDir.dy * stub;
-      const forwardY = (fDir.dy > 0 && y2 >= sy) || (fDir.dy < 0 && y2 <= sy);
+      // Vertical start -> Horizontal end (e.g. South port -> West port)
+      const syAuto = y1 + fDir.dy * stub;
+      const forwardY = (fDir.dy > 0 && y2 >= syAuto) || (fDir.dy < 0 && y2 <= syAuto);
       const forwardX = (tDir.dx > 0 && x1 >= x2 + stub) || (tDir.dx < 0 && x1 <= x2 - stub);
-      if (forwardY && forwardX) {
+      if (b.sy == null && b.ex == null && forwardY && forwardX) {
         pts.push([x1, y2]);
+        handles.push({ kind: 'bend', key: 'ex', axis: 'x', x: x1, y: (y1 + y2) / 2 });
+        handles.push({ kind: 'bend', key: 'sy', axis: 'y', x: (x1 + x2) / 2, y: y2 });
       } else {
-        const ex = x2 + tDir.dx * stub;
+        const sy = b.sy ?? syAuto;
+        const ex = b.ex ?? (x2 + tDir.dx * stub);
         pts.push([x1, sy], [ex, sy], [ex, y2]);
+        if (Math.abs(sy - y1) > 14) handles.push({ kind: 'bend', key: 'sy', axis: 'y', x: x1, y: (y1 + sy) / 2, subtle: true });
+        handles.push({ kind: 'bend', key: 'sy', axis: 'y', x: (x1 + ex) / 2, y: sy });
+        if (Math.abs(y2 - sy) > 12) handles.push({ kind: 'bend', key: 'ex', axis: 'x', x: ex, y: (sy + y2) / 2 });
       }
     }
     pts.push([x2, y2]);
@@ -278,11 +333,29 @@ function computeConnectorPath(el, elements) {
     const startAngle = Math.atan2(clean[1][1] - clean[0][1], clean[1][0] - clean[0][0]);
     const n = clean.length;
     const endAngle = Math.atan2(clean[n - 1][1] - clean[n - 2][1], clean[n - 1][0] - clean[n - 2][0]);
-    return { routing, x1, y1, x2, y2, points: clean, mid: midPt, startAngle, endAngle };
+    return { routing, x1, y1, x2, y2, points: clean, mid: midPt, startAngle, endAngle, handles };
   }
 
-  // Straight
+  // Straight (supports optional single bend waypoint so you can bend a straight arrow without detaching!)
+  if (bend && Number.isFinite(bend.x) && Number.isFinite(bend.y)) {
+    const pts = [[x1, y1], [bend.x, bend.y], [x2, y2]];
+    const startAngle = Math.atan2(bend.y - y1, bend.x - x1);
+    const endAngle = Math.atan2(y2 - bend.y, x2 - bend.x);
+    return {
+      routing: 'straight',
+      x1,
+      y1,
+      x2,
+      y2,
+      points: pts,
+      mid: { x: bend.x, y: bend.y },
+      startAngle,
+      endAngle,
+      handles: [{ kind: 'bend', key: 'pt', axis: 'xy', x: bend.x, y: bend.y }],
+    };
+  }
   const ang = Math.atan2(dy, dx);
+  const mid = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
   return {
     routing: 'straight',
     x1,
@@ -290,9 +363,10 @@ function computeConnectorPath(el, elements) {
     x2,
     y2,
     points: [[x1, y1], [x2, y2]],
-    mid: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
+    mid,
     startAngle: ang,
     endAngle: ang,
+    handles: [{ kind: 'bend', key: 'pt', axis: 'xy', x: mid.x, y: mid.y }],
   };
 }
 
@@ -641,7 +715,7 @@ export function exportBoardToSvg(elements, dark = false) {
     if (path.routing === 'curve' && path.bezier) {
       const { c1x, c1y, c2x, c2y } = path.bezier;
       parts.push(`<path d="M ${path.x1.toFixed(1)} ${path.y1.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${path.x2.toFixed(1)} ${path.y2.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round"${dash}/>`);
-    } else if (path.routing === 'elbow') {
+    } else if (path.routing === 'elbow' || path.points.length > 2) {
       parts.push(`<path d="${roundedPolylineSvgPath(path.points, 10)}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${dash}/>`);
     } else {
       parts.push(`<line x1="${path.x1.toFixed(1)}" y1="${path.y1.toFixed(1)}" x2="${path.x2.toFixed(1)}" y2="${path.y2.toFixed(1)}" stroke="${col}" stroke-width="${sw}" stroke-linecap="round"${dash}/>`);
@@ -760,6 +834,15 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-del-btn" class="wb-mini-pill wb-danger" style="display:none;" title="Delete (Del)">Del</button>
   </div>
 
+  <!-- Floating Contextual Connector Quick-Bar (appears above selected arrow/line) -->
+  <div id="wb-conn-bar" class="wb-pill wb-conn-bar hidden">
+    <button type="button" id="wb-cb-dash" class="wb-icon-btn" title="Toggle Dashed Line">╌</button>
+    <button type="button" id="wb-cb-head" class="wb-icon-btn" title="Cycle Arrowhead (→ / ↔ / —)">→</button>
+    <button type="button" id="wb-cb-route" class="wb-icon-btn" title="Cycle Routing (Straight ↗ · Elbow ↳ · Curve ↝)">↳</button>
+    <button type="button" id="wb-cb-label" class="wb-icon-btn" title="Add / Edit Connector Label">A</button>
+    <button type="button" id="wb-cb-reset" class="wb-icon-btn" style="display:none;" title="Reset Custom Bends">↺</button>
+  </div>
+
   <!-- Bottom-Left Floating Zoom Pill -->
   <div class="wb-pill wb-bottom-left">
     <button type="button" id="wb-zoom-out" class="wb-icon-btn" title="Zoom Out">−</button>
@@ -814,6 +897,12 @@ export function initWhiteboardStudio(onSendToLatex) {
   const delBtn = document.getElementById('wb-del-btn');
   const selSep = document.getElementById('wb-sel-sep');
   const arrowHeadBtn = document.getElementById('wb-arrowhead-btn');
+  const connBar = document.getElementById('wb-conn-bar');
+  const cbDash = document.getElementById('wb-cb-dash');
+  const cbHead = document.getElementById('wb-cb-head');
+  const cbRoute = document.getElementById('wb-cb-route');
+  const cbLabel = document.getElementById('wb-cb-label');
+  const cbReset = document.getElementById('wb-cb-reset');
 
   const state = {
     elements: [],
@@ -849,6 +938,7 @@ export function initWhiteboardStudio(onSendToLatex) {
   let isFitted = true;
   let hoverShapeId = null;
   let hoverPort = null;
+  let hoverConnHandle = null;
 
   function snapVal(v) {
     return state.snapToGrid ? Math.round(v / GRID_SNAP) * GRID_SNAP : v;
@@ -856,6 +946,31 @@ export function initWhiteboardStudio(onSendToLatex) {
 
   function arrowHeadGlyph(mode) {
     return mode === 'both' ? '↔' : mode === 'none' ? '—' : '→';
+  }
+
+  function routeGlyph(routing) {
+    return routing === 'curve' ? '↝' : routing === 'elbow' ? '↳' : '↗';
+  }
+
+  function syncConnectorBar(selEl, path) {
+    if (!selEl || (selEl.type !== 'arrow' && selEl.type !== 'line') || state.simActive || editingId) {
+      connBar.classList.add('hidden');
+      return;
+    }
+    const p = path || computeConnectorPath(selEl, state.elements);
+    const ptScreen = worldToScreen(p.mid.x, p.mid.y);
+    const sw = stage.clientWidth || 800;
+    const sh = stage.clientHeight || 540;
+    const barW = selEl.bend ? 196 : 160;
+    const left = Math.max(14, Math.min(sw - barW - 14, ptScreen.x - barW / 2));
+    const top = Math.max(108, Math.min(sh - 122, ptScreen.y - 54));
+    connBar.style.left = `${Math.round(left)}px`;
+    connBar.style.top = `${Math.round(top)}px`;
+    cbDash.classList.toggle('active', Boolean(selEl.dashed));
+    cbHead.textContent = arrowHeadGlyph(selEl.arrowHead || (selEl.type === 'line' ? 'none' : 'end'));
+    cbRoute.textContent = routeGlyph(selEl.routing || 'straight');
+    cbReset.style.display = selEl.bend ? '' : 'none';
+    connBar.classList.remove('hidden');
   }
 
   // Load saved board or default Three-Tier Web App template
@@ -1425,7 +1540,7 @@ export function initWhiteboardStudio(onSendToLatex) {
         ctx.moveTo(path.x1, path.y1);
         ctx.bezierCurveTo(c1x, c1y, c2x, c2y, path.x2, path.y2);
         ctx.stroke();
-      } else if (path.routing === 'elbow') {
+      } else if (path.routing === 'elbow' || path.points.length > 2) {
         traceRoundedPolylineCanvas(ctx, path.points, 10);
         ctx.stroke();
       } else {
@@ -1484,8 +1599,9 @@ export function initWhiteboardStudio(onSendToLatex) {
       drawShapeElement(el);
     }
 
-    // 4. Selection bounding box, resize handle & hover/target connection ports
+    // 4. Selection bounding box, resize handle, selected connector handles & hover/target connection ports
     const selEl = state.selectedId ? state.elements.find((e) => e.id === state.selectedId) : null;
+    let selConnPath = null;
     if (selEl && selEl.type !== 'arrow' && selEl.type !== 'line') {
       const b = getBounds(selEl);
       ctx.save();
@@ -1504,14 +1620,98 @@ export function initWhiteboardStudio(onSendToLatex) {
         ctx.stroke();
       }
       ctx.restore();
+    } else if (selEl && (selEl.type === 'arrow' || selEl.type === 'line') && !state.simActive) {
+      selConnPath = computeConnectorPath(selEl, state.elements);
+      const blue = dark ? '#4da3ff' : '#0071e3';
+      const green = dark ? '#30d158' : '#16a34a';
+      ctx.save();
+      // Subtle dashed guide highlight along selected connector
+      ctx.strokeStyle = blue;
+      ctx.lineWidth = 1.6 / state.zoom;
+      ctx.setLineDash([4 / state.zoom, 3 / state.zoom]);
+      ctx.globalAlpha = 0.72;
+      if (selConnPath.routing === 'curve' && selConnPath.bezier) {
+        const { c1x, c1y, c2x, c2y } = selConnPath.bezier;
+        ctx.beginPath();
+        ctx.moveTo(selConnPath.x1, selConnPath.y1);
+        ctx.bezierCurveTo(c1x, c1y, c2x, c2y, selConnPath.x2, selConnPath.y2);
+        ctx.stroke();
+      } else if (selConnPath.routing === 'elbow' || selConnPath.points.length > 2) {
+        traceRoundedPolylineCanvas(ctx, selConnPath.points, 10);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(selConnPath.x1, selConnPath.y1);
+        ctx.lineTo(selConnPath.x2, selConnPath.y2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
+
+      // Draw bend / segment handles along path
+      for (const h of selConnPath.handles || []) {
+        const isHot = hoverConnHandle && hoverConnHandle.kind === 'bend' && Math.hypot(hoverConnHandle.x - h.x, hoverConnHandle.y - h.y) < 4;
+        const r = (isHot ? 6.8 : h.subtle ? 4.4 : 5.6) / state.zoom;
+        ctx.save();
+        ctx.globalAlpha = h.subtle && !isHot ? 0.52 : 1;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = blue;
+        ctx.fill();
+        ctx.lineWidth = 1.8 / state.zoom;
+        ctx.strokeStyle = dark ? '#0b0b0e' : '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw Start Endpoint Handle (concentric blue target ring)
+      const hotStart = hoverConnHandle?.kind === 'start' || drag?.mode === 'reanchor-start';
+      const sr = (hotStart ? 8.2 : 7) / state.zoom;
+      ctx.beginPath();
+      ctx.arc(selConnPath.x1, selConnPath.y1, sr, 0, Math.PI * 2);
+      ctx.fillStyle = dark ? '#16161e' : '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2.2 / state.zoom;
+      ctx.strokeStyle = blue;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(selConnPath.x1, selConnPath.y1, 3.1 / state.zoom, 0, Math.PI * 2);
+      ctx.fillStyle = blue;
+      ctx.fill();
+
+      // Draw End Endpoint Handle (green connected badge with subtle × or green dot when free)
+      const hotEnd = hoverConnHandle?.kind === 'end' || drag?.mode === 'reanchor-end';
+      const er = (hotEnd ? 8.4 : 7.2) / state.zoom;
+      ctx.beginPath();
+      ctx.arc(selConnPath.x2, selConnPath.y2, er, 0, Math.PI * 2);
+      ctx.fillStyle = green;
+      ctx.fill();
+      ctx.lineWidth = 1.8 / state.zoom;
+      ctx.strokeStyle = dark ? '#0b0b0e' : '#ffffff';
+      ctx.stroke();
+      if (selEl.toId) {
+        const cr = 2.7 / state.zoom;
+        ctx.beginPath();
+        ctx.moveTo(selConnPath.x2 - cr, selConnPath.y2 - cr);
+        ctx.lineTo(selConnPath.x2 + cr, selConnPath.y2 + cr);
+        ctx.moveTo(selConnPath.x2 + cr, selConnPath.y2 - cr);
+        ctx.lineTo(selConnPath.x2 - cr, selConnPath.y2 + cr);
+        ctx.strokeStyle = '#0b1b10';
+        ctx.lineWidth = 1.6 / state.zoom;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
-    // Render subtle draw.io N/S/E/W connection port dots on hovered/selected shape (or target shape during connect)
-    if (!state.simActive && (state.tool === 'select' || state.tool === 'arrow' || state.tool === 'line' || drag?.mode === 'connect')) {
+    // Render subtle draw.io N/S/E/W connection port dots on hovered/selected shape (or target shape during connect/reanchor)
+    const isConnDrag = drag?.mode === 'connect' || drag?.mode === 'reanchor-start' || drag?.mode === 'reanchor-end';
+    if (!state.simActive && (state.tool === 'select' || state.tool === 'arrow' || state.tool === 'line' || isConnDrag)) {
       const portOwnerIds = new Set();
       if (hoverShapeId) portOwnerIds.add(hoverShapeId);
       if (selEl && CONNECTABLE_TYPES.has(selEl.type) && !drag) portOwnerIds.add(selEl.id);
       if (drag?.mode === 'connect' && drag.el.toId) portOwnerIds.add(drag.el.toId);
+      if (drag?.mode === 'reanchor-start' && drag.el.fromId) portOwnerIds.add(drag.el.fromId);
+      if (drag?.mode === 'reanchor-end' && drag.el.toId) portOwnerIds.add(drag.el.toId);
       for (const oid of portOwnerIds) {
         const owner = state.elements.find((e) => e.id === oid);
         if (!owner || !CONNECTABLE_TYPES.has(owner.type)) continue;
@@ -1519,7 +1719,9 @@ export function initWhiteboardStudio(onSendToLatex) {
         for (const key of ['n', 's', 'e', 'w']) {
           const p = ports[key];
           const isHot = (hoverPort && hoverPort.elId === oid && hoverPort.port === key) ||
-            (drag?.mode === 'connect' && drag.el.toId === oid && drag.el.toPort === key);
+            (drag?.mode === 'connect' && drag.el.toId === oid && drag.el.toPort === key) ||
+            (drag?.mode === 'reanchor-start' && drag.el.fromId === oid && drag.el.fromPort === key) ||
+            (drag?.mode === 'reanchor-end' && drag.el.toId === oid && drag.el.toPort === key);
           ctx.save();
           ctx.beginPath();
           ctx.arc(p.x, p.y, (isHot ? 6.5 : 4.6) / state.zoom, 0, Math.PI * 2);
@@ -1548,6 +1750,8 @@ export function initWhiteboardStudio(onSendToLatex) {
 
     ctx.restore(); // world
     ctx.restore(); // dpr
+
+    syncConnectorBar(selEl, selConnPath);
   }
 
   function startSimLoop() {
@@ -1649,6 +1853,49 @@ export function initWhiteboardStudio(onSendToLatex) {
     return null;
   }
 
+  function findSelectedConnectorHandle(pt) {
+    if (!state.selectedId || state.simActive) return null;
+    const sel = state.elements.find((x) => x.id === state.selectedId);
+    if (!sel || (sel.type !== 'arrow' && sel.type !== 'line')) return null;
+    const path = computeConnectorPath(sel, state.elements);
+    const hitR = 12 / state.zoom;
+    if (Math.hypot(pt.x - path.x1, pt.y - path.y1) <= hitR) {
+      return { kind: 'start', el: sel, x: path.x1, y: path.y1 };
+    }
+    if (Math.hypot(pt.x - path.x2, pt.y - path.y2) <= hitR) {
+      return { kind: 'end', el: sel, x: path.x2, y: path.y2 };
+    }
+    for (const h of path.handles || []) {
+      if (Math.hypot(pt.x - h.x, pt.y - h.y) <= hitR) {
+        return { ...h, el: sel };
+      }
+    }
+    return null;
+  }
+
+  function applyBendDrag(el, handle, pt) {
+    const px = snapVal(pt.x);
+    const py = snapVal(pt.y);
+    const routing = el.routing || 'straight';
+    if (routing === 'curve') {
+      const bm = handle.baseMid || computeConnectorPath({ ...el, bend: null }, state.elements).mid;
+      el.bend = { dx: px - bm.x, dy: py - bm.y };
+      return;
+    }
+    if (routing === 'straight') {
+      el.bend = { x: px, y: py };
+      return;
+    }
+    // Elbow orthogonal segment bend (keeps both endpoints firmly attached!)
+    const b = { ...(el.bend || {}) };
+    if (handle.axis === 'x') {
+      b[handle.key] = px;
+    } else if (handle.axis === 'y') {
+      b[handle.key] = py;
+    }
+    el.bend = b;
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     if (editingId) commitInlineEditor();
     tplPop.classList.add('hidden');
@@ -1693,7 +1940,23 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
 
     if (state.tool === 'select') {
-      // 1. Check resize handle on selected shape
+      // 1a. Check selected connector handles FIRST (start/end re-anchor & multi-directional bend handles!)
+      const connHandle = findSelectedConnectorHandle(pt);
+      if (connHandle) {
+        if (connHandle.kind === 'start') {
+          drag = { mode: 'reanchor-start', el: connHandle.el, moved: false };
+          canvas.style.cursor = 'grabbing';
+        } else if (connHandle.kind === 'end') {
+          drag = { mode: 'reanchor-end', el: connHandle.el, moved: false };
+          canvas.style.cursor = 'grabbing';
+        } else {
+          drag = { mode: 'bend', el: connHandle.el, handle: connHandle, moved: false };
+          canvas.style.cursor = connHandle.axis === 'x' ? 'ew-resize' : connHandle.axis === 'y' ? 'ns-resize' : 'move';
+        }
+        render();
+        return;
+      }
+      // 1b. Check resize handle on selected shape
       if (state.selectedId) {
         const sel = state.elements.find((x) => x.id === state.selectedId);
         if (sel && sel.type !== 'pen' && sel.type !== 'arrow' && sel.type !== 'line') {
@@ -1733,25 +1996,36 @@ export function initWhiteboardStudio(onSendToLatex) {
           return;
         }
       }
-      // 3. Select / Move element
+      // 3. Select / Move element (dragging a bound connector bends it cleanly instead of breaking its links!)
       const hit = findTopHit(pt, 10 / state.zoom);
       state.selectedId = hit ? hit.id : null;
       syncSelectionUi();
       if (hit) {
-        drag = {
-          mode: 'move',
-          el: hit,
-          startX: pt.x,
-          startY: pt.y,
-          x0: hit.x,
-          y0: hit.y,
-          x10: hit.x1,
-          y10: hit.y1,
-          x20: hit.x2,
-          y20: hit.y2,
-          pts0: hit.points ? hit.points.map((p) => [...p]) : null,
-          moved: false,
-        };
+        if ((hit.type === 'arrow' || hit.type === 'line') && (hit.fromId || hit.toId)) {
+          const path = computeConnectorPath(hit, state.elements);
+          let nearest = path.handles?.[0] || null;
+          let bestD = Infinity;
+          for (const h of path.handles || []) {
+            const d = Math.hypot(pt.x - h.x, pt.y - h.y);
+            if (d < bestD) { bestD = d; nearest = h; }
+          }
+          drag = { mode: 'bend', el: hit, handle: nearest, startX: pt.x, startY: pt.y, moved: false, requireDrag: true };
+        } else {
+          drag = {
+            mode: 'move',
+            el: hit,
+            startX: pt.x,
+            startY: pt.y,
+            x0: hit.x,
+            y0: hit.y,
+            x10: hit.x1,
+            y10: hit.y1,
+            x20: hit.x2,
+            y20: hit.y2,
+            pts0: hit.points ? hit.points.map((p) => [...p]) : null,
+            moved: false,
+          };
+        }
       } else {
         drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, cx0: state.camX, cy0: state.camY };
       }
@@ -1844,23 +2118,84 @@ export function initWhiteboardStudio(onSendToLatex) {
   canvas.addEventListener('pointermove', (e) => {
     const pt = pointerWorld(e);
     if (!drag) {
-      // Hover detection for draw.io N/S/E/W connection ports
+      // Hover detection for selected connector handles & draw.io N/S/E/W connection ports
       if (!state.simActive && (state.tool === 'select' || state.tool === 'arrow' || state.tool === 'line')) {
         const prevShape = hoverShapeId;
         const prevPort = hoverPort ? `${hoverPort.elId}:${hoverPort.port}` : '';
-        const portHit = findPortUnderPointer(pt);
-        if (portHit) {
-          hoverShapeId = portHit.elId;
-          hoverPort = portHit;
-          canvas.style.cursor = 'crosshair';
-        } else {
+        const prevHandle = hoverConnHandle ? `${hoverConnHandle.kind}:${hoverConnHandle.key || ''}:${Math.round(hoverConnHandle.x)}` : '';
+
+        const ch = state.tool === 'select' ? findSelectedConnectorHandle(pt) : null;
+        if (ch) {
+          hoverConnHandle = ch;
           hoverPort = null;
-          const hovered = findTopHit(pt, 12 / state.zoom, (el) => CONNECTABLE_TYPES.has(el.type));
-          hoverShapeId = hovered ? hovered.id : null;
-          canvas.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
+          canvas.style.cursor = ch.kind === 'bend'
+            ? (ch.axis === 'x' ? 'ew-resize' : ch.axis === 'y' ? 'ns-resize' : 'move')
+            : 'grab';
+        } else {
+          hoverConnHandle = null;
+          const portHit = findPortUnderPointer(pt);
+          if (portHit) {
+            hoverShapeId = portHit.elId;
+            hoverPort = portHit;
+            canvas.style.cursor = 'crosshair';
+          } else {
+            hoverPort = null;
+            const hovered = findTopHit(pt, 12 / state.zoom, (el) => CONNECTABLE_TYPES.has(el.type));
+            hoverShapeId = hovered ? hovered.id : null;
+            canvas.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
+          }
         }
         const curPort = hoverPort ? `${hoverPort.elId}:${hoverPort.port}` : '';
-        if (prevShape !== hoverShapeId || prevPort !== curPort) render();
+        const curHandle = hoverConnHandle ? `${hoverConnHandle.kind}:${hoverConnHandle.key || ''}:${Math.round(hoverConnHandle.x)}` : '';
+        if (prevShape !== hoverShapeId || prevPort !== curPort || prevHandle !== curHandle) render();
+      }
+      return;
+    }
+    if (drag.mode === 'reanchor-start' || drag.mode === 'reanchor-end') {
+      const isStart = drag.mode === 'reanchor-start';
+      const el = drag.el;
+      const otherId = isStart ? el.toId : el.fromId;
+      drag.moved = true;
+      const hit = findTopHit(pt, 18 / state.zoom, (s) => s.id !== otherId && CONNECTABLE_TYPES.has(s.type));
+      if (hit) {
+        const np = nearestPortOnShape(hit, pt.x, pt.y);
+        if (isStart) {
+          if (el.fromId !== hit.id || el.fromPort !== np.port) el.bend = null;
+          el.fromId = hit.id;
+          el.fromPort = np.port;
+          el.x1 = np.x;
+          el.y1 = np.y;
+        } else {
+          if (el.toId !== hit.id || el.toPort !== np.port) el.bend = null;
+          el.toId = hit.id;
+          el.toPort = np.port;
+          el.x2 = np.x;
+          el.y2 = np.y;
+        }
+        hoverShapeId = hit.id;
+      } else {
+        if (isStart) {
+          el.fromId = null;
+          el.fromPort = null;
+          el.x1 = snapVal(pt.x);
+          el.y1 = snapVal(pt.y);
+        } else {
+          el.toId = null;
+          el.toPort = null;
+          el.x2 = snapVal(pt.x);
+          el.y2 = snapVal(pt.y);
+        }
+        hoverShapeId = null;
+      }
+      render();
+      return;
+    }
+    if (drag.mode === 'bend') {
+      if (drag.requireDrag && Math.hypot(pt.x - drag.startX, pt.y - drag.startY) < 5 / state.zoom) return;
+      if (drag.handle) {
+        drag.moved = true;
+        applyBendDrag(drag.el, drag.handle, pt);
+        render();
       }
       return;
     }
@@ -1995,7 +2330,11 @@ export function initWhiteboardStudio(onSendToLatex) {
         syncSelectionUi();
       }
       setTool('select');
-    } else if (d.mode === 'pen' || d.mode === 'resize' || (d.mode === 'move' && d.moved)) {
+    } else if (
+      d.mode === 'pen' ||
+      d.mode === 'resize' ||
+      ((d.mode === 'move' || d.mode === 'bend' || d.mode === 'reanchor-start' || d.mode === 'reanchor-end') && d.moved)
+    ) {
       pushHistory();
       syncSelectionUi();
     }
@@ -2003,15 +2342,26 @@ export function initWhiteboardStudio(onSendToLatex) {
   });
 
   canvas.addEventListener('pointerleave', () => {
-    if (!drag && (hoverShapeId || hoverPort)) {
+    if (!drag && (hoverShapeId || hoverPort || hoverConnHandle)) {
       hoverShapeId = null;
       hoverPort = null;
+      hoverConnHandle = null;
       render();
     }
   });
 
   canvas.addEventListener('dblclick', (e) => {
     const pt = pointerWorld(e);
+    // Double-clicking a bend handle cleanly resets custom waypoints back to auto-routing
+    const ch = findSelectedConnectorHandle(pt);
+    if (ch && ch.kind === 'bend' && ch.el.bend) {
+      ch.el.bend = null;
+      pushHistory();
+      syncSelectionUi();
+      render();
+      showToast('Reset connector routing');
+      return;
+    }
     const hit = findTopHit(pt, 10 / state.zoom, (el) => el.type !== 'pen');
     if (hit) {
       state.selectedId = hit.id;
@@ -2095,20 +2445,23 @@ export function initWhiteboardStudio(onSendToLatex) {
   });
 
   // Connector routing (Straight / 90° Elbow / Smooth Curve) & Arrowhead cycler (→ / ↔ / —)
+  function applyConnectorRouting(nextRoute) {
+    state.routing = nextRoute;
+    document.querySelectorAll('#wb-style-bar [data-wb-route]').forEach((b) => b.classList.toggle('active', b.dataset.wbRoute === nextRoute));
+    const sel = state.elements.find((e) => e.id === state.selectedId);
+    if (sel && (sel.type === 'arrow' || sel.type === 'line')) {
+      sel.routing = nextRoute;
+      sel.bend = null;
+      pushHistory();
+      render();
+    }
+  }
+
   document.querySelectorAll('#wb-style-bar [data-wb-route]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.routing = btn.dataset.wbRoute;
-      document.querySelectorAll('#wb-style-bar [data-wb-route]').forEach((b) => b.classList.toggle('active', b === btn));
-      const sel = state.elements.find((e) => e.id === state.selectedId);
-      if (sel && (sel.type === 'arrow' || sel.type === 'line')) {
-        sel.routing = state.routing;
-        pushHistory();
-        render();
-      }
-    });
+    btn.addEventListener('click', () => applyConnectorRouting(btn.dataset.wbRoute));
   });
 
-  arrowHeadBtn.addEventListener('click', () => {
+  function cycleArrowHead() {
     const order = ['end', 'both', 'none'];
     const sel = state.elements.find((e) => e.id === state.selectedId && (e.type === 'arrow' || e.type === 'line'));
     const cur = sel ? (sel.arrowHead || (sel.type === 'line' ? 'none' : 'end')) : state.arrowHead;
@@ -2121,6 +2474,38 @@ export function initWhiteboardStudio(onSendToLatex) {
       pushHistory();
       render();
     }
+  }
+
+  arrowHeadBtn.addEventListener('click', cycleArrowHead);
+
+  // Floating Connector Quick-Bar actions
+  cbDash.addEventListener('click', () => {
+    const sel = state.elements.find((e) => e.id === state.selectedId && (e.type === 'arrow' || e.type === 'line'));
+    if (!sel) return;
+    sel.dashed = !sel.dashed;
+    state.dashed = sel.dashed;
+    document.getElementById('wb-dash-btn').classList.toggle('active', state.dashed);
+    pushHistory();
+    render();
+  });
+  cbHead.addEventListener('click', cycleArrowHead);
+  cbRoute.addEventListener('click', () => {
+    const sel = state.elements.find((e) => e.id === state.selectedId && (e.type === 'arrow' || e.type === 'line'));
+    const order = ['straight', 'elbow', 'curve'];
+    const cur = sel ? (sel.routing || 'straight') : state.routing;
+    applyConnectorRouting(order[(order.indexOf(cur) + 1) % order.length]);
+  });
+  cbLabel.addEventListener('click', () => {
+    const sel = state.elements.find((e) => e.id === state.selectedId && (e.type === 'arrow' || e.type === 'line'));
+    if (sel) openInlineEditor(sel);
+  });
+  cbReset.addEventListener('click', () => {
+    const sel = state.elements.find((e) => e.id === state.selectedId && (e.type === 'arrow' || e.type === 'line'));
+    if (!sel) return;
+    sel.bend = null;
+    pushHistory();
+    render();
+    showToast('Reset connector routing');
   });
 
   function bringToFront() {

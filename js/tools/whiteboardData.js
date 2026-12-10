@@ -192,8 +192,8 @@ export const BOARD_TEMPLATES = [
         mkBox('n_cache', 948, 118, 156, 90, 'Redis Cache\n(80% Hit)', 'orange', 'cylinder'),
         mkBox('n_db', 948, 282, 156, 90, 'Primary DB\n(Postgres)', 'red', 'cylinder'),
         mkSticky('n_note', 60, 355, 255, 115, '⚡ Click Simulate above!\nTry ×10 traffic, hover any shape for quick-connect ports, or click App Server #1 to test failover.', 'yellow'),
-        mkArrow('e1', 'n_usr', 'n_cdn', 'HTTPS', false, 'ink', 'straight'),
-        mkArrow('e2', 'n_cdn', 'n_lb', 'Origin', false, 'ink', 'straight'),
+        mkArrow('e1', 'n_usr', 'n_cdn', 'HTTPS', false, 'ink', 'elbow'),
+        mkArrow('e2', 'n_cdn', 'n_lb', 'Origin', false, 'ink', 'elbow'),
         mkArrow('e3', 'n_lb', 'n_app1', '', false, 'ink', 'elbow'),
         mkArrow('e4', 'n_lb', 'n_app2', '', false, 'ink', 'elbow'),
         mkArrow('e5', 'n_app1', 'n_cache', 'Read', false, 'ink', 'elbow'),
@@ -619,7 +619,14 @@ export function exportBoardToDrawioXml(elements, dark = false) {
     const startA = arrowHead === 'both' ? 'startArrow=classic;startFill=1;' : 'startArrow=none;';
     const endA = arrowHead === 'none' ? 'endArrow=none;' : 'endArrow=classic;endFill=1;';
     const dashed = el.dashed ? 'dashed=1;' : '';
-    const style = `${edgeStyle}${startA}${endA}html=1;strokeColor=${stroke};strokeWidth=${sw};${dashed}`;
+    const portCoord = { n: [0.5, 0], s: [0.5, 1], e: [1, 0.5], w: [0, 0.5] };
+    const exitStyle = el.fromPort && portCoord[el.fromPort]
+      ? `exitX=${portCoord[el.fromPort][0]};exitY=${portCoord[el.fromPort][1]};exitDx=0;exitDy=0;`
+      : '';
+    const entryStyle = el.toPort && portCoord[el.toPort]
+      ? `entryX=${portCoord[el.toPort][0]};entryY=${portCoord[el.toPort][1]};entryDx=0;entryDy=0;`
+      : '';
+    const style = `${edgeStyle}${exitStyle}${entryStyle}${startA}${endA}html=1;strokeColor=${stroke};strokeWidth=${sw};${dashed}`;
 
     const srcAttr = el.fromId && idMap.has(el.fromId) ? ` source="${idMap.get(el.fromId)}"` : '';
     const tgtAttr = el.toId && idMap.has(el.toId) ? ` target="${idMap.get(el.toId)}"` : '';
