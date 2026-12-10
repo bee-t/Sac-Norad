@@ -87,6 +87,7 @@ function buildShareUrl(routeHash, encoded) {
 }
 
 let modalEl = null;
+let activeOpenToken = 0;
 
 function ensureModal() {
   if (modalEl) return modalEl;
@@ -132,7 +133,10 @@ function ensureModal() {
   `;
   document.body.appendChild(modalEl);
 
-  const close = () => modalEl.classList.add('hidden');
+  const close = () => {
+    activeOpenToken += 1;
+    modalEl.classList.add('hidden');
+  };
   modalEl.querySelector('#sn-handoff-close').addEventListener('click', close);
   modalEl.addEventListener('click', (e) => {
     if (e.target === modalEl) close();
@@ -173,6 +177,7 @@ function renderQrToCanvas(canvas, qrObj) {
 
 export async function openDeviceHandoff({ kind, label, routeHash, payload, note = '' }) {
   const modal = ensureModal();
+  const openToken = ++activeOpenToken;
   const titleEl = modal.querySelector('#sn-handoff-title');
   const metaEl = modal.querySelector('#sn-handoff-meta');
   const qrWrap = modal.querySelector('#sn-handoff-qr-wrap');
@@ -194,6 +199,7 @@ export async function openDeviceHandoff({ kind, label, routeHash, payload, note 
 
   try {
     const { encoded, rawBytes, compressedBytes } = await encodeHandoffPayload({ v: 1, t: kind, ...payload });
+    if (openToken !== activeOpenToken) return;
     shareUrl = buildShareUrl(routeHash, encoded);
 
     if (shareUrl.length > MAX_LINK_URL_CHARS) {
@@ -207,6 +213,7 @@ export async function openDeviceHandoff({ kind, label, routeHash, payload, note 
     if (shareUrl.length <= MAX_QR_URL_CHARS) {
       try {
         const qrFactory = await ensureQrCode();
+        if (openToken !== activeOpenToken) return;
         const qr = qrFactory(0, 'L');
         qr.addData(shareUrl);
         qr.make();
@@ -277,7 +284,7 @@ export async function openDeviceHandoff({ kind, label, routeHash, payload, note 
     showToast('Vote counted — thank you for helping prioritize E2EE Sync!');
   };
 
-  modal.classList.remove('hidden');
+  if (openToken !== activeOpenToken) return;
   trackEvent('device_handoff_create', { kind, qr: qrRendered }, { queueOffline: true });
 }
 
