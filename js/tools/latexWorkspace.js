@@ -637,6 +637,21 @@ export function initLatexWorkspace(textarea, syncLatex) {
       textarea.value = tex;
       persistProject();
     },
+    loadFiles(fileMap) {
+      if (!fileMap || typeof fileMap !== 'object') return;
+      const next = {};
+      for (const [k, v] of Object.entries(fileMap)) {
+        if (typeof k === 'string' && typeof v === 'string') next[k] = v;
+      }
+      if (!Object.keys(next).length) return;
+      state.files = { 'references.bib': DEFAULT_BIB, ...next };
+      const mainKey = state.files['main.tex'] !== undefined ? 'main.tex' : Object.keys(state.files)[0];
+      state.activeFile = mainKey;
+      if (activeFileBadge) activeFileBadge.textContent = mainKey;
+      textarea.value = state.files[mainKey] || '';
+      renderFilesBar();
+      persistProject();
+    },
     addImage(name, dataUrl) {
       state.images[name] = dataUrl;
       renderFilesBar();

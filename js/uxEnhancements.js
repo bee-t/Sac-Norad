@@ -96,7 +96,7 @@ function isTestSandbox() {
 }
 
 export function parseRouteHash(rawHash) {
-  const clean = String(rawHash || '').replace(/^#/, '').trim();
+  const clean = String(rawHash || '').replace(/^#/, '').split('?')[0].trim();
   if (!clean) return { route: 'overview', subTab: null };
   const [routePart, subPart] = clean.split('/');
   const route = (routePart || 'overview').toLowerCase();

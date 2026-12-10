@@ -1,7 +1,8 @@
-import { showToast, trackEvent, preloadForRoute } from './utils.js';
+import { showToast, trackEvent, flushPendingEvents, preloadForRoute } from './utils.js';
 import { initI18n, getLocalizedTitle, t } from './i18n.js';
 import { initStudioRail } from './studioRail.js';
 import { registerRouter } from './handoff.js';
+import { checkIncomingDeviceHandoff } from './deviceHandoff.js';
 import { initSpotlightAndUniversalDrop } from './spotlight.js';
 import { initCustomSelects } from './customSelect.js';
 import {
@@ -151,10 +152,12 @@ function initRouting() {
   window.addEventListener('hashchange', () => {
     const { route, subTab } = parseRouteHash(window.location.hash);
     navigate(route, false, subTab);
+    checkIncomingDeviceHandoff(navigate);
   });
 
   const { route: initialRoute, subTab: initialSub } = parseRouteHash(window.location.hash);
   navigate(initialRoute, false, initialSub);
+  checkIncomingDeviceHandoff(navigate);
 }
 
 function initPlatformShortcuts() {
@@ -310,12 +313,50 @@ function initPwa() {
     });
   }
 
+  function detectPlatformBucket() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    if (/Mac/i.test(ua)) return 'macos';
+    if (/Win/i.test(ua)) return 'windows';
+    if (/Linux/i.test(ua)) return 'linux';
+    return 'other';
+  }
+
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
     if (installBtn) installBtn.classList.add('hidden');
-    trackEvent('pwa_install');
+    const platform = detectPlatformBucket();
+    try { localStorage.setItem('sn_pwa_installed_v1', '1'); } catch { /* ignore */ }
+    trackEvent('pwa_install', { source: 'prompt', platform }, { queueOffline: true });
     showToast('Sac-Norad installed on your device');
   });
+
+  // Track installed PWA launches (also catches iOS Home Screen & macOS Dock installs that never fire appinstalled).
+  // When launched offline, events queue in localStorage and flush automatically the next time the device is online.
+  const isStandalone = Boolean(
+    window.matchMedia?.('(display-mode: standalone)')?.matches
+    || window.matchMedia?.('(display-mode: window-controls-overlay)')?.matches
+    || window.navigator?.standalone === true
+  );
+  if (isStandalone && !window.location.search.includes('testRun=')) {
+    const platform = detectPlatformBucket();
+    let seenBefore = false;
+    try { seenBefore = localStorage.getItem('sn_pwa_installed_v1') === '1'; } catch { /* ignore */ }
+    if (!seenBefore) {
+      try { localStorage.setItem('sn_pwa_installed_v1', '1'); } catch { /* ignore */ }
+      trackEvent('pwa_install', { source: 'standalone_first_open', platform }, { queueOffline: true });
+    }
+    let sessionPinged = false;
+    try { sessionPinged = sessionStorage.getItem('sn_pwa_session_pinged') === '1'; } catch { /* ignore */ }
+    if (!sessionPinged) {
+      try { sessionStorage.setItem('sn_pwa_session_pinged', '1'); } catch { /* ignore */ }
+      trackEvent('pwa_app_open', { platform, offline: !navigator.onLine }, { queueOffline: true });
+    }
+  }
+  if (!window.location.search.includes('testRun=')) {
+    window.addEventListener('load', () => setTimeout(flushPendingEvents, 1600));
+  }
 
   // Register Service Worker for full offline support (skip inside automated test sandbox iframes)
   const isTestSandbox = window.location.search.includes('testRun=');

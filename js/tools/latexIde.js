@@ -449,10 +449,12 @@ export function initLatexIde(textarea, previewEl, syncLatex) {
   const statusBadge = document.getElementById('data-latex-status');
   if (statusBadge && statusSlot) statusSlot.replaceWith(statusBadge);
   const copyBtn = document.getElementById('data-latex-copy');
+  const handoffBtn = document.getElementById('data-latex-handoff');
   const dlTexBtn = document.getElementById('data-latex-dl-tex');
   const dlHtmlBtn = document.getElementById('data-latex-dl-html');
   const printBtn = document.getElementById('data-latex-print-pdf');
   if (copyBtn) { copyBtn.textContent = 'Copy'; copyBtn.title = 'Copy LaTeX source'; exportSlot.appendChild(copyBtn); }
+  if (handoffBtn) { handoffBtn.textContent = '📱 Phone'; handoffBtn.title = 'Continue on Phone (QR / Private Link)'; exportSlot.appendChild(handoffBtn); }
   if (dlTexBtn) { dlTexBtn.textContent = '.tex'; dlTexBtn.title = 'Download .tex file'; exportSlot.appendChild(dlTexBtn); }
   if (dlHtmlBtn) { dlHtmlBtn.textContent = '.html'; dlHtmlBtn.title = 'Download standalone HTML'; exportSlot.appendChild(dlHtmlBtn); }
   if (printBtn) { printBtn.textContent = 'Print PDF'; printBtn.title = 'Print or Save as PDF'; exportSlot.appendChild(printBtn); }

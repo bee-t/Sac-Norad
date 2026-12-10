@@ -2790,6 +2790,47 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'Cross-Device QR Handoff (LaTeX, Markdown, Whiteboard) & #fragment Compression Roundtrip',
+          fn: async () => {
+            const { encodeHandoffPayload, decodeHandoffPayload } = await import('../deviceHandoff.js');
+            const { parseRouteHash } = await import('../uxEnhancements.js');
+
+            // 1. parseRouteHash ignores ?sn= fragment payload cleanly
+            const parsedRoute = parseRouteHash('#data-studio/latex?sn=z.abc123');
+            assertEqual(parsedRoute.route, 'data-studio', 'Route extracted cleanly before ?sn=');
+            assertEqual(parsedRoute.subTab, 'latex', 'Sub-tab extracted cleanly before ?sn=');
+
+            // 2. Deflate-raw + Base64URL lossless roundtrip
+            const sample = { v: 1, t: 'latex', files: { 'main.tex': '\\section{Quantum} $E=mc^2$' } };
+            const enc = await encodeHandoffPayload(sample);
+            assert(enc.encoded.length > 4 && enc.compressedBytes > 0, `Compressed payload (${enc.rawBytes} B -> ${enc.compressedBytes} B)`);
+            const dec = await decodeHandoffPayload(enc.encoded);
+            assertEqual(dec.files['main.tex'], sample.files['main.tex'], 'Decoded LaTeX payload matches byte-for-byte');
+
+            // 3. Open Handoff Modal from Whiteboard & verify QR + Sync Interest CTA
+            const wbHandoffBtn = doc.getElementById('wb-handoff-btn');
+            assert(Boolean(wbHandoffBtn), 'Whiteboard 📱 Phone handoff button mounted');
+            wbHandoffBtn.click();
+            await pause(260);
+            const modal = doc.getElementById('sn-handoff-modal');
+            assert(Boolean(modal) && !modal.classList.contains('hidden'), 'Cross-device handoff modal opens cleanly');
+            assert(Boolean(doc.getElementById('sn-handoff-copy')), 'Copy Private Link button present');
+            assert(Boolean(doc.getElementById('sn-sync-waitlist-btn')), 'Stage 1 Sync interest button present');
+            doc.getElementById('sn-handoff-close').click();
+            await pause(30);
+            assert(modal.classList.contains('hidden'), 'Cross-device handoff modal closes cleanly');
+
+            // 4. LaTeX & Markdown toolbar triggers mounted + incoming handoff restores Markdown cleanly
+            assert(Boolean(doc.getElementById('data-latex-handoff')), 'LaTeX IDE 📱 Phone button mounted in command bar');
+            assert(Boolean(doc.getElementById('data-md-handoff')), 'Markdown 📱 Phone button mounted');
+            win.dispatchEvent(new win.CustomEvent('sac-norad:device-handoff', {
+              detail: { v: 1, t: 'md', md: '# Handoff Verified\n\nZero-server local sync test.' },
+            }));
+            await pause(40);
+            assert(doc.getElementById('data-md-input').value.includes('Handoff Verified'), 'Incoming Markdown handoff loads into editor');
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 16 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(

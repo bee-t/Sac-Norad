@@ -1,5 +1,6 @@
 import { CDN_LIBS, downloadBlob, ensureKatex, showToast, trackEvent } from '../utils.js';
 import { registerToolLoader } from '../handoff.js';
+import { openDeviceHandoff } from '../deviceHandoff.js';
 import { initCsvChartsAndCleaner } from './fileDataExtras.js';
 import { initBankCsvAnalyzer } from './accountantTools.js';
 import { initCitationGenerator } from './studentTools.js';
@@ -759,6 +760,17 @@ export function initDataStudio() {
       }
     });
   }
+  const mdHandoffBtn = document.getElementById('data-md-handoff');
+  if (mdHandoffBtn && mdInput) {
+    mdHandoffBtn.addEventListener('click', () => {
+      openDeviceHandoff({
+        kind: 'md',
+        label: 'Markdown Note',
+        routeHash: 'data-studio/md',
+        payload: { md: mdInput.value || '' },
+      });
+    });
+  }
   if (mdDlHtml) {
     mdDlHtml.addEventListener('click', () => {
       const full = buildStandaloneHtml(mdPreview.innerHTML);
@@ -872,6 +884,44 @@ export function initDataStudio() {
   window.addEventListener('sac-norad:insert-latex-figure', (e) => {
     if (e.detail?.imgName && e.detail?.dataUrl) {
       sendFigureToLatex(e.detail.imgName, e.detail.dataUrl);
+    }
+  });
+
+  const latexHandoffBtn = document.getElementById('data-latex-handoff');
+  if (latexHandoffBtn && latexInput) {
+    latexHandoffBtn.addEventListener('click', () => {
+      const ctx = latexWs?.getRenderContext?.();
+      const files = ctx?.files ? { ...ctx.files } : { 'main.tex': latexInput.value || '' };
+      const imgCount = ctx?.images ? Object.keys(ctx.images).length : 0;
+      openDeviceHandoff({
+        kind: 'latex',
+        label: 'LaTeX Project',
+        routeHash: 'data-studio/latex',
+        payload: { files },
+        note: imgCount > 0 ? `Note: ${imgCount} uploaded image${imgCount > 1 ? 's are' : ' is'} not included in URL links — export ZIP to transfer images too.` : '',
+      });
+    });
+  }
+
+  window.addEventListener('sac-norad:device-handoff', (e) => {
+    const p = e.detail;
+    if (!p) return;
+    if (p.t === 'md' && typeof p.md === 'string' && mdInput) {
+      mdInput.value = p.md;
+      setTab('md');
+      syncMarkdown();
+      showToast('Markdown note loaded from another device — 100% locally');
+    } else if (p.t === 'latex' && latexInput) {
+      if (p.files && typeof p.files === 'object' && latexWs?.loadFiles) {
+        latexWs.loadFiles(p.files);
+      } else if (typeof p.tex === 'string') {
+        if (latexWs?.setMainSource) latexWs.setMainSource(p.tex);
+        else latexInput.value = p.tex;
+      }
+      latexInput._refreshLatexIde?.();
+      setTab('latex');
+      syncLatex();
+      showToast('LaTeX project loaded from another device — 100% locally');
     }
   });
   initLatexImporter(

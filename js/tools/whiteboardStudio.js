@@ -4,6 +4,7 @@
 // z-order & snap-to-grid, alignment guides, 8 templates, System Design prompts & live Traffic Simulation.
 
 import { downloadBlob, showToast, trackEvent, uid } from '../utils.js';
+import { openDeviceHandoff } from '../deviceHandoff.js';
 import {
   ASK_GROUPS,
   BOARD_TEMPLATES,
@@ -778,6 +779,7 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-save-json" class="wb-icon-btn" title="Save Board (.json)">↓</button>
     <button type="button" id="wb-open-json" class="wb-icon-btn" title="Open Board (.json)">↑</button>
     <input id="wb-open-input" type="file" accept="application/json,.json" class="hidden" />
+    <button type="button" id="wb-handoff-btn" class="wb-icon-btn" title="Continue on Phone (QR / Private Link)">📱</button>
     <button type="button" id="wb-fs-btn" class="wb-icon-btn" title="Toggle Fullscreen">⛶</button>
     <button type="button" id="wb-clear-btn" class="wb-icon-btn wb-danger" title="Clear Board">✕</button>
   </div>
@@ -3964,6 +3966,29 @@ export function initWhiteboardStudio(onSendToLatex) {
   document.getElementById('wb-save-json').addEventListener('click', () => {
     const payload = JSON.stringify({ app: 'Sac-Norad Whiteboard', version: 1, elements: state.elements }, null, 2);
     downloadBlob(new Blob([payload], { type: 'application/json' }), 'sac-norad-board.json');
+  });
+
+  document.getElementById('wb-handoff-btn').addEventListener('click', () => {
+    openDeviceHandoff({
+      kind: 'wb',
+      label: 'Whiteboard',
+      routeHash: 'whiteboard',
+      payload: { elements: state.elements },
+    });
+  });
+
+  window.addEventListener('sac-norad:device-handoff', (e) => {
+    const p = e.detail;
+    if (!p || p.t !== 'wb' || !Array.isArray(p.elements)) return;
+    pushHistory();
+    state.elements = p.elements;
+    clearSelection();
+    state.deadIds.clear();
+    syncSelectionUi();
+    persist();
+    onShow();
+    setTimeout(() => zoomToFit(), 80);
+    showToast(`Whiteboard loaded from another device (${p.elements.length} items)`);
   });
 
   const openIn = document.getElementById('wb-open-input');

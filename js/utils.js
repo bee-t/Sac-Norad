@@ -412,12 +412,70 @@ export async function normalizeImageFiles(files) {
   return out;
 }
 
-// Cookieless, zero-PII aggregate event helper (never sends filenames or file contents)
-export function trackEvent(name, data) {
+// Cookieless, zero-PII aggregate event helper (never sends filenames or file contents).
+// Supports an offline-safe local queue so events fired while offline (e.g. PWA standalone launches)
+// flush cleanly to Umami the next time the device is online.
+const PENDING_EVENTS_KEY = 'sn_pending_events_v1';
+let pendingFlushBound = false;
+
+function readPendingEvents() {
   try {
-    if (typeof window.umami?.track === 'function') {
+    const raw = JSON.parse(localStorage.getItem(PENDING_EVENTS_KEY) || '[]');
+    return Array.isArray(raw) ? raw.slice(-20) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingEvents(list) {
+  try {
+    if (!list.length) localStorage.removeItem(PENDING_EVENTS_KEY);
+    else localStorage.setItem(PENDING_EVENTS_KEY, JSON.stringify(list.slice(-20)));
+  } catch {
+    // ignore storage quota / private mode
+  }
+}
+
+export function flushPendingEvents() {
+  try {
+    if (navigator.onLine === false || typeof window.umami?.track !== 'function') return;
+    const queued = readPendingEvents();
+    if (!queued.length) return;
+    writePendingEvents([]);
+    for (const item of queued) {
+      if (!item || typeof item.name !== 'string') continue;
+      if (item.data) window.umami.track(item.name, item.data);
+      else window.umami.track(item.name);
+    }
+  } catch {
+    // ignore if blocked
+  }
+}
+
+function bindPendingFlush() {
+  if (pendingFlushBound || typeof window === 'undefined') return;
+  pendingFlushBound = true;
+  window.addEventListener('online', () => setTimeout(flushPendingEvents, 600));
+  window.addEventListener('load', () => setTimeout(flushPendingEvents, 1400));
+}
+
+export function trackEvent(name, data, { queueOffline = false } = {}) {
+  try {
+    if (window.location.search.includes('testRun=')) return;
+    bindPendingFlush();
+    if (navigator.onLine !== false && typeof window.umami?.track === 'function') {
       if (data) window.umami.track(name, data);
       else window.umami.track(name);
+      return;
+    }
+    if (queueOffline) {
+      const queued = readPendingEvents();
+      queued.push({ name, data: data || null });
+      writePendingEvents(queued);
+      // Retry shortly in case Umami defer script was simply still loading
+      if (navigator.onLine !== false) {
+        setTimeout(flushPendingEvents, 1800);
+      }
     }
   } catch {
     // ignore if offline or blocked
