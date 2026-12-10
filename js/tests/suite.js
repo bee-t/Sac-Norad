@@ -2792,6 +2792,7 @@ function buildSuites(ctx) {
         {
           name: 'Cross-Device QR Handoff (LaTeX, Markdown, Whiteboard) & #fragment Compression Roundtrip',
           fn: async () => {
+            const { doc, win } = ctx;
             const { encodeHandoffPayload, decodeHandoffPayload } = await import('../deviceHandoff.js');
             const { parseRouteHash } = await import('../uxEnhancements.js');
 
@@ -2811,9 +2812,15 @@ function buildSuites(ctx) {
             const wbHandoffBtn = doc.getElementById('wb-handoff-btn');
             assert(Boolean(wbHandoffBtn), 'Whiteboard 📱 Phone handoff button mounted');
             wbHandoffBtn.click();
-            await pause(260);
-            const modal = doc.getElementById('sn-handoff-modal');
-            assert(Boolean(modal) && !modal.classList.contains('hidden'), 'Cross-device handoff modal opens cleanly');
+            const modal = await waitFor(
+              () => {
+                const m = doc.getElementById('sn-handoff-modal');
+                return m && !m.classList.contains('hidden') ? m : null;
+              },
+              8000,
+              40,
+              'cross-device handoff modal open'
+            );
             assert(Boolean(doc.getElementById('sn-handoff-copy')), 'Copy Private Link button present');
             assert(Boolean(doc.getElementById('sn-sync-waitlist-btn')), 'Stage 1 Sync interest button present');
             doc.getElementById('sn-handoff-close').click();

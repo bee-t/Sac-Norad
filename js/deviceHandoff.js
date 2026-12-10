@@ -184,8 +184,10 @@ export async function openDeviceHandoff({ kind, label, routeHash, payload, note 
   const syncBtn = modal.querySelector('#sn-sync-waitlist-btn');
 
   titleEl.textContent = `Continue ${label} on Phone`;
+  metaEl.textContent = 'Compressing locally…';
   warnEl.classList.toggle('hidden', !note);
   warnEl.textContent = note;
+  modal.classList.remove('hidden');
 
   let shareUrl = '';
   let qrRendered = false;
@@ -195,6 +197,7 @@ export async function openDeviceHandoff({ kind, label, routeHash, payload, note 
     shareUrl = buildShareUrl(routeHash, encoded);
 
     if (shareUrl.length > MAX_LINK_URL_CHARS) {
+      modal.classList.add('hidden');
       showToast('Document is too large for a URL link — export a file instead');
       return;
     }
@@ -225,6 +228,7 @@ export async function openDeviceHandoff({ kind, label, routeHash, payload, note 
     }
   } catch (err) {
     console.error('Device handoff encode failed:', err);
+    modal.classList.add('hidden');
     showToast('Could not prepare cross-device link');
     return;
   }
