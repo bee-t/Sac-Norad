@@ -2714,14 +2714,22 @@ function buildSuites(ctx) {
             const dioOut = await ctx.dl.waitForDownload(4000);
             assertEqual(dioOut.filename, 'sac-norad-whiteboard.drawio', 'Exported native .drawio XML file');
 
-            // 6. Multi-select (Ctrl+A selects all, shows count badge, Escape clears cleanly)
+            // 6. Multi-select (Ctrl+A selects all, shows count + Align/Distribute, Arrow nudge, Ctrl+C/V, Minimap & Context Menu)
             win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
             await pause(25);
             const selBadge = doc.getElementById('wb-sel-count');
+            const alignGrp = doc.getElementById('wb-align-group');
             assert(selBadge && selBadge.style.display !== 'none' && /\d+ selected/.test(selBadge.textContent), `Ctrl+A multi-selects all elements (${selBadge?.textContent})`);
+            assert(alignGrp && alignGrp.style.display !== 'none', 'Contextual Align & Distribute bar appears for multi-selection');
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }));
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true }));
+            await pause(25);
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })); // undo paste cleanly
             win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             await pause(20);
             assertEqual(selBadge.style.display, 'none', 'Escape clears multi-selection cleanly');
+            assert(Boolean(doc.getElementById('wb-minimap-canvas')) && Boolean(doc.getElementById('wb-ctx-menu')), 'Collapsible Minimap & Right-Click Context Menu mounted');
 
             // 7. Live Simulation 60fps MP4 Video Recording (start -> record frames -> stop & download)
             const mp4Btn = doc.getElementById('wb-export-mp4');

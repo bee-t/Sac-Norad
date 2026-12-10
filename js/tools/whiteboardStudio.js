@@ -833,6 +833,14 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-arrowhead-btn" class="wb-mini-pill" title="Cycle Arrowhead: One-way (→) · Bidirectional (↔) · Plain (—)">→</button>
     <span class="wb-sep" id="wb-sel-sep" style="display:none;"></span>
     <span id="wb-sel-count" class="wb-sel-count" style="display:none;"></span>
+    <span id="wb-align-group" class="wb-align-group" style="display:none;">
+      <button type="button" class="wb-mini-pill" data-wb-align="left" title="Align Left">⫷</button>
+      <button type="button" class="wb-mini-pill" data-wb-align="centerH" title="Align Horizontal Center">⫿</button>
+      <button type="button" class="wb-mini-pill" data-wb-align="top" title="Align Top">⫯</button>
+      <button type="button" class="wb-mini-pill" data-wb-align="centerV" title="Align Vertical Middle">⫰</button>
+      <button type="button" class="wb-mini-pill" id="wb-dist-h" data-wb-align="distH" style="display:none;" title="Distribute Horizontally">⬌</button>
+      <button type="button" class="wb-mini-pill" id="wb-dist-v" data-wb-align="distV" style="display:none;" title="Distribute Vertically">⬍</button>
+    </span>
     <button type="button" id="wb-back-btn" class="wb-mini-pill" style="display:none;" title="Send to Back">⤓</button>
     <button type="button" id="wb-front-btn" class="wb-mini-pill" style="display:none;" title="Bring to Front">⤒</button>
     <button type="button" id="wb-dup-btn" class="wb-mini-pill" style="display:none;" title="Duplicate (Ctrl+D)">Dup</button>
@@ -855,7 +863,17 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-zoom-in" class="wb-icon-btn" title="Zoom In">+</button>
     <span class="wb-sep"></span>
     <button type="button" id="wb-zoom-fit" class="wb-icon-btn" title="Zoom to Fit">⤢</button>
+    <button type="button" id="wb-minimap-btn" class="wb-icon-btn active" title="Toggle Minimap">◱</button>
   </div>
+
+  <!-- Collapsible Frosted Minimap (Bottom-Right, Desktop) -->
+  <div id="wb-minimap" class="wb-minimap">
+    <canvas id="wb-minimap-canvas" width="168" height="104"></canvas>
+    <button type="button" id="wb-minimap-hide" class="wb-minimap-close" title="Hide Minimap">×</button>
+  </div>
+
+  <!-- Frosted Apple-Glass Right-Click Context Menu -->
+  <div id="wb-ctx-menu" class="wb-ctx-menu hidden" role="menu"></div>
 
   <!-- Bottom-Center Floating Apple Tool Dock -->
   <div class="wb-pill wb-tool-dock" id="wb-tool-dock" role="toolbar" aria-label="Whiteboard drawing tools">
@@ -902,6 +920,14 @@ export function initWhiteboardStudio(onSendToLatex) {
   const delBtn = document.getElementById('wb-del-btn');
   const selSep = document.getElementById('wb-sel-sep');
   const selCountEl = document.getElementById('wb-sel-count');
+  const alignGroupEl = document.getElementById('wb-align-group');
+  const distHBtn = document.getElementById('wb-dist-h');
+  const distVBtn = document.getElementById('wb-dist-v');
+  const ctxMenu = document.getElementById('wb-ctx-menu');
+  const minimapWrap = document.getElementById('wb-minimap');
+  const minimapCanvas = document.getElementById('wb-minimap-canvas');
+  const minimapCtx = minimapCanvas.getContext('2d');
+  const minimapToggleBtn = document.getElementById('wb-minimap-btn');
   const arrowHeadBtn = document.getElementById('wb-arrowhead-btn');
   const connBar = document.getElementById('wb-conn-bar');
   const cbDash = document.getElementById('wb-cb-dash');
@@ -949,6 +975,10 @@ export function initWhiteboardStudio(onSendToLatex) {
   let hoverPort = null;
   let hoverConnHandle = null;
   let recSession = null;
+  let clipboard = [];
+  let pasteSerial = 0;
+  let showMinimap = true;
+  let minimapTransform = null;
 
   function snapVal(v) {
     return state.snapToGrid ? Math.round(v / GRID_SNAP) * GRID_SNAP : v;
@@ -1082,8 +1112,13 @@ export function initWhiteboardStudio(onSendToLatex) {
     if (selList.length > 1) {
       selCountEl.textContent = `${selList.length} selected`;
       selCountEl.style.display = '';
+      const alignable = selList.filter((e) => e.type !== 'arrow' && e.type !== 'line' && e.type !== 'pen');
+      alignGroupEl.style.display = alignable.length >= 2 ? 'inline-flex' : 'none';
+      distHBtn.style.display = alignable.length >= 3 ? '' : 'none';
+      distVBtn.style.display = alignable.length >= 3 ? '' : 'none';
     } else {
       selCountEl.style.display = 'none';
+      alignGroupEl.style.display = 'none';
     }
 
     if (single && (single.type === 'arrow' || single.type === 'line')) {
@@ -1741,13 +1776,21 @@ export function initWhiteboardStudio(onSendToLatex) {
       ctx.strokeRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10);
       if (selEl.type !== 'pen') {
         ctx.setLineDash([]);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = dark ? '#16161e' : '#ffffff';
         ctx.strokeStyle = dark ? '#2997ff' : '#0071e3';
         ctx.lineWidth = 2 / state.zoom;
-        ctx.beginPath();
-        ctx.arc(b.x + b.w + 5, b.y + b.h + 5, 5.5 / state.zoom, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        const corners = [
+          [b.x - 5, b.y - 5],
+          [b.x + b.w + 5, b.y - 5],
+          [b.x - 5, b.y + b.h + 5],
+          [b.x + b.w + 5, b.y + b.h + 5],
+        ];
+        for (const [cx, cy] of corners) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 5.2 / state.zoom, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
       }
       ctx.restore();
     } else if (selEl && (selEl.type === 'arrow' || selEl.type === 'line') && !state.simActive) {
@@ -1935,6 +1978,72 @@ export function initWhiteboardStudio(onSendToLatex) {
     ctx.restore(); // dpr
 
     syncConnectorBar(selEl, selConnPath);
+    renderMinimap(W, H, dark);
+  }
+
+  function renderMinimap(viewW, viewH, dark) {
+    if (!showMinimap || !minimapCtx || minimapWrap.classList.contains('hidden')) return;
+    const mw = minimapCanvas.width;
+    const mh = minimapCanvas.height;
+    minimapCtx.clearRect(0, 0, mw, mh);
+
+    const vpX = state.camX;
+    const vpY = state.camY;
+    const vpW = viewW / state.zoom;
+    const vpH = viewH / state.zoom;
+
+    let minX = vpX, minY = vpY, maxX = vpX + vpW, maxY = vpY + vpH;
+    for (const el of state.elements) {
+      const b = getElementBox(el);
+      if (b.x < minX) minX = b.x;
+      if (b.y < minY) minY = b.y;
+      if (b.x + b.w > maxX) maxX = b.x + b.w;
+      if (b.y + b.h > maxY) maxY = b.y + b.h;
+    }
+    const pad = 120;
+    minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+    const bw = Math.max(200, maxX - minX);
+    const bh = Math.max(140, maxY - minY);
+    const scale = Math.min((mw - 12) / bw, (mh - 12) / bh);
+    const ox = (mw - bw * scale) / 2 - minX * scale;
+    const oy = (mh - bh * scale) / 2 - minY * scale;
+    minimapTransform = { scale, ox, oy };
+
+    // Draw miniature connectors
+    minimapCtx.lineWidth = 1;
+    minimapCtx.strokeStyle = dark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.28)';
+    for (const el of state.elements) {
+      if (el.type !== 'arrow' && el.type !== 'line') continue;
+      const p = computeConnectorPath(el, state.elements);
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(p.x1 * scale + ox, p.y1 * scale + oy);
+      minimapCtx.lineTo(p.x2 * scale + ox, p.y2 * scale + oy);
+      minimapCtx.stroke();
+    }
+
+    // Draw miniature shapes
+    for (const el of state.elements) {
+      if (el.type === 'arrow' || el.type === 'line') continue;
+      const b = getBounds(el);
+      const col = el.type === 'sticky' ? resolveSticky(el.stickyColor).border : resolveColor(el.color, dark).stroke;
+      minimapCtx.fillStyle = el.type === 'frame'
+        ? (dark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)')
+        : col;
+      minimapCtx.globalAlpha = el.type === 'frame' ? 1 : 0.72;
+      minimapCtx.fillRect(b.x * scale + ox, b.y * scale + oy, Math.max(2.5, b.w * scale), Math.max(2, b.h * scale));
+    }
+    minimapCtx.globalAlpha = 1;
+
+    // Draw live viewport box
+    const vx = vpX * scale + ox;
+    const vy = vpY * scale + oy;
+    const vw = vpW * scale;
+    const vh = vpH * scale;
+    minimapCtx.fillStyle = dark ? 'rgba(41, 151, 255, 0.16)' : 'rgba(0, 113, 227, 0.14)';
+    minimapCtx.strokeStyle = dark ? '#4da3ff' : '#0071e3';
+    minimapCtx.lineWidth = 1.4;
+    minimapCtx.fillRect(vx, vy, vw, vh);
+    minimapCtx.strokeRect(vx, vy, vw, vh);
   }
 
   function startSimLoop() {
@@ -2079,10 +2188,34 @@ export function initWhiteboardStudio(onSendToLatex) {
     el.bend = b;
   }
 
+  function findShapeResizeCorner(pt) {
+    if (!state.selectedId) return null;
+    const sel = state.elements.find((x) => x.id === state.selectedId);
+    if (!sel || sel.type === 'pen' || sel.type === 'arrow' || sel.type === 'line') return null;
+    const b = getBounds(sel);
+    const hitR = 11 / state.zoom;
+    const corners = [
+      { corner: 'nw', x: b.x - 5, y: b.y - 5, cursor: 'nwse-resize' },
+      { corner: 'ne', x: b.x + b.w + 5, y: b.y - 5, cursor: 'nesw-resize' },
+      { corner: 'sw', x: b.x - 5, y: b.y + b.h + 5, cursor: 'nesw-resize' },
+      { corner: 'se', x: b.x + b.w + 5, y: b.y + b.h + 5, cursor: 'nwse-resize' },
+    ];
+    for (const c of corners) {
+      if (Math.hypot(pt.x - c.x, pt.y - c.y) <= hitR) return { ...c, el: sel };
+    }
+    return null;
+  }
+
+  function hideContextMenu() {
+    ctxMenu.classList.add('hidden');
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button === 2) return; // Handled by contextmenu
     if (editingId) commitInlineEditor();
     tplPop.classList.add('hidden');
     shapesPop.classList.add('hidden');
+    hideContextMenu();
     canvas.setPointerCapture(e.pointerId);
     const pt = pointerWorld(e);
 
@@ -2142,16 +2275,22 @@ export function initWhiteboardStudio(onSendToLatex) {
         render();
         return;
       }
-      // 1b. Check resize handle on selected shape
-      if (state.selectedId) {
-        const sel = state.elements.find((x) => x.id === state.selectedId);
-        if (sel && sel.type !== 'pen' && sel.type !== 'arrow' && sel.type !== 'line') {
-          const b = getBounds(sel);
-          if (Math.hypot(pt.x - (b.x + b.w + 5), pt.y - (b.y + b.h + 5)) <= 12 / state.zoom) {
-            drag = { mode: 'resize', el: sel, startX: pt.x, startY: pt.y, w0: sel.w, h0: sel.h };
-            return;
-          }
-        }
+      // 1b. Check 4-corner resize handles (NW / NE / SW / SE) on selected shape
+      const rc = findShapeResizeCorner(pt);
+      if (rc) {
+        drag = {
+          mode: 'resize',
+          corner: rc.corner,
+          el: rc.el,
+          startX: pt.x,
+          startY: pt.y,
+          x0: rc.el.x,
+          y0: rc.el.y,
+          w0: rc.el.w,
+          h0: rc.el.h,
+        };
+        canvas.style.cursor = rc.cursor;
+        return;
       }
       // 2. Check draw.io connection port dot (drag straight out of any N/S/E/W port to connect!)
       if (!state.simActive) {
@@ -2357,12 +2496,17 @@ export function initWhiteboardStudio(onSendToLatex) {
         const prevHandle = hoverConnHandle ? `${hoverConnHandle.kind}:${hoverConnHandle.key || ''}:${Math.round(hoverConnHandle.x)}` : '';
 
         const ch = state.tool === 'select' ? findSelectedConnectorHandle(pt) : null;
+        const rc = state.tool === 'select' && !ch ? findShapeResizeCorner(pt) : null;
         if (ch) {
           hoverConnHandle = ch;
           hoverPort = null;
           canvas.style.cursor = ch.kind === 'bend'
             ? (ch.axis === 'x' ? 'ew-resize' : ch.axis === 'y' ? 'ns-resize' : 'move')
             : 'grab';
+        } else if (rc) {
+          hoverConnHandle = null;
+          hoverPort = null;
+          canvas.style.cursor = rc.cursor;
         } else {
           hoverConnHandle = null;
           const portHit = findPortUnderPointer(pt);
@@ -2535,8 +2679,29 @@ export function initWhiteboardStudio(onSendToLatex) {
       return;
     }
     if (drag.mode === 'resize') {
-      drag.el.w = Math.max(44, snapVal(drag.w0 + (pt.x - drag.startX)));
-      drag.el.h = Math.max(32, snapVal(drag.h0 + (pt.y - drag.startY)));
+      const dx = pt.x - drag.startX;
+      const dy = pt.y - drag.startY;
+      const corner = drag.corner || 'se';
+      const minW = 44;
+      const minH = 32;
+      if (corner.includes('e')) {
+        drag.el.w = Math.max(minW, snapVal(drag.w0 + dx));
+      }
+      if (corner.includes('s')) {
+        drag.el.h = Math.max(minH, snapVal(drag.h0 + dy));
+      }
+      if (corner.includes('w')) {
+        const right = drag.x0 + drag.w0;
+        const nx = Math.min(right - minW, snapVal(drag.x0 + dx));
+        drag.el.x = nx;
+        drag.el.w = right - nx;
+      }
+      if (corner.includes('n')) {
+        const bottom = drag.y0 + drag.h0;
+        const ny = Math.min(bottom - minH, snapVal(drag.y0 + dy));
+        drag.el.y = ny;
+        drag.el.h = bottom - ny;
+      }
       render();
       return;
     }
@@ -3320,6 +3485,235 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
   });
 
+  // Align & Distribute (contextual when 2+ / 3+ shapes selected)
+  function alignSelected(mode) {
+    const items = getSelectedElements().filter((e) => e.type !== 'arrow' && e.type !== 'line' && e.type !== 'pen');
+    if (items.length < 2) return;
+    if (mode === 'left') {
+      const minX = Math.min(...items.map((e) => e.x));
+      items.forEach((e) => { e.x = minX; });
+    } else if (mode === 'centerH') {
+      const minX = Math.min(...items.map((e) => e.x));
+      const maxX = Math.max(...items.map((e) => e.x + (e.w || 120)));
+      const cx = (minX + maxX) / 2;
+      items.forEach((e) => { e.x = cx - (e.w || 120) / 2; });
+    } else if (mode === 'top') {
+      const minY = Math.min(...items.map((e) => e.y));
+      items.forEach((e) => { e.y = minY; });
+    } else if (mode === 'centerV') {
+      const minY = Math.min(...items.map((e) => e.y));
+      const maxY = Math.max(...items.map((e) => e.y + (e.h || 60)));
+      const cy = (minY + maxY) / 2;
+      items.forEach((e) => { e.y = cy - (e.h || 60) / 2; });
+    } else if (mode === 'distH' && items.length >= 3) {
+      const sorted = [...items].sort((a, b) => a.x - b.x);
+      const firstX = sorted[0].x;
+      const lastRight = sorted[sorted.length - 1].x + (sorted[sorted.length - 1].w || 120);
+      const totalW = sorted.reduce((acc, e) => acc + (e.w || 120), 0);
+      const gap = (lastRight - firstX - totalW) / (sorted.length - 1);
+      let cursor = firstX;
+      sorted.forEach((e) => { e.x = cursor; cursor += (e.w || 120) + gap; });
+    } else if (mode === 'distV' && items.length >= 3) {
+      const sorted = [...items].sort((a, b) => a.y - b.y);
+      const firstY = sorted[0].y;
+      const lastBot = sorted[sorted.length - 1].y + (sorted[sorted.length - 1].h || 60);
+      const totalH = sorted.reduce((acc, e) => acc + (e.h || 60), 0);
+      const gap = (lastBot - firstY - totalH) / (sorted.length - 1);
+      let cursor = firstY;
+      sorted.forEach((e) => { e.y = cursor; cursor += (e.h || 60) + gap; });
+    }
+    pushHistory();
+    render();
+  }
+
+  document.querySelectorAll('#wb-align-group [data-wb-align]').forEach((btn) => {
+    btn.addEventListener('click', () => alignSelected(btn.dataset.wbAlign));
+  });
+
+  // Copy / Paste (Ctrl+C / Ctrl+V) & Arrow-Key Nudging
+  function copySelected() {
+    const selEls = getSelectedElements();
+    if (!selEls.length) return;
+    clipboard = JSON.parse(JSON.stringify(selEls));
+    pasteSerial = 0;
+    showToast(`Copied ${clipboard.length} item${clipboard.length > 1 ? 's' : ''}`);
+  }
+
+  function pasteClipboard() {
+    if (!clipboard.length) return;
+    pasteSerial += 1;
+    const offset = 28 * pasteSerial;
+    const idMap = new Map();
+    const clones = clipboard.map((el) => {
+      const clone = JSON.parse(JSON.stringify(el));
+      clone.id = uid();
+      idMap.set(el.id, clone.id);
+      return clone;
+    });
+    for (const clone of clones) {
+      if (clone.type === 'pen') {
+        clone.points = clone.points.map(([x, y]) => [x + offset, y + offset]);
+      } else if (clone.type === 'arrow' || clone.type === 'line') {
+        clone.fromId = clone.fromId && idMap.has(clone.fromId) ? idMap.get(clone.fromId) : null;
+        clone.toId = clone.toId && idMap.has(clone.toId) ? idMap.get(clone.toId) : null;
+        if (!clone.fromId) { clone.fromPort = null; clone.x1 += offset; clone.y1 += offset; }
+        if (!clone.toId) { clone.toPort = null; clone.x2 += offset; clone.y2 += offset; }
+        if (clone.bend) {
+          for (const k of ['x', 'mx', 'sx', 'ex']) if (Number.isFinite(clone.bend[k])) clone.bend[k] += offset;
+          for (const k of ['y', 'my', 'sy', 'ey']) if (Number.isFinite(clone.bend[k])) clone.bend[k] += offset;
+        }
+      } else {
+        clone.x += offset;
+        clone.y += offset;
+      }
+      if (clone.type === 'frame') state.elements.unshift(clone);
+      else state.elements.push(clone);
+    }
+    setSelection(clones.map((c) => c.id));
+    syncSelectionUi();
+    pushHistory();
+    render();
+  }
+
+  function nudgeSelected(dx, dy) {
+    const selEls = getSelectedElements();
+    if (!selEls.length) return;
+    for (const el of selEls) {
+      if (el.type === 'pen') {
+        el.points = el.points.map(([px, py]) => [px + dx, py + dy]);
+      } else if (el.type === 'arrow' || el.type === 'line') {
+        if (!el.fromId) { el.x1 += dx; el.y1 += dy; }
+        if (!el.toId) { el.x2 += dx; el.y2 += dy; }
+        if (el.bend) {
+          for (const k of ['x', 'mx', 'sx', 'ex']) if (Number.isFinite(el.bend[k])) el.bend[k] += dx;
+          for (const k of ['y', 'my', 'sy', 'ey']) if (Number.isFinite(el.bend[k])) el.bend[k] += dy;
+        }
+      } else {
+        el.x += dx;
+        el.y += dy;
+      }
+    }
+    pushHistory();
+    render();
+  }
+
+  // Minimap Toggle & Click/Drag Navigation
+  function setMinimapVisible(vis) {
+    showMinimap = vis;
+    minimapWrap.classList.toggle('hidden', !vis);
+    minimapToggleBtn.classList.toggle('active', vis);
+    if (vis) render();
+  }
+  minimapToggleBtn.addEventListener('click', () => setMinimapVisible(!showMinimap));
+  document.getElementById('wb-minimap-hide').addEventListener('click', () => setMinimapVisible(false));
+
+  let minimapDragging = false;
+  function jumpFromMinimap(ev) {
+    if (!minimapTransform) return;
+    const rect = minimapCanvas.getBoundingClientRect();
+    const mx = ((ev.clientX - rect.left) / rect.width) * minimapCanvas.width;
+    const my = ((ev.clientY - rect.top) / rect.height) * minimapCanvas.height;
+    const wx = (mx - minimapTransform.ox) / minimapTransform.scale;
+    const wy = (my - minimapTransform.oy) / minimapTransform.scale;
+    const sRect = stage.getBoundingClientRect();
+    state.camX = wx - sRect.width / (2 * state.zoom);
+    state.camY = wy - sRect.height / (2 * state.zoom);
+    isFitted = false;
+    render();
+  }
+  minimapCanvas.addEventListener('pointerdown', (ev) => {
+    ev.stopPropagation();
+    minimapDragging = true;
+    minimapCanvas.setPointerCapture(ev.pointerId);
+    jumpFromMinimap(ev);
+  });
+  minimapCanvas.addEventListener('pointermove', (ev) => {
+    if (minimapDragging) jumpFromMinimap(ev);
+  });
+  minimapCanvas.addEventListener('pointerup', () => { minimapDragging = false; });
+
+  // Frosted Apple-Glass Right-Click Context Menu
+  function openContextMenu(clientX, clientY) {
+    const sRect = stage.getBoundingClientRect();
+    const selEls = getSelectedElements();
+    const single = selEls.length === 1 ? selEls[0] : null;
+    const isConn = Boolean(single && (single.type === 'arrow' || single.type === 'line'));
+    const items = [];
+
+    if (single && single.type !== 'pen') {
+      items.push({ label: isConn ? 'Edit Label' : 'Edit Text', hint: 'Dbl-click', fn: () => openInlineEditor(single) });
+    }
+    if (isConn && single.bend) {
+      items.push({ label: 'Reset Connector Bends', hint: '↺', fn: () => { single.bend = null; pushHistory(); render(); } });
+    }
+    if (selEls.length) {
+      items.push({ label: 'Copy', hint: 'Ctrl+C', fn: copySelected });
+      items.push({ label: 'Duplicate', hint: 'Ctrl+D', fn: duplicateSelected });
+      items.push({ sep: true });
+      items.push({ label: 'Bring to Front', hint: '⤒', fn: bringToFront });
+      items.push({ label: 'Send to Back', hint: '⤓', fn: sendToBack });
+      items.push({ sep: true });
+      items.push({ label: selEls.length > 1 ? `Delete (${selEls.length})` : 'Delete', hint: 'Del', danger: true, fn: deleteSelected });
+    } else {
+      if (clipboard.length) {
+        items.push({ label: `Paste (${clipboard.length})`, hint: 'Ctrl+V', fn: pasteClipboard });
+      }
+      items.push({ label: 'Select All', hint: 'Ctrl+A', fn: () => { setSelection(state.elements.map((x) => x.id)); syncSelectionUi(); render(); } });
+      items.push({ label: 'Zoom to Fit', hint: '⤢', fn: zoomToFit });
+    }
+
+    ctxMenu.innerHTML = '';
+    items.forEach((it) => {
+      if (it.sep) {
+        const hr = document.createElement('div');
+        hr.className = 'wb-ctx-sep';
+        ctxMenu.appendChild(hr);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `wb-ctx-item${it.danger ? ' wb-danger' : ''}`;
+      btn.innerHTML = `<span>${it.label}</span><kbd>${it.hint || ''}</kbd>`;
+      btn.addEventListener('click', () => {
+        hideContextMenu();
+        it.fn();
+      });
+      ctxMenu.appendChild(btn);
+    });
+
+    ctxMenu.classList.remove('hidden');
+    const mw = ctxMenu.offsetWidth || 190;
+    const mh = ctxMenu.offsetHeight || 160;
+    const lx = Math.max(10, Math.min(sRect.width - mw - 10, clientX - sRect.left));
+    const ly = Math.max(10, Math.min(sRect.height - mh - 10, clientY - sRect.top));
+    ctxMenu.style.left = `${Math.round(lx)}px`;
+    ctxMenu.style.top = `${Math.round(ly)}px`;
+  }
+
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (editingId) commitInlineEditor();
+    tplPop.classList.add('hidden');
+    shapesPop.classList.add('hidden');
+    const pt = pointerWorld(e);
+    const hit = findTopHit(pt, 10 / state.zoom);
+    if (hit && !state.selectedIds.has(hit.id)) {
+      selectSingle(hit.id);
+      syncSelectionUi();
+      render();
+    } else if (!hit) {
+      const selEls = getSelectedElements();
+      const gb = selEls.length > 1 ? getGroupBounds(selEls) : null;
+      const insideGroup = gb && pt.x >= gb.x - 8 && pt.x <= gb.x + gb.w + 8 && pt.y >= gb.y - 8 && pt.y <= gb.y + gb.h + 8;
+      if (!insideGroup) {
+        clearSelection();
+        syncSelectionUi();
+        render();
+      }
+    }
+    openContextMenu(e.clientX, e.clientY);
+  });
+
   // Keyboard shortcuts scoped when Whiteboard studio is active
   window.addEventListener('keydown', (e) => {
     const viewEl = document.getElementById('view-whiteboard');
@@ -3334,10 +3728,22 @@ export function initWhiteboardStudio(onSendToLatex) {
       render();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && k === 'c') { if (state.selectedIds.size) { e.preventDefault(); copySelected(); } return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'v') { if (clipboard.length) { e.preventDefault(); pasteClipboard(); } return; }
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); duplicateSelected(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { if (state.selectedIds.size) { e.preventDefault(); deleteSelected(); } return; }
+    if (state.selectedIds.size && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      const step = e.shiftKey ? GRID_SNAP : 2;
+      if (e.key === 'ArrowUp') nudgeSelected(0, -step);
+      else if (e.key === 'ArrowDown') nudgeSelected(0, step);
+      else if (e.key === 'ArrowLeft') nudgeSelected(-step, 0);
+      else if (e.key === 'ArrowRight') nudgeSelected(step, 0);
+      return;
+    }
     if (e.key === 'Escape') {
+      if (!ctxMenu.classList.contains('hidden')) { hideContextMenu(); return; }
       if (stage.classList.contains('wb-fullscreen')) { stage.classList.remove('wb-fullscreen'); setTimeout(resizeCanvas, 40); return; }
       if (state.selectedIds.size) { clearSelection(); syncSelectionUi(); render(); return; }
     }
