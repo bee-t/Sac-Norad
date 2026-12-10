@@ -770,18 +770,26 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-snap-btn" class="wb-icon-btn" title="Toggle Snap-to-Grid (20px)">⌗</button>
     <button type="button" id="wb-board-lock-btn" class="wb-icon-btn wb-lock-pill" title="Lock Entire Diagram (Read-Only / Present Mode)">🔓</button>
     <span class="wb-sep"></span>
-    <button type="button" id="wb-export-png" class="wb-label-btn" title="Export 2× Retina PNG">PNG</button>
-    <button type="button" id="wb-export-svg" class="wb-label-btn" title="Export Vector SVG">SVG</button>
-    <button type="button" id="wb-export-drawio" class="wb-label-btn" title="Export native .drawio XML (opens in app.diagrams.net)">.drawio</button>
-    <button type="button" id="wb-export-mp4" class="wb-label-btn wb-mp4-btn" title="Record live Traffic Simulation as 60fps MP4 video (click again to stop &amp; save)">MP4</button>
-    <button type="button" id="wb-to-latex" class="wb-label-btn" title="Insert Board Figure into LaTeX IDE">→ LaTeX</button>
+    <button type="button" id="wb-copy-png" class="wb-label-btn wb-copy-btn" title="Copy 2× PNG to Clipboard (Paste straight into Teams, Slack, Docs · Ctrl+Shift+C)">📋 Copy</button>
+    <button type="button" id="wb-export-btn" class="wb-label-btn wb-export-trigger" aria-haspopup="menu" aria-expanded="false" title="Export PNG, SVG, .drawio, MP4, LaTeX, or Board JSON">Export ▾</button>
     <span class="wb-sep"></span>
-    <button type="button" id="wb-save-json" class="wb-icon-btn" title="Save Board (.json)">↓</button>
-    <button type="button" id="wb-open-json" class="wb-icon-btn" title="Open Board (.json)">↑</button>
-    <input id="wb-open-input" type="file" accept="application/json,.json" class="hidden" />
     <button type="button" id="wb-handoff-btn" class="wb-icon-btn" title="Continue on Phone (QR / Private Link)">📱</button>
     <button type="button" id="wb-fs-btn" class="wb-icon-btn" title="Toggle Fullscreen">⛶</button>
     <button type="button" id="wb-clear-btn" class="wb-icon-btn wb-danger" title="Clear Board">✕</button>
+    <input id="wb-open-input" type="file" accept="application/json,.json" class="hidden" />
+  </div>
+
+  <!-- Compact Apple-Glass Export Dropdown Menu -->
+  <div id="wb-export-menu" class="wb-export-menu hidden" role="menu" aria-label="Export Whiteboard">
+    <button type="button" id="wb-export-png" class="wb-export-item" role="menuitem"><span>🖼 Export PNG</span><span class="wb-export-hint">2× Retina</span></button>
+    <button type="button" id="wb-export-svg" class="wb-export-item" role="menuitem"><span>✦ Export SVG</span><span class="wb-export-hint">Vector</span></button>
+    <button type="button" id="wb-export-drawio" class="wb-export-item" role="menuitem"><span>◇ Export .drawio</span><span class="wb-export-hint">diagrams.net</span></button>
+    <button type="button" id="wb-export-mp4" class="wb-export-item wb-mp4-btn" role="menuitem"><span>🎬 Record MP4</span><span class="wb-export-hint">60fps Sim</span></button>
+    <div class="wb-ctx-sep"></div>
+    <button type="button" id="wb-to-latex" class="wb-export-item" role="menuitem"><span>∑ Insert → LaTeX</span><span class="wb-export-hint">Figure</span></button>
+    <div class="wb-ctx-sep"></div>
+    <button type="button" id="wb-save-json" class="wb-export-item" role="menuitem"><span>↓ Save Board</span><span class="wb-export-hint">.json</span></button>
+    <button type="button" id="wb-open-json" class="wb-export-item" role="menuitem"><span>↑ Open Board</span><span class="wb-export-hint">.json</span></button>
   </div>
 
   <!-- Visual Template Gallery Modal (System Design, LLD, Playbook, Ask Yourself, Cloud / AWS) -->
@@ -3808,6 +3816,83 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
   }
 
+  // Direct 1-click Copy 2x PNG to Clipboard (paste straight into Teams, Slack, Word, Notion, etc.)
+  const copyPngBtn = document.getElementById('wb-copy-png');
+  const exportBtn = document.getElementById('wb-export-btn');
+  const exportMenu = document.getElementById('wb-export-menu');
+
+  function closeExportMenu() {
+    exportMenu.classList.add('hidden');
+    exportBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  exportBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (recSession) {
+      stopMp4Recording();
+      return;
+    }
+    const willOpen = exportMenu.classList.contains('hidden');
+    hideContextMenu();
+    shapesPop.classList.add('hidden');
+    exportMenu.classList.toggle('hidden', !willOpen);
+    exportBtn.setAttribute('aria-expanded', String(willOpen));
+  });
+
+  exportMenu.addEventListener('click', (e) => {
+    if (e.target.closest('.wb-export-item')) closeExportMenu();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!exportMenu.classList.contains('hidden') && !e.target.closest('#wb-export-menu') && !e.target.closest('#wb-export-btn')) {
+      closeExportMenu();
+    }
+  });
+
+  async function copyBoardAsPng() {
+    if (!state.elements.length) {
+      showToast('Canvas is empty — add a shape or template first');
+      return;
+    }
+    const dark = isDarkTheme();
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {
+        try {
+          // Pass Promise<Blob> directly to preserve synchronous user activation in Safari & Chrome
+          const item = new window.ClipboardItem({
+            'image/png': boardToPngBlob(dark).then((b) => {
+              if (!b) throw new Error('PNG render failed');
+              return b;
+            }),
+          });
+          await navigator.clipboard.write([item]);
+        } catch {
+          const blob = await boardToPngBlob(dark);
+          if (!blob) throw new Error('PNG render failed');
+          await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]);
+        }
+        copyPngBtn.textContent = '✓ Copied';
+        copyPngBtn.classList.add('wb-copy-ok');
+        showToast('Copied 2× PNG — paste directly into Teams, Slack, or Docs');
+        trackEvent('whiteboard_copy_png');
+        setTimeout(() => {
+          copyPngBtn.textContent = '📋 Copy';
+          copyPngBtn.classList.remove('wb-copy-ok');
+        }, 1800);
+        return;
+      }
+      throw new Error('Clipboard image write unsupported');
+    } catch {
+      const blob = await boardToPngBlob(dark);
+      if (blob) {
+        downloadBlob(blob, 'sac-norad-whiteboard-2x.png');
+        showToast('Clipboard blocked in this browser — downloaded 2× PNG instead');
+      }
+    }
+  }
+
+  copyPngBtn.addEventListener('click', copyBoardAsPng);
+
   document.getElementById('wb-export-png').addEventListener('click', async () => {
     const blob = await boardToPngBlob(isDarkTheme());
     if (blob) {
@@ -3852,7 +3937,10 @@ export function initWhiteboardStudio(onSendToLatex) {
   function updateRecButtons() {
     if (!recSession) {
       exportMp4Btn.classList.remove('recording');
-      exportMp4Btn.textContent = 'MP4';
+      exportMp4Btn.innerHTML = '<span>🎬 Record MP4</span><span class="wb-export-hint">60fps Sim</span>';
+      exportBtn.classList.remove('recording');
+      exportBtn.textContent = 'Export ▾';
+      exportBtn.title = 'Export PNG, SVG, .drawio, MP4, LaTeX, or Board JSON';
       simRecBtn.classList.remove('recording');
       simRecBtn.textContent = '⏺ Record MP4';
       return;
@@ -3861,7 +3949,10 @@ export function initWhiteboardStudio(onSendToLatex) {
     const mm = Math.floor(sec / 60);
     const ss = String(sec % 60).padStart(2, '0');
     exportMp4Btn.classList.add('recording');
-    exportMp4Btn.textContent = `⏹ ${mm}:${ss}`;
+    exportMp4Btn.innerHTML = `<span>⏹ Stop MP4</span><span class="wb-export-hint">${mm}:${ss}</span>`;
+    exportBtn.classList.add('recording');
+    exportBtn.textContent = `⏹ ${mm}:${ss}`;
+    exportBtn.title = 'Stop recording & download MP4 video';
     simRecBtn.classList.add('recording');
     simRecBtn.textContent = `⏹ Stop & Save (${mm}:${ss})`;
   }
@@ -4273,6 +4364,7 @@ export function initWhiteboardStudio(onSendToLatex) {
       render();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === 'c') { e.preventDefault(); copyBoardAsPng(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'c') { if (state.selectedIds.size) { e.preventDefault(); copySelected(); } return; }
     if ((e.ctrlKey || e.metaKey) && k === 'v') { if (clipboard.length) { e.preventDefault(); pasteClipboard(); } return; }
     if ((e.ctrlKey || e.metaKey) && k === 'l') {
@@ -4294,6 +4386,7 @@ export function initWhiteboardStudio(onSendToLatex) {
       return;
     }
     if (e.key === 'Escape') {
+      if (!exportMenu.classList.contains('hidden')) { closeExportMenu(); return; }
       if (!tplPop.classList.contains('hidden')) { tplPop.classList.add('hidden'); return; }
       if (!shapesPop.classList.contains('hidden')) { shapesPop.classList.add('hidden'); return; }
       if (!ctxMenu.classList.contains('hidden')) { hideContextMenu(); return; }

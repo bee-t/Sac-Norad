@@ -8092,6 +8092,71 @@ body.lx-resizing * {
   margin: 3px 6px;
 }
 
+/* Direct Copy PNG feedback & compact Apple-Glass Export Menu */
+.wb-copy-btn.wb-copy-ok {
+  background: var(--success-soft) !important;
+  color: var(--success) !important;
+  border-color: color-mix(in srgb, var(--success) 38%, transparent) !important;
+}
+
+.wb-export-trigger.recording {
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.42);
+  animation: wbRecPulse 1.2s ease-in-out infinite;
+}
+
+[data-theme="dark"] .wb-export-trigger.recording {
+  color: #ff6961;
+  background: rgba(255, 69, 58, 0.18);
+}
+
+.wb-export-menu {
+  position: absolute;
+  top: 62px;
+  right: 14px;
+  z-index: 42;
+  min-width: 218px;
+  padding: 6px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wb-export-menu.hidden { display: none; }
+
+.wb-export-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.wb-export-item:hover { background: var(--bg-pill); }
+
+.wb-export-hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+
 /* Stage-width-aware responsiveness (handles 1366px/1280px laptops, Standard vs Full Width, & expanded Studio Rail) */
 @container wb-stage (max-width: 1120px) {
   .wb-top-left,
@@ -8124,6 +8189,7 @@ body.lx-resizing * {
     overflow-x: auto;
     scrollbar-width: none;
   }
+  .wb-export-menu { top: 102px; right: 12px; }
   .wb-style-bar { top: 102px; left: 12px; }
   .wb-bottom-left { bottom: 72px; left: 12px; }
   .wb-minimap { bottom: 72px; right: 12px; width: 136px; height: 84px; }
@@ -8141,17 +8207,21 @@ body.lx-resizing * {
   .wb-top-left {
     top: 10px;
     left: 10px;
-    max-width: calc(100% - 134px);
+    max-width: calc(100% - 20px);
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .wb-top-right { top: 10px; right: 10px; }
-  .wb-top-right .wb-label-btn,
+  .wb-top-right {
+    top: 56px;
+    right: 10px;
+    max-width: calc(100% - 20px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
   .wb-top-right #wb-snap-btn,
-  .wb-top-right #wb-save-json,
-  .wb-top-right #wb-open-json,
   .wb-top-right .wb-sep { display: none; }
-  .wb-style-bar { top: 58px; left: 10px; max-width: calc(100% - 20px); overflow-x: auto; }
+  .wb-export-menu { top: 102px; right: 10px; }
+  .wb-style-bar { top: 104px; left: 10px; max-width: calc(100% - 20px); overflow-x: auto; }
   .wb-sticky-panel {
     top: auto;
     bottom: 76px;

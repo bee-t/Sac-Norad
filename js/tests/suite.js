@@ -2773,6 +2773,17 @@ function buildSuites(ctx) {
             assert(!doc.getElementById('wb-lock-btn').classList.contains('wb-locked-active'), 'Selected elements unlock cleanly');
             win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
+            // 6c. Direct Copy PNG button & Compact Export Dropdown Menu
+            const copyPngBtn = doc.getElementById('wb-copy-png');
+            const exportBtn = doc.getElementById('wb-export-btn');
+            const exportMenu = doc.getElementById('wb-export-menu');
+            assert(Boolean(copyPngBtn) && Boolean(exportBtn) && Boolean(exportMenu), 'Direct Copy PNG button & compact Export dropdown mounted');
+            assert(exportMenu.classList.contains('hidden'), 'Export dropdown starts closed');
+            exportBtn.click();
+            assert(!exportMenu.classList.contains('hidden'), 'Export dropdown opens on click');
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            assert(exportMenu.classList.contains('hidden'), 'Export dropdown closes cleanly on Escape');
+
             // 7. Live Simulation 60fps MP4 Video Recording (start -> record frames -> stop & download)
             const mp4Btn = doc.getElementById('wb-export-mp4');
             assert(Boolean(mp4Btn) && Boolean(doc.getElementById('wb-sim-rec')), 'MP4 recording controls mounted');
