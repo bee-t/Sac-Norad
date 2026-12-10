@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Sac-Norad — Local File Studio",
   "short_name": "Sac-Norad",
-  "description": "500+ individual tools consolidated into 15 private, offline-ready browser studios for PDFs, OCR, business docs, screen & webcam capture, redaction, AES-256 encryption, image filters & social presets, audio FX & GIF89a, barcodes & QR scanner, CSV charts, data/LaTeX, CSS/SVG & dev tools at sac-norad.net. Zero uploads.",
+  "description": "500+ individual tools consolidated into 16 private, offline-ready browser studios: Infinite Whiteboard & Traffic Simulator, 9-mode Office & E-Book Converter, iPhone HEIC photos, PDFs, OCR, business docs, screen & webcam capture, redaction, AES-256 encryption, image filters, audio FX & GIF89a, barcodes & QR scanner, LaTeX IDE & dev tools at sac-norad.net. Zero uploads.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -31,6 +31,18 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Whiteboard & Simulator",
+      "short_name": "Whiteboard",
+      "url": "./#whiteboard",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Office & E-Book Converter",
+      "short_name": "Office Conv",
+      "url": "./#pdf-studio/office",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
     {
       "name": "Compress PDF & ZIP",
       "short_name": "Compress",

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline iPhone HEIC to JPG, PNG &amp; PDF Converter — Sac-Norad</title>
+  <meta name="description" content="Convert Apple iPhone .heic and .heif photos to JPG, PNG, WebP, or PDF 100% locally in your browser. Batch convert, strip GPS/EXIF metadata, resize, and save as ZIP — zero uploads." />
+  <link rel="canonical" href="https://sac-norad.net/heic-converter/" />
+  <meta property="og:title" content="Offline iPhone HEIC to JPG, PNG &amp; PDF Converter — Sac-Norad" />
+  <meta property="og:site_name" content="Sac-Norad — Local File Studio" />
+  <meta property="og:description" content="Batch convert iPhone .heic / .heif photos to JPG, PNG, WebP, or A4 PDF completely locally in your browser with automatic EXIF/GPS stripping and zero uploads." />
+  <meta property="og:url" content="https://sac-norad.net/heic-converter/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://sac-norad.net/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Offline iPhone HEIC to JPG, PNG &amp; PDF Converter — Sac-Norad" />
+  <meta name="twitter:description" content="Convert Apple .heic photos to JPG, PNG, WebP, or PDF 100% locally in browser RAM with zero uploads." />
+  <meta name="twitter:image" content="https://sac-norad.net/og-image.png" />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Offline iPhone HEIC to JPG, PNG & PDF Converter","url":"https://sac-norad.net/heic-converter/","applicationCategory":"MultimediaApplication","operatingSystem":"Web, Windows, macOS, Linux, iOS, Android","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Convert Apple iPhone .heic and .heif photos to JPG, PNG, WebP, or PDF 100% locally in your browser with batch ZIP export and EXIF stripping.","publisher":{"@type":"Organization","name":"Sac-Norad — Local File Studio","url":"https://sac-norad.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Are my personal iPhone HEIC photos uploaded to a server?","acceptedAnswer":{"@type":"Answer","text":"No. Sac-Norad decodes HEIC/HEIF photos completely inside your browser tab (using native Safari decoding or a SHA-384 verified local WebAssembly/JS decoder on Chrome, Edge, and Firefox) with zero uploads."}},{"@type":"Question","name":"Does converting HEIC strip my GPS location and EXIF camera data?","acceptedAnswer":{"@type":"Answer","text":"Yes. Canvas re-encoding automatically removes hidden GPS coordinates, device serials, and EXIF metadata before saving clean JPG, PNG, WebP, or PDF files."}},{"@type":"Question","name":"Can I convert multiple HEIC photos directly into one PDF?","acceptedAnswer":{"@type":"Answer","text":"Yes. Drop multiple .heic photos into Images to PDF to combine, reorder, and export a crisp A4 or US Letter PDF in seconds."}}]}</script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --subtle: #f5f5f7; --elevated: #ffffff; --text: #1d1d1f; --muted: #6e6e73;
+      --border: rgba(0, 0, 0, 0.09); --accent: #0071e3; --accent-hover: #0077ed;
+      --accent-soft: rgba(0, 113, 227, 0.1); --shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000; --subtle: #111113; --elevated: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6;
+        --border: rgba(255, 255, 255, 0.12); --accent: #2997ff; --accent-hover: #40a3ff;
+        --accent-soft: rgba(41, 151, 255, 0.16); --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar { position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--border); }
+    .topbar-inner { max-width: 980px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; color: var(--text); }
+    .brand:hover { text-decoration: none; }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+    .top-cta { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 980px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600; }
+    .top-cta:hover { text-decoration: none; opacity: 0.9; }
+    main { max-width: 980px; margin: 0 auto; padding: 52px 20px 72px; }
+    .hero { text-align: center; max-width: 740px; margin: 0 auto 44px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 980px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 16px; }
+    h1 { margin: 0 0 14px; font-size: clamp(30px, 5vw, 44px); line-height: 1.1; letter-spacing: -0.032em; font-weight: 700; }
+    .lead { margin: 0 auto 26px; font-size: 17px; color: var(--muted); max-width: 630px; }
+    .cta-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+    .btn-primary { display: inline-flex; align-items: center; padding: 13px 26px; border-radius: 980px; background: var(--accent); color: #ffffff; font-size: 15px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 113, 227, 0.25); }
+    .btn-primary:hover { background: var(--accent-hover); text-decoration: none; }
+    .btn-secondary { display: inline-flex; align-items: center; padding: 12px 20px; border-radius: 980px; background: var(--subtle); color: var(--text); border: 1px solid var(--border); font-size: 14px; font-weight: 550; }
+    .btn-secondary:hover { text-decoration: none; border-color: var(--accent); color: var(--accent); }
+    .trust-strip { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 22px; margin-top: 22px; font-size: 13px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 40px; }
+    .card { padding: 22px 24px; border-radius: 20px; background: var(--subtle); border: 1px solid var(--border); box-shadow: var(--shadow); }
+    .card h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: -0.018em; }
+    .card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+    .section-box { padding: 26px 28px; border-radius: 22px; background: var(--subtle); border: 1px solid var(--border); margin-bottom: 32px; }
+    .section-box h2 { margin: 0 0 16px; font-size: 20px; letter-spacing: -0.02em; }
+    .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .steps li { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+    .step-num { width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+    .faq-item { padding: 14px 0; border-top: 1px solid var(--border); }
+    .faq-item:first-of-type { border-top: none; padding-top: 2px; }
+    .faq-item summary { cursor: pointer; font-weight: 600; font-size: 15.5px; list-style: none; }
+    .faq-item p { margin: 8px 0 0; font-size: 14.5px; color: var(--muted); }
+    .rel-wrap { display: flex; flex-wrap: wrap; gap: 10px; }
+    .rel-pill { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 980px; background: var(--elevated); border: 1px solid var(--border); color: var(--text); font-size: 13px; font-weight: 500; }
+    .rel-pill:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+    footer { border-top: 1px solid var(--border); padding: 24px 20px; text-align: center; font-size: 13px; color: var(--muted); }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } main { padding: 36px 16px 56px; } .section-box { padding: 20px 18px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../"><img src="../favicon.svg" alt="" width="24" height="24" /><span>Sac-Norad</span></a>
+      <a class="top-cta" href="../#image-optimizer">Open HEIC Converter →</a>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="pill">iPhone HEIC / HEIF · 100% Local</div>
+      <h1>Convert iPhone HEIC Photos to JPG, PNG &amp; PDF Offline</h1>
+      <p class="lead">Keep personal camera roll photos completely private. Batch convert Apple .heic and .heif images into JPG, PNG, WebP, Passport sheets, or A4 PDFs directly inside your browser — zero uploads, zero limits.</p>
+      <div class="cta-row">
+        <a class="btn-primary" href="../#image-optimizer">Convert HEIC to JPG / PNG →</a>
+        <a class="btn-secondary" href="../#images-to-pdf">Convert HEIC to PDF →</a>
+      </div>
+      <div class="trust-strip">
+        <span>✓ Batch HEIC → JPG/PNG/WebP</span><span>✓ Auto EXIF/GPS Strip</span><span>✓ Works on Windows/Mac/Linux</span><span>✓ Zero Uploads</span>
+      </div>
+    </section>
+    <section class="grid" aria-label="Key capabilities">
+      <article class="card"><h3>Batch Convert &amp; Download ZIP</h3><p>Drop dozens of iPhone .heic photos at once, choose JPG, PNG, or WebP, set target KB/MB limits or resize dimensions, and export everything in one clean ZIP archive.</p></article>
+      <article class="card"><h3>Automatic GPS &amp; EXIF Privacy Strip</h3><p>Every converted photo strips hidden GPS coordinates, timestamps, and camera serial metadata automatically before saving to your device.</p></article>
+      <article class="card"><h3>HEIC Across Every Image Workflow</h3><p>Drop .heic directly into Images to PDF, Redact Studio, OCR text extraction, Passport 4×6 Photo Sheets, 20+ Filters, and Device Mockups.</p></article>
+      <article class="card"><h3>Native Safari Fast-Path + Verified Local Decoder</h3><p>Uses native hardware decoding on Safari and a SHA-384 integrity-verified local decoder on Chrome, Edge, and Firefox — 0 bytes ever leave your computer.</p></article>
+    </section>
+    <section class="section-box">
+      <h2>How it works in 3 local steps</h2>
+      <ol class="steps">
+        <li><span class="step-num">1</span><span>Open Image Optimizer (or Images to PDF) and drop your .heic / .heif photos.</span></li>
+        <li><span class="step-num">2</span><span>Choose output format (JPG, PNG, WebP, or PDF), quality, crop preset, or max KB target.</span></li>
+        <li><span class="step-num">3</span><span>Download clean, metadata-stripped files immediately — zero uploads, zero watermarks.</span></li>
+      </ol>
+    </section>
+    <section class="section-box">
+      <h2>Frequently Asked Questions</h2>
+      <details class="faq-item" open><summary>Are my personal iPhone HEIC photos uploaded to a server?</summary><p>No. Sac-Norad decodes HEIC/HEIF photos completely inside your browser tab (using native Safari decoding or a SHA-384 verified local WebAssembly/JS decoder on Chrome, Edge, and Firefox) with zero uploads.</p></details>
+      <details class="faq-item" open><summary>Does converting HEIC strip my GPS location and EXIF camera data?</summary><p>Yes. Canvas re-encoding automatically removes hidden GPS coordinates, device serials, and EXIF metadata before saving clean JPG, PNG, WebP, or PDF files.</p></details>
+      <details class="faq-item" open><summary>Can I convert multiple HEIC photos directly into one PDF?</summary><p>Yes. Drop multiple .heic photos into Images to PDF to combine, reorder, and export a crisp A4 or US Letter PDF in seconds.</p></details>
+    </section>
+    <section class="section-box">
+      <h2>Related Offline Tools</h2>
+      <div class="rel-wrap">
+        <a class="rel-pill" href="../image-optimizer/">Image Optimizer &amp; Filters</a>
+        <a class="rel-pill" href="../images-to-pdf/">Images to PDF</a>
+        <a class="rel-pill" href="../passport-photo/">Passport 4×6 Photo Sheet</a>
+        <a class="rel-pill" href="../redact-pdf/">Redact Photo &amp; PDF</a>
+      </div>
+    </section>
+  </main>
+  <footer>Sac-Norad — 100% browser-local file studio · Zero uploads · <a href="../">Home</a></footer>
+</body>
+</html>

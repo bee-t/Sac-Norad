@@ -2775,7 +2775,7 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Zero uncaught runtime errors after running all 15 studios, chaining & Spotlight',
+          name: 'Zero uncaught runtime errors after running all 16 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(
               ctx.errors.length,

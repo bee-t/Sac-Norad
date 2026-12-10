@@ -8077,7 +8077,34 @@ body.lx-resizing * {
   .wb-stage { height: 70vh; min-height: 480px; }
   .wb-bottom-left,
   .wb-minimap { display: none; }
-  .wb-top-right .wb-label-btn { display: none; }
-  .wb-style-bar { top: 62px; max-width: calc(100% - 28px); overflow-x: auto; }
+  .wb-top-left {
+    top: 10px;
+    left: 10px;
+    max-width: calc(100% - 134px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .wb-top-right { top: 10px; right: 10px; }
+  .wb-top-right .wb-label-btn,
+  .wb-top-right #wb-snap-btn,
+  .wb-top-right #wb-save-json,
+  .wb-top-right #wb-open-json,
+  .wb-top-right .wb-sep { display: none; }
+  .wb-style-bar { top: 58px; left: 10px; max-width: calc(100% - 20px); overflow-x: auto; }
+  .wb-sticky-panel {
+    top: auto;
+    bottom: 76px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    padding: 10px 12px;
+    gap: 8px;
+  }
   .wb-shapes-grid { grid-template-columns: 1fr; }
+  .wb-gallery-overlay { padding: 10px; }
+  .wb-gallery-head { flex-direction: column; gap: 8px; padding: 12px 14px; }
+  .wb-gallery-head-right { width: 100%; justify-content: space-between; }
+  .wb-gallery-grid,
+  .wb-playbook-grid,
+  .wb-ask-grid { grid-template-columns: 1fr; }
 }

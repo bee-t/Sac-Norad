@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline Excel, Word &amp; EPUB to PDF Converter — Sac-Norad</title>
+  <meta name="description" content="Convert Excel (.xlsx/.xls/.csv), Word (.docx), EPUB e-books, Markdown, Email (.eml), Contacts (.vcf), HTML, and SVG to PDF, Word, Excel, or PNG 100% locally in your browser with zero file uploads." />
+  <link rel="canonical" href="https://sac-norad.net/office-converter/" />
+  <meta property="og:title" content="Offline Excel, Word &amp; EPUB to PDF Converter — Sac-Norad" />
+  <meta property="og:site_name" content="Sac-Norad — Local File Studio" />
+  <meta property="og:description" content="9 browser-local document converters: Excel ↔ PDF, Word .docx ↔ PDF/MD, Markdown → Word/EPUB, CSV/JSON → Excel, EPUB ↔ PDF, EML → PDF, VCF → Excel, and SVG → 4× PNG." />
+  <meta property="og:url" content="https://sac-norad.net/office-converter/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://sac-norad.net/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Offline Excel, Word &amp; EPUB to PDF Converter — Sac-Norad" />
+  <meta name="twitter:description" content="Convert Excel, Word, EPUB, Markdown, EML, VCF, HTML &amp; SVG 100% locally in browser RAM with zero uploads." />
+  <meta name="twitter:image" content="https://sac-norad.net/og-image.png" />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"9-Mode Offline Office & E-Book Converter","url":"https://sac-norad.net/office-converter/","applicationCategory":"BusinessApplication","operatingSystem":"Web, Windows, macOS, Linux, iOS, Android","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Convert Excel, Word .docx, EPUB e-books, Markdown, Email .eml, Contacts .vcf, HTML, and SVG 100% locally in your browser with zero uploads.","publisher":{"@type":"Organization","name":"Sac-Norad — Local File Studio","url":"https://sac-norad.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Are my Excel spreadsheets or Word documents uploaded to convert to PDF?","acceptedAnswer":{"@type":"Answer","text":"Never. Sac-Norad parses .xlsx, .docx, .epub, .eml, .vcf, and PDF files completely inside your browser RAM with zero network uploads — safe for financial sheets, contracts, and private mail."}},{"@type":"Question","name":"Which file formats can I convert offline?","acceptedAnswer":{"@type":"Answer","text":"Nine local modes: Excel/CSV → PDF, Word .docx → PDF/Markdown/TXT, PDF → Word .docx & Excel .xlsx, Markdown → Word/PDF/EPUB, CSV/TSV/JSON → styled .xlsx, EPUB ↔ PDF/MD/TXT, Email .eml → PDF, Contacts .vcf → Excel/CSV, HTML → PDF, and SVG → 1×/2×/4× PNG/JPG/WebP."}},{"@type":"Question","name":"Can I chain converted PDFs straight into Compress, Sign, or AES-256 Vault?","acceptedAnswer":{"@type":"Answer","text":"Yes. Every converted PDF can be passed directly in browser RAM into Compress Studio, PDF Sign, Redact Studio, or AES-256 File Vault with one click."}}]}</script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --subtle: #f5f5f7; --elevated: #ffffff; --text: #1d1d1f; --muted: #6e6e73;
+      --border: rgba(0, 0, 0, 0.09); --accent: #0071e3; --accent-hover: #0077ed;
+      --accent-soft: rgba(0, 113, 227, 0.1); --shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000; --subtle: #111113; --elevated: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6;
+        --border: rgba(255, 255, 255, 0.12); --accent: #2997ff; --accent-hover: #40a3ff;
+        --accent-soft: rgba(41, 151, 255, 0.16); --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar { position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--border); }
+    .topbar-inner { max-width: 980px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; color: var(--text); }
+    .brand:hover { text-decoration: none; }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+    .top-cta { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 980px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600; }
+    .top-cta:hover { text-decoration: none; opacity: 0.9; }
+    main { max-width: 980px; margin: 0 auto; padding: 52px 20px 72px; }
+    .hero { text-align: center; max-width: 740px; margin: 0 auto 44px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 980px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 16px; }
+    h1 { margin: 0 0 14px; font-size: clamp(30px, 5vw, 44px); line-height: 1.1; letter-spacing: -0.032em; font-weight: 700; }
+    .lead { margin: 0 auto 26px; font-size: 17px; color: var(--muted); max-width: 630px; }
+    .cta-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+    .btn-primary { display: inline-flex; align-items: center; padding: 13px 26px; border-radius: 980px; background: var(--accent); color: #ffffff; font-size: 15px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 113, 227, 0.25); }
+    .btn-primary:hover { background: var(--accent-hover); text-decoration: none; }
+    .btn-secondary { display: inline-flex; align-items: center; padding: 12px 20px; border-radius: 980px; background: var(--subtle); color: var(--text); border: 1px solid var(--border); font-size: 14px; font-weight: 550; }
+    .btn-secondary:hover { text-decoration: none; border-color: var(--accent); color: var(--accent); }
+    .trust-strip { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 22px; margin-top: 22px; font-size: 13px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 40px; }
+    .card { padding: 22px 24px; border-radius: 20px; background: var(--subtle); border: 1px solid var(--border); box-shadow: var(--shadow); }
+    .card h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: -0.018em; }
+    .card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+    .section-box { padding: 26px 28px; border-radius: 22px; background: var(--subtle); border: 1px solid var(--border); margin-bottom: 32px; }
+    .section-box h2 { margin: 0 0 16px; font-size: 20px; letter-spacing: -0.02em; }
+    .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .steps li { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+    .step-num { width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+    .faq-item { padding: 14px 0; border-top: 1px solid var(--border); }
+    .faq-item:first-of-type { border-top: none; padding-top: 2px; }
+    .faq-item summary { cursor: pointer; font-weight: 600; font-size: 15.5px; list-style: none; }
+    .faq-item p { margin: 8px 0 0; font-size: 14.5px; color: var(--muted); }
+    .rel-wrap { display: flex; flex-wrap: wrap; gap: 10px; }
+    .rel-pill { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 980px; background: var(--elevated); border: 1px solid var(--border); color: var(--text); font-size: 13px; font-weight: 500; }
+    .rel-pill:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+    footer { border-top: 1px solid var(--border); padding: 24px 20px; text-align: center; font-size: 13px; color: var(--muted); }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } main { padding: 36px 16px 56px; } .section-box { padding: 20px 18px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../"><img src="../favicon.svg" alt="" width="24" height="24" /><span>Sac-Norad</span></a>
+      <a class="top-cta" href="../#pdf-studio/office">Open Office Converter →</a>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="pill">9-Mode Office Converter · 0 B Uploaded</div>
+      <h1>Convert Excel, Word, EPUB &amp; Mail to PDF Offline</h1>
+      <p class="lead">Keep financial spreadsheets, legal Word docs, e-books, and email archives off third-party clouds. Convert across 9 formats 100% inside browser RAM with live previews and instant local export.</p>
+      <div class="cta-row">
+        <a class="btn-primary" href="../#pdf-studio/office">Open Office Converter →</a>
+        <a class="btn-secondary" href="../">Explore All 16 Offline Studios</a>
+      </div>
+      <div class="trust-strip">
+        <span>✓ Excel ↔ PDF</span><span>✓ Word .docx ↔ PDF</span><span>✓ EPUB &amp; Markdown</span><span>✓ EML, VCF &amp; 4× SVG</span>
+      </div>
+    </section>
+    <section class="grid" aria-label="Key capabilities">
+      <article class="card"><h3>Excel (.xlsx / .xls / .csv) ↔ PDF</h3><p>Pick sheets, orientation (Portrait/Landscape), and table styling to export crisp multi-page PDFs — or extract tables from PDFs and CSV/JSON straight into styled .xlsx workbooks.</p></article>
+      <article class="card"><h3>Word (.docx) &amp; Markdown Bridge</h3><p>Convert Word .docx into PDF, Markdown, or TXT — or turn Markdown notes into real Word .docx files, clean PDFs, or DRM-free EPUB e-books.</p></article>
+      <article class="card"><h3>EPUB, Email (.eml) &amp; Contacts (.vcf)</h3><p>Convert EPUB e-books into PDF/Markdown/TXT, archive raw .eml emails into clean printable PDFs, and export Apple/Android .vcf contact lists to Excel or CSV.</p></article>
+      <article class="card"><h3>HTML → PDF &amp; SVG → 4× Retina Images</h3><p>Render sandboxed HTML directly to PDF, or rasterize vector SVGs into crystal-clear 1×, 2×, or 4× PNG, JPEG, and WebP images.</p></article>
+    </section>
+    <section class="section-box">
+      <h2>How it works in 3 local steps</h2>
+      <ol class="steps">
+        <li><span class="step-num">1</span><span>Open PDF Studio → Office Converter and pick any of the 9 conversion modes.</span></li>
+        <li><span class="step-num">2</span><span>Drop your .xlsx, .docx, .pdf, .epub, .md, .eml, .vcf, .html, or .svg file — preview renders locally.</span></li>
+        <li><span class="step-num">3</span><span>Download instantly or chain converted PDFs straight into Compress, Sign, Redact, or AES-256 Vault.</span></li>
+      </ol>
+    </section>
+    <section class="section-box">
+      <h2>Frequently Asked Questions</h2>
+      <details class="faq-item" open><summary>Are my Excel spreadsheets or Word documents uploaded to convert to PDF?</summary><p>Never. Sac-Norad parses .xlsx, .docx, .epub, .eml, .vcf, and PDF files completely inside your browser RAM with zero network uploads — safe for financial sheets, contracts, and private mail.</p></details>
+      <details class="faq-item" open><summary>Which file formats can I convert offline?</summary><p>Nine local modes: Excel/CSV → PDF, Word .docx → PDF/Markdown/TXT, PDF → Word .docx &amp; Excel .xlsx, Markdown → Word/PDF/EPUB, CSV/TSV/JSON → styled .xlsx, EPUB ↔ PDF/MD/TXT, Email .eml → PDF, Contacts .vcf → Excel/CSV, HTML → PDF, and SVG → 1×/2×/4× PNG/JPG/WebP.</p></details>
+      <details class="faq-item" open><summary>Can I chain converted PDFs straight into Compress, Sign, or AES-256 Vault?</summary><p>Yes. Every converted PDF can be passed directly in browser RAM into Compress Studio, PDF Sign, Redact Studio, or AES-256 File Vault with one click.</p></details>
+    </section>
+    <section class="section-box">
+      <h2>Related Offline Tools</h2>
+      <div class="rel-wrap">
+        <a class="rel-pill" href="../pdf-studio/">PDF Merge &amp; Split</a>
+        <a class="rel-pill" href="../compress-pdf/">Compress PDF under 2 MB</a>
+        <a class="rel-pill" href="../word-to-latex/">Word to LaTeX</a>
+        <a class="rel-pill" href="../encrypt-file/">AES-256 File Vault</a>
+      </div>
+    </section>
+  </main>
+  <footer>Sac-Norad — 100% browser-local file studio · Zero uploads · <a href="../">Home</a></footer>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline Infinite Whiteboard &amp; System Simulator — Sac-Norad</title>
+  <meta name="description" content="Draw architecture diagrams, UML cards, and flowcharts on an infinite offline canvas with draw.io shapes, 90° elbow connectors, live RPS traffic failover simulation, 60fps MP4 export, and .drawio XML — zero uploads." />
+  <link rel="canonical" href="https://sac-norad.net/whiteboard/" />
+  <meta property="og:title" content="Offline Infinite Whiteboard &amp; System Simulator — Sac-Norad" />
+  <meta property="og:site_name" content="Sac-Norad — Local File Studio" />
+  <meta property="og:description" content="Infinite browser-local whiteboard with draw.io shapes, visual Template &amp; Playbook Gallery, live RPS traffic &amp; failover simulation, 60fps MP4 video export, SVG, PNG &amp; .drawio XML." />
+  <meta property="og:url" content="https://sac-norad.net/whiteboard/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://sac-norad.net/icons/og/og-diagrams.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Offline Infinite Whiteboard &amp; System Simulator — Sac-Norad" />
+  <meta name="twitter:description" content="Infinite browser-local whiteboard with draw.io shapes, live RPS traffic simulator, 60fps MP4 video export, SVG, 2x PNG &amp; native .drawio XML." />
+  <meta name="twitter:image" content="https://sac-norad.net/icons/og/og-diagrams.png" />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Offline Infinite Whiteboard & Traffic Simulator","url":"https://sac-norad.net/whiteboard/","applicationCategory":"DesignApplication","operatingSystem":"Web, Windows, macOS, Linux, iOS, Android","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Draw architecture diagrams, UML cards, and flowcharts on an infinite offline canvas with draw.io shapes, smart connectors, live RPS traffic simulation, 60fps MP4 export, and native .drawio XML.","publisher":{"@type":"Organization","name":"Sac-Norad — Local File Studio","url":"https://sac-norad.net/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does Sac-Norad Whiteboard upload my architecture diagrams or notes?","acceptedAnswer":{"@type":"Answer","text":"Never. Everything runs 100% inside your browser tab using Canvas2D, SVG, and local MediaRecorder — zero accounts, zero servers, and zero uploads."}},{"@type":"Question","name":"Can I open exported diagrams in draw.io (app.diagrams.net)?","acceptedAnswer":{"@type":"Answer","text":"Yes. Click .drawio to export standard mxGraph XML with cylinders, clouds, VPC frames, UML cards, pinned ports, and orthogonal connectors that open natively in app.diagrams.net."}},{"@type":"Question","name":"How does the 60fps MP4 traffic simulation export work?","acceptedAnswer":{"@type":"Answer","text":"Click Simulate or MP4 to animate live RPS traffic packets across your architecture, ramp load 10x or click servers to demonstrate failover, and save a clean 60fps H.264 MP4 video directly to your device."}}]}</script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff; --subtle: #f5f5f7; --elevated: #ffffff; --text: #1d1d1f; --muted: #6e6e73;
+      --border: rgba(0, 0, 0, 0.09); --accent: #0071e3; --accent-hover: #0077ed;
+      --accent-soft: rgba(0, 113, 227, 0.1); --shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000; --subtle: #111113; --elevated: #1c1c1e; --text: #f5f5f7; --muted: #a1a1a6;
+        --border: rgba(255, 255, 255, 0.12); --accent: #2997ff; --accent-hover: #40a3ff;
+        --accent-soft: rgba(41, 151, 255, 0.16); --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar { position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--border); }
+    .topbar-inner { max-width: 980px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; color: var(--text); }
+    .brand:hover { text-decoration: none; }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+    .top-cta { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 980px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600; }
+    .top-cta:hover { text-decoration: none; opacity: 0.9; }
+    main { max-width: 980px; margin: 0 auto; padding: 52px 20px 72px; }
+    .hero { text-align: center; max-width: 740px; margin: 0 auto 44px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 980px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 16px; }
+    h1 { margin: 0 0 14px; font-size: clamp(30px, 5vw, 44px); line-height: 1.1; letter-spacing: -0.032em; font-weight: 700; }
+    .lead { margin: 0 auto 26px; font-size: 17px; color: var(--muted); max-width: 630px; }
+    .cta-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+    .btn-primary { display: inline-flex; align-items: center; padding: 13px 26px; border-radius: 980px; background: var(--accent); color: #ffffff; font-size: 15px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 113, 227, 0.25); }
+    .btn-primary:hover { background: var(--accent-hover); text-decoration: none; }
+    .btn-secondary { display: inline-flex; align-items: center; padding: 12px 20px; border-radius: 980px; background: var(--subtle); color: var(--text); border: 1px solid var(--border); font-size: 14px; font-weight: 550; }
+    .btn-secondary:hover { text-decoration: none; border-color: var(--accent); color: var(--accent); }
+    .trust-strip { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 22px; margin-top: 22px; font-size: 13px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 40px; }
+    .card { padding: 22px 24px; border-radius: 20px; background: var(--subtle); border: 1px solid var(--border); box-shadow: var(--shadow); }
+    .card h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: -0.018em; }
+    .card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+    .section-box { padding: 26px 28px; border-radius: 22px; background: var(--subtle); border: 1px solid var(--border); margin-bottom: 32px; }
+    .section-box h2 { margin: 0 0 16px; font-size: 20px; letter-spacing: -0.02em; }
+    .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .steps li { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+    .step-num { width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+    .faq-item { padding: 14px 0; border-top: 1px solid var(--border); }
+    .faq-item:first-of-type { border-top: none; padding-top: 2px; }
+    .faq-item summary { cursor: pointer; font-weight: 600; font-size: 15.5px; list-style: none; }
+    .faq-item p { margin: 8px 0 0; font-size: 14.5px; color: var(--muted); }
+    .rel-wrap { display: flex; flex-wrap: wrap; gap: 10px; }
+    .rel-pill { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 980px; background: var(--elevated); border: 1px solid var(--border); color: var(--text); font-size: 13px; font-weight: 500; }
+    .rel-pill:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+    footer { border-top: 1px solid var(--border); padding: 24px 20px; text-align: center; font-size: 13px; color: var(--muted); }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } main { padding: 36px 16px 56px; } .section-box { padding: 20px 18px; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../"><img src="../favicon.svg" alt="" width="24" height="24" /><span>Sac-Norad</span></a>
+      <a class="top-cta" href="../#whiteboard">Open Whiteboard →</a>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="pill">Infinite Whiteboard · 100% Local</div>
+      <h1>Freeform Whiteboard &amp; Live System Simulator</h1>
+      <p class="lead">Sketch architectures, UML entity cards, and sticky-note brainstorms on a calm infinite canvas with draw.io shapes, smart 90° elbow connectors, live RPS failover simulation, and 60fps MP4 export — zero signups, zero uploads.</p>
+      <div class="cta-row">
+        <a class="btn-primary" href="../#whiteboard">Open Whiteboard →</a>
+        <a class="btn-secondary" href="../">Explore All 16 Offline Studios</a>
+      </div>
+      <div class="trust-strip">
+        <span>✓ Draw.io Shapes &amp; XML</span><span>✓ 60fps MP4 Simulation</span><span>✓ Visual Playbook Gallery</span><span>✓ Works Offline</span>
+      </div>
+    </section>
+    <section class="grid" aria-label="Key capabilities">
+      <article class="card"><h3>Draw.io Shapes &amp; Smart Connectors</h3><p>Drop Database Cylinders, Clouds, VPC Containers, Hexagons, Actors, and UML Entity Cards. Drag out of any N/S/E/W port with Straight, 90° Elbow, or Curved arrows and multi-directional bend handles.</p></article>
+      <article class="card"><h3>Visual Template Gallery &amp; Playbook</h3><p>Start from 13 live-previewed System Design &amp; LLD templates, 12 Architecture Playbook patterns (Cache-Aside, Read Replicas, DLQ, Circuit Breaker), Ask Yourself packs, and 38 Cloud/AWS chips.</p></article>
+      <article class="card"><h3>Live Traffic &amp; Failover Simulator + MP4</h3><p>Simulate 100 to 50,000 RPS live across your boxes, click any server to kill it and watch traffic reroute, and record a presentation-ready 60fps H.264 MP4 video locally.</p></article>
+      <article class="card"><h3>Export PNG, SVG, .drawio &amp; LaTeX</h3><p>Export 2× Retina PNG, scalable Vector SVG, standard .drawio XML for app.diagrams.net, JSON board backups, or chain directly into the offline LaTeX IDE.</p></article>
+    </section>
+    <section class="section-box">
+      <h2>How it works in 3 local steps</h2>
+      <ol class="steps">
+        <li><span class="step-num">1</span><span>Open Whiteboard and pick a visual Architecture Template, Playbook pattern, or blank canvas.</span></li>
+        <li><span class="step-num">2</span><span>Connect shapes via hover ports, marquee-select groups to align/distribute, and customize pastel sticky notes.</span></li>
+        <li><span class="step-num">3</span><span>Click ⚡ Simulate to stress-test RPS failover, or export 60fps MP4, Vector SVG, 2× PNG, or .drawio XML.</span></li>
+      </ol>
+    </section>
+    <section class="section-box">
+      <h2>Frequently Asked Questions</h2>
+      <details class="faq-item" open><summary>Does Sac-Norad Whiteboard upload my architecture diagrams or notes?</summary><p>Never. Everything runs 100% inside your browser tab using Canvas2D, SVG, and local MediaRecorder — zero accounts, zero servers, and zero uploads.</p></details>
+      <details class="faq-item" open><summary>Can I open exported diagrams in draw.io (app.diagrams.net)?</summary><p>Yes. Click .drawio to export standard mxGraph XML with cylinders, clouds, VPC frames, UML cards, pinned ports, and orthogonal connectors that open natively in app.diagrams.net.</p></details>
+      <details class="faq-item" open><summary>How does the 60fps MP4 traffic simulation export work?</summary><p>Click Simulate or MP4 to animate live RPS traffic packets across your architecture, ramp load 10× or click servers to demonstrate failover, and save a clean 60fps H.264 MP4 video directly to your device.</p></details>
+    </section>
+    <section class="section-box">
+      <h2>Related Offline Tools</h2>
+      <div class="rel-wrap">
+        <a class="rel-pill" href="../diagrams/">Mermaid Diagram Studio</a>
+        <a class="rel-pill" href="../latex-editor/">Offline LaTeX IDE</a>
+        <a class="rel-pill" href="../office-converter/">9-Mode Office Converter</a>
+        <a class="rel-pill" href="../dev-tools/">130+ Dev Tools</a>
+      </div>
+    </section>
+  </main>
+  <footer>Sac-Norad — 100% browser-local file studio · Zero uploads · <a href="../">Home</a></footer>
+</body>
+</html>

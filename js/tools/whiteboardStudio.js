@@ -1299,18 +1299,18 @@ export function initWhiteboardStudio(onSendToLatex) {
     const r = state.simResult;
     const lines = [];
     if (r.overloaded.length) {
-      lines.push(`<span class="wb-sim-bad">⚠ Overloaded (${r.overloaded.length}): ${r.overloaded.map((n) => (n.el.text || '').split('\n')[0]).join(', ')}</span>`);
+      lines.push(`<span class="wb-sim-bad">⚠ Overloaded (${r.overloaded.length}): ${r.overloaded.map((n) => escXml((n.el.text || '').split('\n')[0])).join(', ')}</span>`);
     } else if (r.darkNodes.length) {
-      lines.push(`<span class="wb-sim-warn">● Dark / unreachable (${r.darkNodes.length}): ${r.darkNodes.map((n) => (n.el.text || '').split('\n')[0]).join(', ')}</span>`);
+      lines.push(`<span class="wb-sim-warn">● Dark / unreachable (${r.darkNodes.length}): ${r.darkNodes.map((n) => escXml((n.el.text || '').split('\n')[0])).join(', ')}</span>`);
     } else {
       lines.push(`<span class="wb-sim-ok">✓ All active services healthy</span>`);
     }
     if (r.firstBreak) {
       const m = r.firstBreak.mult;
-      lines.push(`First bottleneck: <strong>${r.firstBreak.name}</strong> (${m >= 1 ? `breaks at ${m.toFixed(1)}× load` : 'overloaded now'})`);
+      lines.push(`First bottleneck: <strong>${escXml(r.firstBreak.name)}</strong> (${m >= 1 ? `breaks at ${m.toFixed(1)}× load` : 'overloaded now'})`);
     }
     if (r.spofs.length) {
-      lines.push(`SPOF (${r.spofs.length}): ${r.spofs.slice(0, 3).map((n) => (n.el.text || '').split('\n')[0]).join(', ')}`);
+      lines.push(`SPOF (${r.spofs.length}): ${r.spofs.slice(0, 3).map((n) => escXml((n.el.text || '').split('\n')[0])).join(', ')}`);
     }
     simStats.innerHTML = lines.join('<br/>');
   }
