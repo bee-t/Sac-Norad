@@ -948,7 +948,8 @@ export function initWhiteboardStudio(onSendToLatex) {
 
   const stage = document.getElementById('wb-stage');
   const canvas = document.getElementById('wb-canvas');
-  const ctx = canvas.getContext('2d');
+  // Opaque 2D context unlocks hardware subpixel ClearType text rendering on Windows/Chromium
+  const ctx = canvas.getContext('2d', { alpha: false });
   const inlineEd = document.getElementById('wb-inline-editor');
   const tplPop = document.getElementById('wb-tpl-pop');
   const shapesPop = document.getElementById('wb-shapes-pop');
@@ -1230,19 +1231,26 @@ export function initWhiteboardStudio(onSendToLatex) {
   function resizeCanvas() {
     const rect = stage.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
+    const cssW = Math.max(2, Math.round(rect.width));
+    const cssH = Math.max(2, Math.round(rect.height));
     const prevW = lastStageW;
     const prevH = lastStageH;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    // Keep even pixel dimensions for crisp H.264 MP4 MediaRecorder compatibility
-    canvas.width = Math.max(2, Math.round(rect.width * dpr) & ~1);
-    canvas.height = Math.max(2, Math.round(rect.height * dpr) & ~1);
-    canvas.style.width = `${rect.width}px`;
-    canvas.style.height = `${rect.height}px`;
+    // Always supersample at >= 2x Retina backing store so canvas labels & borders stay razor-sharp even on 100%/125% displays
+    const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+    // Keep even pixel dimensions for crisp H.264 MP4 MediaRecorder compatibility, with exact scaleX/scaleY mapping (zero bilinear stretch)
+    canvas.width = Math.max(2, Math.round(cssW * dpr) & ~1);
+    canvas.height = Math.max(2, Math.round(cssH * dpr) & ~1);
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
     canvas.__dpr = dpr;
-    lastStageW = rect.width;
-    lastStageH = rect.height;
+    canvas.__cssW = cssW;
+    canvas.__cssH = cssH;
+    canvas.__scaleX = canvas.width / cssW;
+    canvas.__scaleY = canvas.height / cssH;
+    lastStageW = cssW;
+    lastStageH = cssH;
 
-    if (prevW > 10 && prevH > 10 && (Math.abs(rect.width - prevW) > 1 || Math.abs(rect.height - prevH) > 1)) {
+    if (prevW > 10 && prevH > 10 && (Math.abs(cssW - prevW) > 1 || Math.abs(cssH - prevH) > 1)) {
       if (isFitted && state.elements.length) {
         zoomToFit();
         return;
@@ -1250,8 +1258,8 @@ export function initWhiteboardStudio(onSendToLatex) {
       // Preserve the exact world point at the center of the viewport when width/height changes
       const worldCx = state.camX + prevW / (2 * state.zoom);
       const worldCy = state.camY + prevH / (2 * state.zoom);
-      state.camX = worldCx - rect.width / (2 * state.zoom);
-      state.camY = worldCy - rect.height / (2 * state.zoom);
+      state.camX = worldCx - cssW / (2 * state.zoom);
+      state.camY = worldCy - cssH / (2 * state.zoom);
     }
     render();
   }
@@ -1299,7 +1307,8 @@ export function initWhiteboardStudio(onSendToLatex) {
     const bh = Math.max(120, maxY - minY);
     const padX = Math.min(110, Math.max(48, rect.width * 0.08));
     const padY = Math.min(120, Math.max(68, rect.height * 0.14));
-    state.zoom = Math.max(0.25, Math.min(1.4, Math.min((rect.width - padX * 2) / bw, (rect.height - padY * 2) / bh)));
+    const rawZoom = Math.max(0.25, Math.min(1.4, Math.min((rect.width - padX * 2) / bw, (rect.height - padY * 2) / bh)));
+    state.zoom = Math.max(0.25, Math.floor(rawZoom * 20) / 20);
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
     state.camX = cx - rect.width / (2 * state.zoom);
@@ -1330,11 +1339,11 @@ export function initWhiteboardStudio(onSendToLatex) {
     simStats.innerHTML = lines.join('<br/>');
   }
 
-  function drawWrappedText(c, text, x, y, w, h, align, color, fontSize = 13.5, boldFirst = true) {
+  function drawWrappedText(c, text, x, y, w, h, align, color, fontSize = 14, boldFirst = true, subColor = null) {
     const rawLines = String(text || '').split('\n');
     const lines = [];
     for (const rl of rawLines) {
-      c.font = `600 ${fontSize}px ${FONT_UI}`;
+      c.font = `${boldFirst ? 600 : 400} ${fontSize}px ${FONT_UI}`;
       const words = rl.split(' ');
       let cur = '';
       for (const word of words) {
@@ -1346,26 +1355,31 @@ export function initWhiteboardStudio(onSendToLatex) {
       }
       lines.push(cur);
     }
-    const lh = fontSize * 1.35;
-    c.fillStyle = color;
+    const lh = Math.round(fontSize * 1.38);
     c.textAlign = align;
     c.textBaseline = 'middle';
     const startY = align === 'left' ? y + 20 : y + h / 2 - ((lines.length - 1) * lh) / 2;
+    const drawX = Math.round(align === 'left' ? x + 14 : x + w / 2);
     lines.forEach((ln, i) => {
-      c.font = `${boldFirst && i === 0 ? 650 : 450} ${fontSize}px ${FONT_UI}`;
-      c.fillText(ln, align === 'left' ? x + 14 : x + w / 2, startY + i * lh);
+      const isTitle = boldFirst && i === 0;
+      const lineFs = isTitle || !boldFirst ? fontSize : Math.max(11, Math.round(fontSize - 1.5));
+      c.font = `${isTitle ? 600 : 400} ${lineFs}px ${FONT_UI}`;
+      c.fillStyle = !isTitle && boldFirst && subColor ? subColor : color;
+      c.fillText(ln, drawX, Math.round(startY + i * lh));
     });
   }
 
   function render(nowTs = performance.now()) {
-    const dpr = canvas.__dpr || 1;
-    const W = canvas.width / dpr;
-    const H = canvas.height / dpr;
+    const W = canvas.__cssW || (canvas.width / (canvas.__dpr || 1));
+    const H = canvas.__cssH || (canvas.height / (canvas.__dpr || 1));
+    const scaleX = canvas.__scaleX || (canvas.width / Math.max(1, W));
+    const scaleY = canvas.__scaleY || (canvas.height / Math.max(1, H));
     if (W < 4 || H < 4) return;
     const dark = isDarkTheme();
 
     ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    if ('textRendering' in ctx) ctx.textRendering = 'geometricPrecision';
 
     // Background
     ctx.fillStyle = dark ? '#0b0b0e' : '#f5f5f7';
@@ -1413,10 +1427,12 @@ export function initWhiteboardStudio(onSendToLatex) {
       ctx.fill();
     }
 
-    // World transform
+    // World transform (snapped to physical device subpixels for crisp edges & text baselines)
+    const tx = Math.round(-state.camX * state.zoom * scaleX) / scaleX;
+    const ty = Math.round(-state.camY * state.zoom * scaleY) / scaleY;
     ctx.save();
+    ctx.translate(tx, ty);
     ctx.scale(state.zoom, state.zoom);
-    ctx.translate(-state.camX, -state.camY);
 
     function drawCanvasArrowhead(x, y, ang, color) {
       const sz = 11;
@@ -1608,33 +1624,34 @@ export function initWhiteboardStudio(onSendToLatex) {
 
         if (el.text && el.id !== editingId) {
           const txtCol = dark ? '#f5f5f7' : '#1d1d1f';
+          const subCol = dark ? '#a1a1aa' : '#515154';
           if (el.type === 'frame') {
-            ctx.font = `700 12.5px ${FONT_UI}`;
+            ctx.font = `600 13px ${FONT_UI}`;
             ctx.fillStyle = strokeCol;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
-            ctx.fillText(String(el.text).split('\n')[0], el.x + 14, el.y + 16.5);
+            ctx.fillText(String(el.text).split('\n')[0], Math.round(el.x + 14), Math.round(el.y + 16));
           } else if (el.type === 'card') {
             const lines = String(el.text).split('\n');
-            ctx.font = `700 13px ${FONT_UI}`;
+            ctx.font = `600 13px ${FONT_UI}`;
             ctx.fillStyle = strokeCol;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(lines[0] || 'Entity', el.x + el.w / 2, el.y + 16.5);
-            ctx.font = `500 11.8px ui-monospace, SFMono-Regular, Menlo, monospace`;
+            ctx.fillText(lines[0] || 'Entity', Math.round(el.x + el.w / 2), Math.round(el.y + 16));
+            ctx.font = `500 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
             ctx.fillStyle = txtCol;
             ctx.textAlign = 'left';
             lines.slice(1).forEach((ln, li) => {
-              const ly = el.y + 48 + li * 18;
-              if (ly < el.y + el.h - 6) ctx.fillText(ln, el.x + 12, ly);
+              const ly = Math.round(el.y + 48 + li * 18);
+              if (ly < el.y + el.h - 6) ctx.fillText(ln, Math.round(el.x + 12), ly);
             });
           } else if (el.type === 'actor') {
-            drawWrappedText(ctx, el.text, el.x - 16, el.y + el.h * 0.64, el.w + 32, el.h * 0.36, 'center', txtCol, 12.5, true);
+            drawWrappedText(ctx, el.text, el.x - 16, el.y + el.h * 0.64, el.w + 32, el.h * 0.36, 'center', txtCol, 13, true, subCol);
           } else if (el.dashed && !el.filled) {
-            drawWrappedText(ctx, el.text, el.x, el.y + 4, el.w, 28, 'center', col.stroke, 13, true);
+            drawWrappedText(ctx, el.text, el.x, el.y + 4, el.w, 28, 'center', col.stroke, 13, true, subCol);
           } else {
             const yShift = el.type === 'cylinder' ? 10 : el.type === 'cloud' ? 8 : 0;
-            drawWrappedText(ctx, el.text, el.x, el.y + yShift, el.w, el.h - yShift, 'center', txtCol, 13.5, true);
+            drawWrappedText(ctx, el.text, el.x, el.y + yShift, el.w, el.h - yShift, 'center', txtCol, 14, true, subCol);
           }
         }
 
@@ -1651,7 +1668,7 @@ export function initWhiteboardStudio(onSendToLatex) {
             badgeBg = simNode.status === 'overload' ? '#dc2626' : simNode.status === 'warn' ? '#d97706' : '#16a34a';
           }
           ctx.setLineDash([]);
-          ctx.font = `700 10.5px ${FONT_UI}`;
+          ctx.font = `600 11px ${FONT_UI}`;
           const bw = ctx.measureText(badgeTxt).width + 14;
           const bx = el.x + el.w / 2 - bw / 2;
           const by = el.y - 24;
@@ -1661,7 +1678,7 @@ export function initWhiteboardStudio(onSendToLatex) {
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(badgeTxt, el.x + el.w / 2, by + 9.5);
+          ctx.fillText(badgeTxt, Math.round(el.x + el.w / 2), Math.round(by + 10));
         }
       } else if (el.type === 'sticky') {
         const st = resolveSticky(el.stickyColor);
@@ -1756,18 +1773,18 @@ export function initWhiteboardStudio(onSendToLatex) {
 
       // Edge label pill
       if (el.text && el.id !== editingId) {
-        const mx = path.mid.x;
-        const my = path.mid.y;
+        const mx = Math.round(path.mid.x);
+        const my = Math.round(path.mid.y);
         ctx.setLineDash([]);
-        ctx.font = `600 11.5px ${FONT_UI}`;
-        const tw = ctx.measureText(el.text).width + 12;
+        ctx.font = `500 12px ${FONT_UI}`;
+        const tw = Math.ceil(ctx.measureText(el.text).width) + 14;
         drawRoundedRectPath(ctx, mx - tw / 2, my - 10, tw, 20, 10);
         ctx.fillStyle = dark ? '#16161c' : '#ffffff';
         ctx.fill();
-        ctx.fillStyle = dark ? '#d1d5db' : '#52525b';
+        ctx.fillStyle = dark ? '#e4e4e7' : '#3f3f46';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(el.text, mx, my + 0.5);
+        ctx.fillText(el.text, mx, my);
       }
 
       // Animated traffic packets following exact straight/elbow/curve path during Simulate
@@ -2064,7 +2081,7 @@ export function initWhiteboardStudio(onSendToLatex) {
       const dotCol = r.overloaded.length ? '#ff453a' : downCnt ? '#ff9f0a' : '#30d158';
       const label = `⚡ ${state.simRps.toLocaleString()} RPS  ·  ${statusText}`;
       ctx.save();
-      ctx.font = `650 12.5px ${FONT_UI}`;
+      ctx.font = `600 12px ${FONT_UI}`;
       const tw = ctx.measureText(label).width;
       const pw = tw + 34;
       const ph = 30;
@@ -4271,6 +4288,10 @@ export function initWhiteboardStudio(onSendToLatex) {
     new ResizeObserver(() => resizeCanvas()).observe(stage);
   }
   window.addEventListener('resize', resizeCanvas, { passive: true });
+  // Repaint crisp canvas labels immediately once Inter Variable webfont finishes loading
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => render());
+  }
 
   loadInitial();
 
