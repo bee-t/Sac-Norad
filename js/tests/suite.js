@@ -2793,6 +2793,20 @@ function buildSuites(ctx) {
             win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             assert(!doc.getElementById('wb-stage').classList.contains('wb-zen') && zenExit.classList.contains('hidden'), 'Escape exits Focus Mode cleanly');
 
+            // 6e. Element Inspector (Text Size & Background-Only Opacity for Shapes + Stickies)
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+            await pause(20);
+            assert(!doc.getElementById('wb-sticky-panel').classList.contains('hidden'), 'Element Inspector opens when shapes are selected');
+            doc.querySelector('#wb-sticky-panel [data-wb-sfs="22"]').click();
+            assert(doc.querySelector('#wb-sticky-panel [data-wb-sfs="22"]').classList.contains('active'), 'XL text size applies to selected shapes');
+            const opSlider = doc.getElementById('wb-sticky-opacity');
+            opSlider.value = '60';
+            opSlider.dispatchEvent(new win.Event('input', { bubbles: true }));
+            assertEqual(doc.getElementById('wb-sticky-op-val').textContent, '60%', 'Shape background opacity updates live');
+            opSlider.value = '100';
+            opSlider.dispatchEvent(new win.Event('input', { bubbles: true }));
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
             // 7. Live Simulation 60fps MP4 Video Recording (start -> record frames -> stop & download)
             const mp4Btn = doc.getElementById('wb-export-mp4');
             assert(Boolean(mp4Btn) && Boolean(doc.getElementById('wb-sim-rec')), 'MP4 recording controls mounted');

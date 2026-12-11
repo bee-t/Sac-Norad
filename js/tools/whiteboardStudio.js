@@ -585,39 +585,41 @@ function svgArrowheadPolygon(x, y, ang, color) {
 }
 
 function renderShapeSvgParts(el, col, dark) {
+  const geom = [];
   const out = [];
   const dash = el.dashed ? ' stroke-dasharray="7 5"' : '';
   const sw = el.strokeWidth || 2;
   const fill = el.filled === false ? 'none' : col.fill;
+  const bgOp = el.opacity != null ? Math.max(0.15, Math.min(1, el.opacity)) : 1;
 
   if (el.type === 'rect') {
-    out.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="14" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
+    geom.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="14" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
   } else if (el.type === 'ellipse') {
-    out.push(`<ellipse cx="${el.x + el.w / 2}" cy="${el.y + el.h / 2}" rx="${el.w / 2}" ry="${el.h / 2}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
+    geom.push(`<ellipse cx="${el.x + el.w / 2}" cy="${el.y + el.h / 2}" rx="${el.w / 2}" ry="${el.h / 2}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
   } else if (el.type === 'diamond') {
     const cx = el.x + el.w / 2, cy = el.y + el.h / 2;
-    out.push(`<polygon points="${cx},${el.y} ${el.x + el.w},${cy} ${cx},${el.y + el.h} ${el.x},${cy}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
+    geom.push(`<polygon points="${cx},${el.y} ${el.x + el.w},${cy} ${cx},${el.y + el.h} ${el.x},${cy}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
   } else if (el.type === 'cylinder') {
     const rx = el.w / 2;
     const ry = Math.min(14, el.h * 0.17);
     const cx = el.x + rx;
     const topY = el.y + ry;
     const botY = el.y + el.h - ry;
-    out.push(`<path d="M ${el.x} ${topY} L ${el.x} ${botY} A ${rx} ${ry} 0 0 0 ${el.x + el.w} ${botY} L ${el.x + el.w} ${topY} Z" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
-    out.push(`<ellipse cx="${cx}" cy="${topY}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
+    geom.push(`<path d="M ${el.x} ${topY} L ${el.x} ${botY} A ${rx} ${ry} 0 0 0 ${el.x + el.w} ${botY} L ${el.x + el.w} ${topY} Z" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
+    geom.push(`<ellipse cx="${cx}" cy="${topY}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
   } else if (el.type === 'cloud') {
-    out.push(`<path d="${cloudSvgPath(el.x, el.y, el.w, el.h)}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"${dash}/>`);
+    geom.push(`<path d="${cloudSvgPath(el.x, el.y, el.w, el.h)}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"${dash}/>`);
   } else if (el.type === 'document') {
-    out.push(`<path d="${documentSvgPath(el.x, el.y, el.w, el.h)}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"${dash}/>`);
+    geom.push(`<path d="${documentSvgPath(el.x, el.y, el.w, el.h)}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"${dash}/>`);
   } else if (el.type === 'hexagon') {
     const ins = Math.min(24, el.w * 0.17);
     const cy = el.y + el.h / 2;
     const pts = `${el.x + ins},${el.y} ${el.x + el.w - ins},${el.y} ${el.x + el.w},${cy} ${el.x + el.w - ins},${el.y + el.h} ${el.x + ins},${el.y + el.h} ${el.x},${cy}`;
-    out.push(`<polygon points="${pts}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"${dash}/>`);
+    geom.push(`<polygon points="${pts}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"${dash}/>`);
   } else if (el.type === 'parallelogram') {
     const sk = Math.min(22, el.w * 0.15);
     const pts = `${el.x + sk},${el.y} ${el.x + el.w},${el.y} ${el.x + el.w - sk},${el.y + el.h} ${el.x},${el.y + el.h}`;
-    out.push(`<polygon points="${pts}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"${dash}/>`);
+    geom.push(`<polygon points="${pts}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"${dash}/>`);
   } else if (el.type === 'actor') {
     const cx = el.x + el.w / 2;
     const headR = Math.min(15, el.w * 0.17, el.h * 0.15);
@@ -625,50 +627,60 @@ function renderShapeSvgParts(el, col, dark) {
     const shY = headY + headR + 5;
     const shW = Math.min(28, el.w * 0.34);
     const shH = Math.min(22, el.h * 0.24);
-    out.push(`<circle cx="${cx}" cy="${headY}" r="${headR}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"/>`);
-    out.push(`<path d="M ${cx - shW} ${shY + shH} C ${cx - shW} ${shY} ${cx + shW} ${shY} ${cx + shW} ${shY + shH} Z" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`);
+    geom.push(`<circle cx="${cx}" cy="${headY}" r="${headR}" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"/>`);
+    geom.push(`<path d="M ${cx - shW} ${shY + shH} C ${cx - shW} ${shY} ${cx + shW} ${shY} ${cx + shW} ${shY + shH} Z" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`);
   } else if (el.type === 'frame') {
     const hdrH = 32;
-    out.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="16" fill="${fill}" fill-opacity="0.45" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
-    out.push(`<path d="M ${el.x} ${el.y + hdrH} L ${el.x + el.w} ${el.y + hdrH}" stroke="${col.stroke}" stroke-opacity="0.35" stroke-width="1.2"/>`);
+    geom.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="16" fill="${fill}" fill-opacity="0.45" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
+    geom.push(`<path d="M ${el.x} ${el.y + hdrH} L ${el.x + el.w} ${el.y + hdrH}" stroke="${col.stroke}" stroke-opacity="0.35" stroke-width="1.2"/>`);
   } else if (el.type === 'card') {
     const hdrH = 32;
-    out.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="12" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
-    out.push(`<path d="M ${el.x} ${el.y + hdrH} L ${el.x + el.w} ${el.y + hdrH}" stroke="${col.stroke}" stroke-opacity="0.45" stroke-width="1.4"/>`);
+    geom.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="12" fill="${fill}" stroke="${col.stroke}" stroke-width="${sw}"${dash}/>`);
+    geom.push(`<path d="M ${el.x} ${el.y + hdrH} L ${el.x + el.w} ${el.y + hdrH}" stroke="${col.stroke}" stroke-opacity="0.45" stroke-width="1.4"/>`);
   } else if (el.type === 'sticky') {
     const st = resolveSticky(el.stickyColor);
-    const op = el.opacity != null && el.opacity < 1 ? ` opacity="${el.opacity.toFixed(2)}"` : '';
-    out.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="10" fill="${st.bg}" stroke="${st.border}" stroke-width="1.4"${op}/>`);
+    geom.push(`<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="10" fill="${st.bg}" stroke="${st.border}" stroke-width="1.4"/>`);
   } else if (el.type === 'pen' && el.points?.length > 1) {
     const d = el.points.map(([px, py], i) => `${i === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${py.toFixed(1)}`).join(' ');
-    out.push(`<path d="${d}" fill="none" stroke="${col.stroke}" stroke-width="${el.strokeWidth || 2.5}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    geom.push(`<path d="${d}" fill="none" stroke="${col.stroke}" stroke-width="${el.strokeWidth || 2.5}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  }
+
+  // Apply background/shape opacity ONLY to shape geometry so text labels always remain 100% crisp
+  if (geom.length) {
+    if (bgOp < 1) out.push(`<g opacity="${bgOp.toFixed(2)}">${geom.join('')}</g>`);
+    else out.push(...geom);
   }
 
   if (el.text && el.type !== 'pen') {
     const lines = String(el.text).split('\n');
-    const tCol = el.type === 'sticky' ? resolveSticky(el.stickyColor).text : dark ? '#f5f5f7' : '#1d1d1f';
+    const tCol = el.type === 'sticky'
+      ? (dark && bgOp < 0.55 ? '#f5f5f7' : resolveSticky(el.stickyColor).text)
+      : dark ? '#f5f5f7' : '#1d1d1f';
     if (el.type === 'frame') {
-      out.push(`<text x="${(el.x + 14).toFixed(1)}" y="${(el.y + 21).toFixed(1)}" text-anchor="start" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" fill="${col.stroke}">${escXml(lines[0])}</text>`);
+      const fs = el.fontSize || 13;
+      out.push(`<text x="${(el.x + 14).toFixed(1)}" y="${(el.y + 21).toFixed(1)}" text-anchor="start" font-family="Inter, sans-serif" font-size="${fs}" font-weight="600" fill="${col.stroke}">${escXml(lines[0])}</text>`);
     } else if (el.type === 'card') {
-      out.push(`<text x="${(el.x + el.w / 2).toFixed(1)}" y="${(el.y + 21).toFixed(1)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="${col.stroke}">${escXml(lines[0])}</text>`);
+      const fs = el.fontSize || 13;
+      const bodyFs = Math.max(10.5, Math.round(fs - 1));
+      out.push(`<text x="${(el.x + el.w / 2).toFixed(1)}" y="${(el.y + 21).toFixed(1)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${fs}" font-weight="600" fill="${col.stroke}">${escXml(lines[0])}</text>`);
       lines.slice(1).forEach((ln, li) => {
-        out.push(`<text x="${(el.x + 12).toFixed(1)}" y="${(el.y + 52 + li * 18).toFixed(1)}" text-anchor="start" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="${tCol}">${escXml(ln)}</text>`);
+        out.push(`<text x="${(el.x + 12).toFixed(1)}" y="${(el.y + 52 + li * Math.round(bodyFs * 1.5)).toFixed(1)}" text-anchor="start" font-family="ui-monospace, SFMono-Regular, monospace" font-size="${bodyFs}" fill="${tCol}">${escXml(ln)}</text>`);
       });
     } else if (el.type === 'actor') {
+      const fs = el.fontSize || 13;
       const baseY = el.y + el.h * 0.74;
       lines.forEach((ln, li) => {
-        out.push(`<text x="${(el.x + el.w / 2).toFixed(1)}" y="${(baseY + li * 16).toFixed(1)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="${li === 0 ? 600 : 400}" fill="${tCol}">${escXml(ln)}</text>`);
+        out.push(`<text x="${(el.x + el.w / 2).toFixed(1)}" y="${(baseY + li * Math.round(fs * 1.3)).toFixed(1)}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${fs}" font-weight="${li === 0 ? 600 : 400}" fill="${tCol}">${escXml(ln)}</text>`);
       });
     } else {
       const cx = el.type === 'sticky' ? el.x + 14 : el.x + (el.w || 120) / 2;
       const anchor = el.type === 'sticky' || el.type === 'text' ? 'start' : 'middle';
       const yOffset = el.type === 'cylinder' ? 8 : el.type === 'cloud' ? 6 : 0;
-      const fs = el.type === 'sticky' ? (el.fontSize || 13) : el.type === 'text' ? 16 : 13.5;
+      const fs = el.fontSize || (el.type === 'sticky' ? 13 : el.type === 'text' ? 16 : 14);
       const lh = Math.round(fs * 1.38);
       const baseY = el.type === 'sticky' ? el.y + 14 + fs : el.type === 'text' ? el.y + 20 : el.y + (el.h || 60) / 2 + yOffset - ((lines.length - 1) * lh) / 2 + 5;
-      const op = el.type === 'sticky' && el.opacity != null && el.opacity < 1 ? ` opacity="${el.opacity.toFixed(2)}"` : '';
       lines.forEach((ln, li) => {
-        out.push(`<text x="${(el.type === 'text' ? el.x : cx).toFixed(1)}" y="${(baseY + li * lh).toFixed(1)}" text-anchor="${anchor}" font-family="Inter, sans-serif" font-size="${fs}" font-weight="${li === 0 ? 600 : 400}" fill="${tCol}"${op}>${escXml(ln)}</text>`);
+        out.push(`<text x="${(el.type === 'text' ? el.x : cx).toFixed(1)}" y="${(baseY + li * lh).toFixed(1)}" text-anchor="${anchor}" font-family="Inter, sans-serif" font-size="${fs}" font-weight="${li === 0 ? 600 : 400}" fill="${tCol}">${escXml(ln)}</text>`);
       });
     }
   }
@@ -886,9 +898,9 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-del-btn" class="wb-mini-pill wb-danger" style="display:none;" title="Delete (Del)">Del</button>
   </div>
 
-  <!-- Contextual Sticky Note Inspector Card (Note Colour, Text Size, Opacity) -->
+  <!-- Contextual Element & Sticky Note Inspector Card (Note Colour, Text Size, Background Opacity) -->
   <div id="wb-sticky-panel" class="wb-sticky-panel hidden">
-    <div class="wb-sp-section">
+    <div id="wb-sp-color-sec" class="wb-sp-section">
       <div class="wb-sp-label">Note colour</div>
       <div id="wb-sticky-swatches" class="wb-sticky-swatches"></div>
     </div>
@@ -896,14 +908,14 @@ function buildWhiteboardHtml() {
       <div class="wb-sp-label">Text size</div>
       <div class="wb-sticky-sizes">
         <button type="button" class="wb-sticky-size-btn" data-wb-sfs="11.5" style="font-size:11px;" title="Small text">A</button>
-        <button type="button" class="wb-sticky-size-btn active" data-wb-sfs="13" style="font-size:13.5px;" title="Medium text">A</button>
-        <button type="button" class="wb-sticky-size-btn" data-wb-sfs="15.5" style="font-size:16px;" title="Large text">A</button>
-        <button type="button" class="wb-sticky-size-btn" data-wb-sfs="19" style="font-size:19px;" title="Extra large text">A</button>
+        <button type="button" class="wb-sticky-size-btn active" data-wb-sfs="14" style="font-size:13.5px;" title="Medium text">A</button>
+        <button type="button" class="wb-sticky-size-btn" data-wb-sfs="17" style="font-size:16.5px;" title="Large text">A</button>
+        <button type="button" class="wb-sticky-size-btn" data-wb-sfs="22" style="font-size:19.5px;" title="Extra large text">A</button>
       </div>
     </div>
-    <div class="wb-sp-section">
-      <div class="wb-sp-label"><span>Opacity</span><strong id="wb-sticky-op-val" class="tabular">100%</strong></div>
-      <input id="wb-sticky-opacity" class="range" type="range" min="25" max="100" step="5" value="100" />
+    <div id="wb-sp-op-sec" class="wb-sp-section">
+      <div class="wb-sp-label"><span id="wb-sp-op-label">Shape opacity</span><strong id="wb-sticky-op-val" class="tabular">100%</strong></div>
+      <input id="wb-sticky-opacity" class="range" type="range" min="15" max="100" step="5" value="100" />
     </div>
   </div>
 
@@ -1001,6 +1013,9 @@ export function initWhiteboardStudio(onSendToLatex) {
   const exportMp4Btn = document.getElementById('wb-export-mp4');
   const simRecBtn = document.getElementById('wb-sim-rec');
   const stickyPanel = document.getElementById('wb-sticky-panel');
+  const spColorSec = document.getElementById('wb-sp-color-sec');
+  const spOpSec = document.getElementById('wb-sp-op-sec');
+  const spOpLabel = document.getElementById('wb-sp-op-label');
   const stickySwatchesHost = document.getElementById('wb-sticky-swatches');
   const stickyOpacityInput = document.getElementById('wb-sticky-opacity');
   const stickyOpacityVal = document.getElementById('wb-sticky-op-val');
@@ -1214,20 +1229,35 @@ export function initWhiteboardStudio(onSendToLatex) {
     syncStickyPanelUi();
   }
 
+  function getInspectorTargets() {
+    return getSelectedElements().filter((e) => e.type === 'sticky' || e.type === 'text' || ALL_SHAPE_TYPES.has(e.type));
+  }
+
   function syncStickyPanelUi() {
-    const selStickies = getSelectedElements().filter((e) => e.type === 'sticky');
-    const showPanel = !state.simActive && (state.tool === 'sticky' || selStickies.length > 0);
+    const targets = getInspectorTargets();
+    const selStickies = targets.filter((e) => e.type === 'sticky');
+    const selShapes = targets.filter((e) => e.type === 'sticky' || ALL_SHAPE_TYPES.has(e.type));
+    const showPanel = !state.simActive && !state.boardLocked && (state.tool === 'sticky' || targets.length > 0);
     stickyPanel.classList.toggle('hidden', !showPanel);
     if (!showPanel) return;
-    const ref = selStickies[0];
-    const activeCol = ref ? (ref.stickyColor || 'yellow') : state.stickyColor;
-    const activeFs = ref ? (ref.fontSize || 13) : state.stickyFontSize;
-    const activeOp = ref ? (ref.opacity ?? 1) : state.stickyOpacity;
+
+    const showStickyColors = state.tool === 'sticky' || selStickies.length > 0;
+    const showOpacity = state.tool === 'sticky' || selShapes.length > 0;
+    spColorSec.style.display = showStickyColors ? '' : 'none';
+    spOpSec.style.display = showOpacity ? '' : 'none';
+    spOpLabel.textContent = showStickyColors && selShapes.every((e) => e.type === 'sticky') ? 'Note opacity' : 'Shape opacity';
+
+    const ref = targets[0];
+    const activeCol = selStickies[0] ? (selStickies[0].stickyColor || 'yellow') : state.stickyColor;
+    const defaultFs = !ref ? state.stickyFontSize : ref.type === 'text' ? 16 : ref.type === 'sticky' ? 13 : 14;
+    const activeFs = ref?.fontSize || defaultFs;
+    const activeOp = selShapes[0] ? (selShapes[0].opacity ?? 1) : state.stickyOpacity;
+
     stickySwatchesHost.querySelectorAll('.wb-sticky-swatch').forEach((b) => {
       b.classList.toggle('active', b.dataset.wbStickyColor === activeCol);
     });
     stickyPanel.querySelectorAll('[data-wb-sfs]').forEach((b) => {
-      b.classList.toggle('active', Math.abs(Number(b.dataset.wbSfs) - activeFs) < 0.2);
+      b.classList.toggle('active', Math.abs(Number(b.dataset.wbSfs) - activeFs) < 1.1);
     });
     const pct = Math.round(activeOp * 100);
     stickyOpacityInput.value = String(pct);
@@ -1466,18 +1496,23 @@ export function initWhiteboardStudio(onSendToLatex) {
 
       ctx.save();
       if (ALL_SHAPE_TYPES.has(el.type)) {
-        if (el.filled && !el.dashed && el.type !== 'frame') {
-          ctx.shadowColor = dark ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.08)';
-          ctx.shadowBlur = 14;
-          ctx.shadowOffsetY = 5;
-        }
+        const simAlpha = simNode && simNode.status === 'dark' ? 0.45 : 1;
+        const bgOp = el.opacity != null ? Math.max(0.15, Math.min(1, el.opacity)) : 1;
         let strokeCol = col.stroke;
         let fillCol = col.fill;
         if (simNode) {
           if (simNode.status === 'down') { strokeCol = '#ef4444'; fillCol = dark ? '#2a1215' : '#fee2e2'; }
           else if (simNode.status === 'overload') { strokeCol = '#ef4444'; }
           else if (simNode.status === 'warn') { strokeCol = '#f59e0b'; }
-          else if (simNode.status === 'dark') { ctx.globalAlpha = 0.45; }
+        }
+
+        // Apply shape opacity ONLY to shape background & outline so label text stays 100% crisp
+        ctx.save();
+        ctx.globalAlpha = simAlpha * bgOp;
+        if (el.filled && !el.dashed && el.type !== 'frame') {
+          ctx.shadowColor = dark ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.08)';
+          ctx.shadowBlur = 14;
+          ctx.shadowOffsetY = 5;
         }
         if (el.dashed) ctx.setLineDash([7, 5]);
         ctx.lineWidth = el.strokeWidth || 2;
@@ -1635,37 +1670,41 @@ export function initWhiteboardStudio(onSendToLatex) {
           ctx.stroke();
           ctx.restore();
         }
+        ctx.restore(); // restore full alpha before drawing crisp label text & sim badge
 
+        ctx.globalAlpha = simAlpha;
         if (el.text && el.id !== editingId) {
           const txtCol = dark ? '#f5f5f7' : '#1d1d1f';
           const subCol = dark ? '#a1a1aa' : '#515154';
           if (el.type === 'frame') {
-            ctx.font = `600 13px ${FONT_UI}`;
+            ctx.font = `600 ${el.fontSize || 13}px ${FONT_UI}`;
             ctx.fillStyle = strokeCol;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             ctx.fillText(String(el.text).split('\n')[0], Math.round(el.x + 14), Math.round(el.y + 16));
           } else if (el.type === 'card') {
             const lines = String(el.text).split('\n');
-            ctx.font = `600 13px ${FONT_UI}`;
+            const hFs = el.fontSize || 13;
+            const bFs = Math.max(10.5, Math.round(hFs - 1));
+            ctx.font = `600 ${hFs}px ${FONT_UI}`;
             ctx.fillStyle = strokeCol;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(lines[0] || 'Entity', Math.round(el.x + el.w / 2), Math.round(el.y + 16));
-            ctx.font = `500 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+            ctx.font = `500 ${bFs}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
             ctx.fillStyle = txtCol;
             ctx.textAlign = 'left';
             lines.slice(1).forEach((ln, li) => {
-              const ly = Math.round(el.y + 48 + li * 18);
+              const ly = Math.round(el.y + 48 + li * Math.round(bFs * 1.5));
               if (ly < el.y + el.h - 6) ctx.fillText(ln, Math.round(el.x + 12), ly);
             });
           } else if (el.type === 'actor') {
-            drawWrappedText(ctx, el.text, el.x - 16, el.y + el.h * 0.64, el.w + 32, el.h * 0.36, 'center', txtCol, 13, true, subCol);
+            drawWrappedText(ctx, el.text, el.x - 16, el.y + el.h * 0.64, el.w + 32, el.h * 0.36, 'center', txtCol, el.fontSize || 13, true, subCol);
           } else if (el.dashed && !el.filled) {
-            drawWrappedText(ctx, el.text, el.x, el.y + 4, el.w, 28, 'center', col.stroke, 13, true, subCol);
+            drawWrappedText(ctx, el.text, el.x, el.y + 4, el.w, 28, 'center', col.stroke, el.fontSize || 13, true, subCol);
           } else {
             const yShift = el.type === 'cylinder' ? 10 : el.type === 'cloud' ? 8 : 0;
-            drawWrappedText(ctx, el.text, el.x, el.y + yShift, el.w, el.h - yShift, 'center', txtCol, 14, true, subCol);
+            drawWrappedText(ctx, el.text, el.x, el.y + yShift, el.w, el.h - yShift, 'center', txtCol, el.fontSize || 14, true, subCol);
           }
         }
 
@@ -1696,7 +1735,9 @@ export function initWhiteboardStudio(onSendToLatex) {
         }
       } else if (el.type === 'sticky') {
         const st = resolveSticky(el.stickyColor);
-        const op = el.opacity != null ? Math.max(0.2, Math.min(1, el.opacity)) : 1;
+        const op = el.opacity != null ? Math.max(0.15, Math.min(1, el.opacity)) : 1;
+        // Apply opacity strictly to sticky paper & folded corner so note text always stays 100% sharp
+        ctx.save();
         ctx.globalAlpha = op;
         ctx.shadowColor = dark ? 'rgba(0,0,0,0.48)' : 'rgba(0,0,0,0.13)';
         ctx.shadowBlur = 16;
@@ -1715,12 +1756,14 @@ export function initWhiteboardStudio(onSendToLatex) {
         ctx.closePath();
         ctx.fillStyle = 'rgba(0,0,0,0.08)';
         ctx.fill();
+        ctx.restore();
         if (el.text && el.id !== editingId) {
-          drawWrappedText(ctx, el.text, el.x, el.y, el.w, el.h, 'left', st.text, el.fontSize || 13, false);
+          const stickyInk = dark && op < 0.55 ? '#f5f5f7' : st.text;
+          drawWrappedText(ctx, el.text, el.x, el.y, el.w, el.h, 'left', stickyInk, el.fontSize || 13, false);
         }
       } else if (el.type === 'text') {
         if (el.text && el.id !== editingId) {
-          drawWrappedText(ctx, el.text, el.x - 10, el.y - 8, el.w || 220, el.h || 32, 'left', col.stroke, 16, true);
+          drawWrappedText(ctx, el.text, el.x - 10, el.y - 8, el.w || 220, el.h || 32, 'left', col.stroke, el.fontSize || 16, true);
         }
       } else if (el.type === 'pen' && el.points?.length > 1) {
         ctx.strokeStyle = col.stroke;
@@ -3119,11 +3162,13 @@ export function initWhiteboardStudio(onSendToLatex) {
 
   stickyPanel.querySelectorAll('[data-wb-sfs]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const fs = Number(btn.dataset.wbSfs) || 13;
-      state.stickyFontSize = fs;
-      const selStickies = getSelectedElements().filter((e) => e.type === 'sticky');
-      if (selStickies.length) {
-        selStickies.forEach((el) => { el.fontSize = fs; });
+      const fs = Number(btn.dataset.wbSfs) || 14;
+      const targets = getInspectorTargets().filter((e) => !e.locked);
+      if (state.tool === 'sticky' || targets.some((e) => e.type === 'sticky')) {
+        state.stickyFontSize = fs;
+      }
+      if (targets.length) {
+        targets.forEach((el) => { el.fontSize = fs; });
         pushHistory();
         render();
       }
@@ -3133,18 +3178,20 @@ export function initWhiteboardStudio(onSendToLatex) {
 
   stickyOpacityInput.addEventListener('input', () => {
     const pct = Number(stickyOpacityInput.value) || 100;
-    const op = Math.max(0.25, Math.min(1, pct / 100));
-    state.stickyOpacity = op;
+    const op = Math.max(0.15, Math.min(1, pct / 100));
+    const targets = getInspectorTargets().filter((e) => !e.locked && (e.type === 'sticky' || ALL_SHAPE_TYPES.has(e.type)));
+    if (state.tool === 'sticky' || targets.some((e) => e.type === 'sticky')) {
+      state.stickyOpacity = op;
+    }
     stickyOpacityVal.textContent = `${pct}%`;
-    const selStickies = getSelectedElements().filter((e) => e.type === 'sticky');
-    if (selStickies.length) {
-      selStickies.forEach((el) => { el.opacity = op; });
+    if (targets.length) {
+      targets.forEach((el) => { el.opacity = op; });
       render();
     }
   });
   stickyOpacityInput.addEventListener('change', () => {
-    const selStickies = getSelectedElements().filter((e) => e.type === 'sticky');
-    if (selStickies.length) pushHistory();
+    const targets = getInspectorTargets().filter((e) => !e.locked && (e.type === 'sticky' || ALL_SHAPE_TYPES.has(e.type)));
+    if (targets.length) pushHistory();
   });
 
   // Tool dock buttons
