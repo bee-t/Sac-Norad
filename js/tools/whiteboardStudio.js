@@ -774,10 +774,14 @@ function buildWhiteboardHtml() {
     <button type="button" id="wb-export-btn" class="wb-label-btn wb-export-trigger" aria-haspopup="menu" aria-expanded="false" title="Export PNG, SVG, .drawio, MP4, LaTeX, or Board JSON">Export ▾</button>
     <span class="wb-sep"></span>
     <button type="button" id="wb-handoff-btn" class="wb-icon-btn" title="Continue on Phone (QR / Private Link)">📱</button>
+    <button type="button" id="wb-zen-btn" class="wb-icon-btn" title="Focus / Zen Mode — Hide Toolbars (Alt+Z)">◐</button>
     <button type="button" id="wb-fs-btn" class="wb-icon-btn" title="Toggle Fullscreen">⛶</button>
     <button type="button" id="wb-clear-btn" class="wb-icon-btn wb-danger" title="Clear Board">✕</button>
     <input id="wb-open-input" type="file" accept="application/json,.json" class="hidden" />
   </div>
+
+  <!-- Minimal floating exit pill visible only in Zen / Focus Mode -->
+  <button type="button" id="wb-zen-exit" class="wb-pill wb-zen-exit hidden" title="Exit Focus Mode (Alt+Z or Esc)">◐ Exit Focus</button>
 
   <!-- Compact Apple-Glass Export Dropdown Menu -->
   <div id="wb-export-menu" class="wb-export-menu hidden" role="menu" aria-label="Export Whiteboard">
@@ -2350,8 +2354,13 @@ export function initWhiteboardStudio(onSendToLatex) {
     ctxMenu.classList.add('hidden');
   }
 
+  let downClientX = 0;
+  let downClientY = 0;
+
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button === 2) return; // Handled by contextmenu
+    downClientX = e.clientX;
+    downClientY = e.clientY;
     if (editingId) commitInlineEditor();
     tplPop.classList.add('hidden');
     shapesPop.classList.add('hidden');
@@ -2696,6 +2705,14 @@ export function initWhiteboardStudio(onSendToLatex) {
       }
       return;
     }
+    // Gently fade floating overlays out of the way while actively drawing or dragging
+    if (!drag._chromeDimmed) {
+      const movedPx = Math.hypot(e.clientX - downClientX, e.clientY - downClientY);
+      if (drag.mode === 'pen' || drag.mode === 'draw' || drag.mode === 'connect' || drag.mode === 'marquee' || movedPx >= 6) {
+        drag._chromeDimmed = true;
+        stage.classList.add('wb-drawing');
+      }
+    }
     if (drag.mode === 'reanchor-start' || drag.mode === 'reanchor-end') {
       const isStart = drag.mode === 'reanchor-start';
       const el = drag.el;
@@ -2936,7 +2953,13 @@ export function initWhiteboardStudio(onSendToLatex) {
     }
   });
 
+  canvas.addEventListener('pointercancel', () => {
+    stage.classList.remove('wb-drawing');
+    drag = null;
+  });
+
   canvas.addEventListener('pointerup', () => {
+    stage.classList.remove('wb-drawing');
     if (!drag) return;
     const d = drag;
     drag = null;
@@ -3772,6 +3795,26 @@ export function initWhiteboardStudio(onSendToLatex) {
   zoomResetBtn.addEventListener('click', () => zoomAroundCenter(1));
   document.getElementById('wb-zoom-fit').addEventListener('click', zoomToFit);
 
+  const zenBtn = document.getElementById('wb-zen-btn');
+  const zenExitBtn = document.getElementById('wb-zen-exit');
+
+  function setZenMode(active) {
+    const next = typeof active === 'boolean' ? active : !stage.classList.contains('wb-zen');
+    stage.classList.toggle('wb-zen', next);
+    zenBtn?.classList.toggle('active', next);
+    zenExitBtn?.classList.toggle('hidden', !next);
+    if (next) {
+      closeExportMenu();
+      shapesPop.classList.add('hidden');
+      hideContextMenu();
+      showToast('Focus Mode — press Alt+Z or Esc to restore toolbars');
+    }
+    requestAnimationFrame(() => resizeCanvas());
+  }
+
+  zenBtn?.addEventListener('click', () => setZenMode());
+  zenExitBtn?.addEventListener('click', () => setZenMode(false));
+
   document.getElementById('wb-fs-btn').addEventListener('click', () => {
     stage.classList.toggle('wb-fullscreen');
     requestAnimationFrame(() => resizeCanvas());
@@ -4373,6 +4416,11 @@ export function initWhiteboardStudio(onSendToLatex) {
       else toggleBoardLock();
       return;
     }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && k === 'z') {
+      e.preventDefault();
+      setZenMode();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); duplicateSelected(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { if (state.selectedIds.size) { e.preventDefault(); deleteSelected(); } return; }
@@ -4390,6 +4438,7 @@ export function initWhiteboardStudio(onSendToLatex) {
       if (!tplPop.classList.contains('hidden')) { tplPop.classList.add('hidden'); return; }
       if (!shapesPop.classList.contains('hidden')) { shapesPop.classList.add('hidden'); return; }
       if (!ctxMenu.classList.contains('hidden')) { hideContextMenu(); return; }
+      if (stage.classList.contains('wb-zen')) { setZenMode(false); return; }
       if (stage.classList.contains('wb-fullscreen')) { stage.classList.remove('wb-fullscreen'); setTimeout(resizeCanvas, 40); return; }
       if (state.selectedIds.size) { clearSelection(); syncSelectionUi(); render(); return; }
     }

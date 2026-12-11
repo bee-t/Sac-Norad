@@ -2784,6 +2784,15 @@ function buildSuites(ctx) {
             win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             assert(exportMenu.classList.contains('hidden'), 'Export dropdown closes cleanly on Escape');
 
+            // 6d. Focus / Zen Mode (Alt+Z & Exit Focus chip)
+            const zenBtn = doc.getElementById('wb-zen-btn');
+            const zenExit = doc.getElementById('wb-zen-exit');
+            assert(Boolean(zenBtn) && Boolean(zenExit), 'Focus / Zen Mode controls mounted');
+            zenBtn.click();
+            assert(doc.getElementById('wb-stage').classList.contains('wb-zen') && !zenExit.classList.contains('hidden'), 'Focus Mode hides surrounding toolbars and shows Exit Focus pill');
+            win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            assert(!doc.getElementById('wb-stage').classList.contains('wb-zen') && zenExit.classList.contains('hidden'), 'Escape exits Focus Mode cleanly');
+
             // 7. Live Simulation 60fps MP4 Video Recording (start -> record frames -> stop & download)
             const mp4Btn = doc.getElementById('wb-export-mp4');
             assert(Boolean(mp4Btn) && Boolean(doc.getElementById('wb-sim-rec')), 'MP4 recording controls mounted');
