@@ -247,7 +247,7 @@ function parseBuildingHeightMeters(tags = {}) {
   return 11.5;
 }
 
-function classifyRoadWidthMeters(tags = {}) {
+function classifyRoadWidthMeters(tags = {}, spanMeters = 1000) {
   if (tags.railway === 'rail' || tags.railway === 'light_rail') return 7;
   const hw = String(tags.highway || '').toLowerCase();
   if (/motorway|trunk/.test(hw)) return 16;
@@ -255,11 +255,15 @@ function classifyRoadWidthMeters(tags = {}) {
   if (/secondary/.test(hw)) return 10.5;
   if (/tertiary/.test(hw)) return 8.5;
   if (/residential|unclassified|living_street/.test(hw)) return 6.5;
-  if (/pedestrian|service/.test(hw)) return 4.8;
+  if (/pedestrian|service/.test(hw)) return 4.6;
+  if (spanMeters <= 1200 && /footway|path|cycleway|track/.test(hw)) return 2.4;
   return 0;
 }
 
-// Fetch OSM buildings, roads & water bodies inside bounds via public Overpass mirrors
+// Fetch OSM buildings, roads & water bodies inside bounds:
+// 1) For city/neighborhood areas (<= 2.2 km), uses OpenStreetMap's fast official core REST API (/api/0.6/map.json)
+//    which avoids Overpass rate limits and returns complete buildings + streets + water in ~1-2s.
+// 2) For larger regions (or dense megacities exceeding OSM's 50k node limit), falls back to Overpass mirrors.
 export async function fetchOsmFeatures(bounds, { includeBuildings = true, includeRoads = true, includeWater = true } = {}) {
   const s = bounds.south.toFixed(6);
   const w = bounds.west.toFixed(6);
@@ -267,53 +271,86 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
   const e = bounds.east.toFixed(6);
   const bbox = `${s},${w},${n},${e}`;
 
-  // Smart area guard: skip dense buildings above 3.6 km span so Overpass returns quickly
+  // Smart area guard: skip dense buildings above 3.6 km span so wide mountain prints stay fast
   const allowBuildings = includeBuildings && bounds.spanMeters <= 3600;
   const majorRoadsOnly = bounds.spanMeters > 4500;
 
-  const clauses = [];
-  if (allowBuildings) {
-    clauses.push(`way["building"](${bbox});`);
-  }
-  if (includeRoads) {
-    if (majorRoadsOnly) {
-      clauses.push(`way["highway"~"^(motorway|trunk|primary|secondary)$"](${bbox});`);
-    } else {
-      clauses.push(`way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|pedestrian|living_street)$"](${bbox});`);
-      clauses.push(`way["railway"~"^(rail|light_rail)$"](${bbox});`);
-    }
-  }
-  if (includeWater) {
-    clauses.push(`way["natural"="water"](${bbox});`);
-    clauses.push(`way["waterway"~"^(river|canal|riverbank)$"](${bbox});`);
-    clauses.push(`way["landuse"="reservoir"](${bbox});`);
+  if (!allowBuildings && !includeRoads && !includeWater) {
+    return { buildings: [], roads: [], waterPolys: [], waterLines: [], skippedBuildingsForScale: includeBuildings && !allowBuildings, warning: '' };
   }
 
-  if (!clauses.length) {
-    return { buildings: [], roads: [], waterPolys: [], waterLines: [], skippedBuildingsForScale: false };
-  }
-
-  const query = `[out:json][timeout:14];(${clauses.join('')});out body geom;`;
   let json = null;
   let lastErr = null;
 
-  for (const endpoint of OVERPASS_ENDPOINTS) {
+  // Path A: Official OpenStreetMap Core API (fast, CORS-enabled, zero Overpass queueing for <= 2.2 km)
+  if (bounds.spanMeters <= 2200) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 11000);
+    const timer = setTimeout(() => ctrl.abort(), 12000);
     try {
-      const resp = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-        body: `data=${encodeURIComponent(query)}`,
+      const osmUrl = `https://api.openstreetmap.org/api/0.6/map.json?bbox=${w},${s},${e},${n}`;
+      const resp = await fetch(osmUrl, {
+        headers: { Accept: 'application/json' },
         signal: ctrl.signal,
       });
       clearTimeout(timer);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      json = await resp.json();
-      break;
+      if (resp.ok) {
+        const parsed = await resp.json();
+        if (parsed && Array.isArray(parsed.elements)) {
+          json = parsed;
+        }
+      } else {
+        lastErr = new Error(`OSM API HTTP ${resp.status}`);
+      }
     } catch (err) {
       clearTimeout(timer);
       lastErr = err;
+    }
+  }
+
+  // Path B: Overpass mirrors for larger regions (> 2.2 km) or if OSM core API hit 50k node cap
+  if (!json) {
+    const clauses = [];
+    if (allowBuildings) {
+      clauses.push(`way["building"](${bbox});`);
+    }
+    if (includeRoads) {
+      if (majorRoadsOnly) {
+        clauses.push(`way["highway"~"^(motorway|trunk|primary|secondary)$"](${bbox});`);
+      } else {
+        clauses.push(`way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|pedestrian|living_street)$"](${bbox});`);
+        clauses.push(`way["railway"~"^(rail|light_rail)$"](${bbox});`);
+      }
+    }
+    if (includeWater) {
+      clauses.push(`way["natural"="water"](${bbox});`);
+      clauses.push(`way["waterway"~"^(river|canal|riverbank)$"](${bbox});`);
+      clauses.push(`way["landuse"="reservoir"](${bbox});`);
+    }
+
+    const query = `[out:json][timeout:14];(${clauses.join('')});out body geom;`;
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 11000);
+      try {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: `data=${encodeURIComponent(query)}`,
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const ct = resp.headers.get('content-type') || '';
+        if (!ct.includes('json')) throw new Error('Non-JSON Overpass response');
+        const parsed = await resp.json();
+        if (parsed && Array.isArray(parsed.elements)) {
+          json = parsed;
+          break;
+        }
+      } catch (err) {
+        clearTimeout(timer);
+        lastErr = err;
+      }
     }
   }
 
@@ -324,8 +361,16 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
       waterPolys: [],
       waterLines: [],
       skippedBuildingsForScale: includeBuildings && !allowBuildings,
-      warning: lastErr ? 'OSM Overpass busy — generated terrain-only model' : '',
+      warning: lastErr ? 'OSM servers busy — generated terrain-only model (try again in a moment)' : '',
     };
+  }
+
+  // Index node coordinates if response came from official OSM /api/0.6/map.json
+  const nodeMap = new Map();
+  for (const el of json.elements) {
+    if (el.type === 'node' && typeof el.lat === 'number' && typeof el.lon === 'number') {
+      nodeMap.set(el.id, el);
+    }
   }
 
   const toNorm = (pt) => [
@@ -339,11 +384,22 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
   const waterLines = [];
 
   for (const el of json.elements) {
-    if (el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
+    if (el.type !== 'way') continue;
     const tags = el.tags || {};
-    const pts = el.geometry.map(toNorm);
+    let rawCoords = null;
+    if (Array.isArray(el.geometry) && el.geometry.length >= 2) {
+      rawCoords = el.geometry;
+    } else if (Array.isArray(el.nodes) && el.nodes.length >= 2 && nodeMap.size) {
+      rawCoords = [];
+      for (const nid of el.nodes) {
+        const nd = nodeMap.get(nid);
+        if (nd) rawCoords.push(nd);
+      }
+    }
+    if (!rawCoords || rawCoords.length < 2) continue;
+    const pts = rawCoords.map(toNorm);
 
-    if (tags.building && pts.length >= 4) {
+    if (allowBuildings && (tags.building || tags['building:part']) && pts.length >= 4) {
       // Remove duplicate closing vertex
       const ring = pts.slice();
       const first = ring[0];
@@ -356,9 +412,9 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
         for (const p of ring) { cx += p[0]; cy += p[1]; }
         cx /= ring.length;
         cy /= ring.length;
-        if (cx >= 0.015 && cx <= 0.985 && cy >= 0.015 && cy <= 0.985) {
+        if (cx >= 0.01 && cx <= 0.99 && cy >= 0.01 && cy <= 0.99) {
           buildings.push({
-            ring: ring.map(([x, y]) => [clamp(x, 0.012, 0.988), clamp(y, 0.012, 0.988)]),
+            ring: ring.map(([x, y]) => [clamp(x, 0.008, 0.992), clamp(y, 0.008, 0.992)]),
             heightM: parseBuildingHeightMeters(tags),
           });
         }
@@ -366,25 +422,27 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
       continue;
     }
 
-    if (tags.natural === 'water' || tags.landuse === 'reservoir' || tags.waterway === 'riverbank') {
+    if (includeWater && (tags.natural === 'water' || tags.landuse === 'reservoir' || tags.waterway === 'riverbank')) {
       if (pts.length >= 4) waterPolys.push(pts);
       continue;
     }
 
-    if (tags.waterway === 'river' || tags.waterway === 'canal') {
-      waterLines.push({ pts, widthM: tags.waterway === 'river' ? 28 : 16 });
+    if (includeWater && (tags.waterway === 'river' || tags.waterway === 'canal' || tags.waterway === 'stream')) {
+      waterLines.push({ pts, widthM: tags.waterway === 'river' ? 26 : tags.waterway === 'canal' ? 16 : 6 });
       continue;
     }
 
-    const rw = classifyRoadWidthMeters(tags);
-    if (rw > 0) {
-      roads.push({ pts, widthM: rw });
+    if (includeRoads) {
+      const rw = classifyRoadWidthMeters(tags, bounds.spanMeters);
+      if (rw > 0) {
+        roads.push({ pts, widthM: rw });
+      }
     }
   }
 
   return {
-    buildings: buildings.slice(0, 1400),
-    roads: roads.slice(0, 1200),
+    buildings: buildings.slice(0, 1600),
+    roads: roads.slice(0, 1400),
     waterPolys: waterPolys.slice(0, 300),
     waterLines: waterLines.slice(0, 300),
     skippedBuildingsForScale: includeBuildings && !allowBuildings,
