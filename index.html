@@ -29,7 +29,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=102" />
+  <link rel="stylesheet" href="./css/styles.css?v=103" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -86,7 +86,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=102"></script>
+  <script type="module" src="./js/app.js?v=103"></script>
 </head>
 <body>
   <!-- Global Frosted Top Navigation -->
@@ -196,6 +196,10 @@
             <button type="button" class="nav-link nav-drop-item" data-route="whiteboard" role="menuitem">
               <span class="nav-drop-title">Whiteboard</span>
               <span class="nav-drop-sub">Infinite canvas, shapes, sticky notes &amp; traffic sim</span>
+            </button>
+            <button type="button" class="nav-link nav-drop-item" data-route="map-3d" role="menuitem">
+              <span class="nav-drop-title">3D Map Print</span>
+              <span class="nav-drop-sub">Terrain, 3D buildings, roads &amp; water → watertight .STL</span>
             </button>
           </div>
         </div>
@@ -635,6 +639,26 @@
               </div>
               <div class="bento-footer">
                 <span>Open Whiteboard</span>
+                <span class="bento-arrow">→</span>
+              </div>
+            </button>
+
+            <button type="button" class="bento-card span-2" data-route="map-3d" data-cat="data-dev">
+              <div>
+                <div class="bento-icon teal">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 18l5-8 4 5 4-7 5 10H3z"/>
+                    <path d="M3 21h18"/>
+                  </svg>
+                </div>
+                <div class="bento-kicker">3D Printing &amp; GIS</div>
+                <h3 class="bento-title">3D Map Print</h3>
+                <p class="bento-desc">
+                  Select any city block or mountain on a map and export a slicer-ready watertight binary .STL with terrain, 3D buildings, roads &amp; water.
+                </p>
+              </div>
+              <div class="bento-footer">
+                <span>Open 3D Map Print</span>
                 <span class="bento-arrow">→</span>
               </div>
             </button>
@@ -2708,6 +2732,20 @@ Upload local photos via \textbf{↑ Up} and include them with \verb|\includegrap
           <p class="tool-subtitle">Infinite local canvas for diagrams, sticky notes &amp; system architecture — simulate live RPS traffic &amp; node failover with zero uploads.</p>
         </div>
         <div id="whiteboard-host"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW: 3D Map Print Studio — Terrain, Buildings, Roads & Water -> STL (#map-3d)
+         ==================================================================== -->
+    <section id="view-map-3d" class="view">
+      <div class="container workspace">
+        <div class="tool-header">
+          <div class="tool-eyebrow teal">3D Printing &amp; GIS</div>
+          <h1 class="tool-title">3D Map Print Studio</h1>
+          <p class="tool-subtitle">Select any city block or mountain region on the map to build a slicer-ready watertight binary .STL with real-world terrain, 3D buildings, raised/engraved roads, and carved water — meshed 100% locally in your browser.</p>
+        </div>
+        <div id="map3d-host"></div>
       </div>
     </section>
 

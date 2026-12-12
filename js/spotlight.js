@@ -706,6 +706,16 @@ const COMMANDS = [
     },
   },
   {
+    id: 'data-map-3d',
+    title: '3D Map Print Studio (Terrain, Buildings & Roads → .STL)',
+    desc: 'Select any city block or mountain on a map and export a slicer-ready watertight binary .STL / .OBJ for 3D printing',
+    kicker: 'Data & Dev',
+    keywords: '3d map print stl terrain elevation buildings roads water osm bambu prusa cura heightmap obj topography',
+    action: (nav) => {
+      nav('map-3d');
+    },
+  },
+  {
     id: 'recipe-safe-id',
     title: 'Recipe: Safe ID Share (Redact → Strip EXIF → Compress <2 MB)',
     desc: 'Step 1: Permanently black out sensitive ID numbers in Redact Studio, then chain straight to Compress Studio',

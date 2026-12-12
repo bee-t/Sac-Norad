@@ -241,7 +241,7 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'All 16 routes switch views, update tab titles, and Privacy Proof modal opens cleanly',
+          name: 'All 17 routes switch views, update tab titles, and Privacy Proof modal opens cleanly',
           fn: () => {
             const routes = [
               'images-to-pdf',
@@ -259,6 +259,8 @@ function buildSuites(ctx) {
               'file-vault',
               'data-studio',
               'dev-studio',
+              'whiteboard',
+              'map-3d',
               'overview',
             ];
             for (const r of routes) {
@@ -326,7 +328,7 @@ function buildSuites(ctx) {
             assert(rail.classList.contains('hidden'), 'Studio rail should be hidden on Overview');
             ctx.doc.querySelector('.nav-link[data-route="pdf-studio"]').click();
             assert(!rail.classList.contains('hidden'), 'Studio rail should appear inside studios');
-            assertEqual(rail.querySelectorAll('.rail-item').length, 16, 'Studio rail should list all 16 studios');
+            assertEqual(rail.querySelectorAll('.rail-item').length, 17, 'Studio rail should list all 17 studios');
             ctx.doc.getElementById('rail-toggle-btn').click();
             assert(rail.classList.contains('expanded'), 'Studio rail should expand on toggle');
             rail.querySelector('.rail-item[data-route="file-vault"]').click();
@@ -2870,6 +2872,44 @@ function buildSuites(ctx) {
             }));
             await pause(40);
             assert(doc.getElementById('data-md-input').value.includes('Handoff Verified'), 'Incoming Markdown handoff loads into editor');
+          },
+        },
+        {
+          name: '3D Map Print Studio (Terrain, Extruded Buildings, Roads & Water -> Watertight Binary .STL)',
+          fn: async () => {
+            const { doc } = ctx;
+            const { buildDemoMapData, buildMap3dMesh, exportBinaryStl, triangulatePolygon } = await import('../tools/map3dEngine.js');
+
+            // 1. Ear-clipping polygon triangulation on concave L-shaped building footprint
+            const lShape = [[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]];
+            const tri = triangulatePolygon(lShape);
+            assertEqual(tri.indices.length, 12, 'Concave 6-vertex L-shape triangulates into exactly 4 triangles (12 indices)');
+
+            // 2. Watertight manifold mesh + Binary STL structural validation
+            const demo = buildDemoMapData(48);
+            const mesh = buildMap3dMesh({
+              terrain: demo.terrain,
+              osm: demo.osm,
+              bounds: demo.bounds,
+              options: { printSizeMm: 120, baseThickMm: 3.5, terrainExag: 1.6, buildingScale: 1.3, includeBuildings: true, roadMode: 'raised', includeWater: true, museumFrame: true },
+            });
+            assert(mesh.stats.buildingCount === 4, `Expected 4 extruded buildings, got ${mesh.stats.buildingCount}`);
+            assert(mesh.stats.triangles > 8000, `Expected dense watertight mesh, got ${mesh.stats.triangles} tris`);
+            const stlBlob = exportBinaryStl(mesh, 'Sac-Norad Test');
+            assertEqual(stlBlob.size, 84 + mesh.stats.triangles * 50, 'Binary STL size matches exact 84 + 50*N manifold spec');
+            const view = new DataView(await stlBlob.arrayBuffer());
+            assertEqual(view.getUint32(80, true), mesh.stats.triangles, 'Binary STL triangle count header matches');
+
+            // 3. Open 3D Map Print Studio view, adjust controls, and download .STL
+            doc.querySelector('.nav-link[data-route="map-3d"]').click();
+            assert(doc.getElementById('view-map-3d').classList.contains('active'), '3D Map Print view activated');
+            assert(Boolean(doc.getElementById('m3d-map-canvas')) && Boolean(doc.getElementById('m3d-gl-canvas')), 'Map picker & 3D preview canvases mounted');
+            doc.getElementById('m3d-opt-frame').click();
+            ctx.dl.clear();
+            doc.getElementById('m3d-dl-stl').click();
+            const stlOut = await ctx.dl.waitForDownload(5000);
+            assert(stlOut.filename.endsWith('.stl'), `Downloaded binary STL (${stlOut.filename})`);
+            assert(stlOut.blob && stlOut.blob.size > 100000, `Exported STL non-empty (${stlOut.blob?.size || 0} B)`);
           },
         },
         {

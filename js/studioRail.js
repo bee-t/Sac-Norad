@@ -46,6 +46,7 @@ const STUDIO_GROUPS = [
       { route: 'data-studio', name: 'Data Studio', icon: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>' },
       { route: 'dev-studio', name: 'Dev Studio', icon: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>' },
       { route: 'whiteboard', name: 'Whiteboard', icon: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M12 18v2"/><path d="M7 13l3-3 2.5 2.5L17 8"/>' },
+      { route: 'map-3d', name: '3D Map Print', icon: '<path d="M3 18l5-8 4 5 4-7 5 10H3z"/><path d="M3 21h18"/>' },
     ],
   },
 ];

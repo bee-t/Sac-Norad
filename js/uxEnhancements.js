@@ -89,6 +89,7 @@ const STUDIO_LABELS = {
   'data-studio': 'Data Studio',
   'dev-studio': 'Dev Studio',
   whiteboard: 'Whiteboard',
+  'map-3d': '3D Map Print',
 };
 
 function isTestSandbox() {
@@ -343,6 +344,7 @@ function initPinnedAndCopyLink() {
       'data-studio': { id: 'data-width-toggle', key: 'sac-norad-latex-fullwidth-v1', cls: 'lx-fullwidth' },
       'dev-studio': { id: 'dev-width-toggle', key: 'sac-norad-dev-fullwidth-v1', cls: 'studio-fullwidth' },
       whiteboard: { id: 'wb-width-toggle', key: 'sac-norad-wb-fullwidth-v1', cls: 'studio-fullwidth' },
+      'map-3d': { id: 'm3d-width-toggle', key: 'sac-norad-m3d-fullwidth-v1', cls: 'studio-fullwidth' },
       'pdf-reader': { id: 'reader-width-toggle', key: 'sac-norad-reader-fullwidth-v1', cls: 'studio-fullwidth' },
     };
     const wideCfg = WIDE_STUDIOS[route];
