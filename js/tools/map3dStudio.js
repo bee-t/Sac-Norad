@@ -60,12 +60,18 @@ function buildStudioHtml() {
 
     <div id="m3d-map-stage" class="m3d-map-stage">
       <canvas id="m3d-map-canvas" class="m3d-map-canvas"></canvas>
+      <div class="m3d-map-layers" role="group" aria-label="Map style">
+        <button type="button" class="m3d-layer-btn active" data-m3d-layer="street">Street</button>
+        <button type="button" class="m3d-layer-btn" data-m3d-layer="topo">Topo</button>
+        <button type="button" class="m3d-layer-btn" data-m3d-layer="sat">Satellite</button>
+      </div>
       <div class="m3d-map-zoom">
         <button type="button" id="m3d-zoom-in" class="m3d-map-zbtn" title="Zoom in">+</button>
         <button type="button" id="m3d-zoom-out" class="m3d-map-zbtn" title="Zoom out">−</button>
       </div>
       <div id="m3d-coords-pill" class="m3d-coords-pill tabular">48.1372° N, 11.5756° E</div>
       <div id="m3d-scale-pill" class="m3d-scale-pill">900 m × 900 m · Terrain + Buildings + Roads + Water</div>
+      <div class="m3d-attrib">© OpenStreetMap · Esri · AWS Terrain</div>
     </div>
 
     <div class="m3d-span-bar">
@@ -527,6 +533,7 @@ export function initMap3dStudio() {
     zoom: MAP_PRESETS[0].zoom,
     spanMeters: MAP_PRESETS[0].spanM,
     placeLabel: MAP_PRESETS[0].name,
+    mapLayer: 'street', // 'street' | 'topo' | 'sat'
     rawData: null,
     mesh: null,
     busy: false,
@@ -554,11 +561,13 @@ export function initMap3dStudio() {
   }
 
   function getTileUrl(z, x, y) {
-    const dark = isDarkTheme();
-    const sub = ['a', 'b', 'c'][(x + y) % 3];
-    return dark
-      ? `https://${sub}.basemaps.cartocdn.com/dark_all/${z}/${x}/${y}.png`
-      : `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`;
+    if (state.mapLayer === 'sat') {
+      return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+    }
+    if (state.mapLayer === 'topo') {
+      return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`;
+    }
+    return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
   }
 
   function drawSlippyMap() {
@@ -582,31 +591,34 @@ export function initMap3dStudio() {
     const startY = Math.floor(centerTile.y - tilesY / 2);
 
     const isTest = window.location.search.includes('testRun=');
+    mctx.save();
+    if (dark && state.mapLayer !== 'sat') {
+      mctx.filter = 'invert(94%) hue-rotate(180deg) brightness(92%) contrast(90%) saturate(85%)';
+    }
     for (let ty = startY; ty <= startY + tilesY; ty++) {
       if (ty < 0 || ty >= maxT) continue;
       for (let tx = startX; tx <= startX + tilesX; tx++) {
         const wrapX = ((tx % maxT) + maxT) % maxT;
         const px = Math.round(W / 2 + (tx - centerTile.x) * 256);
         const py = Math.round(H / 2 + (ty - centerTile.y) * 256);
-        const key = `${dark ? 'd' : 'l'}:${z}/${wrapX}/${ty}`;
+        const key = `${state.mapLayer}:${z}/${wrapX}/${ty}`;
         const cached = tileCache.get(key);
         if (cached && cached.complete && cached.naturalWidth > 0) {
           mctx.drawImage(cached, px, py, 256, 256);
         } else {
-          // Subtle placeholder grid while loading or offline
           mctx.strokeStyle = dark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.06)';
           mctx.strokeRect(px, py, 256, 256);
           if (!cached && !isTest) {
             const img = new Image();
-            img.crossOrigin = 'anonymous';
             img.onload = () => drawSlippyMap();
             img.src = getTileUrl(z, wrapX, ty);
-            if (tileCache.size > 160) tileCache.clear();
+            if (tileCache.size > 180) tileCache.clear();
             tileCache.set(key, img);
           }
         }
       }
     }
+    mctx.restore();
 
     // Draw exact selection box matching boundsFromCenter(lat, lon, spanMeters)
     const bounds = boundsFromCenter(state.lat, state.lon, state.spanMeters);
@@ -697,6 +709,14 @@ export function initMap3dStudio() {
   }, { passive: false });
   document.getElementById('m3d-zoom-in').addEventListener('click', () => adjustZoom(1));
   document.getElementById('m3d-zoom-out').addEventListener('click', () => adjustZoom(-1));
+
+  host.querySelectorAll('[data-m3d-layer]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.mapLayer = btn.dataset.m3dLayer || 'street';
+      host.querySelectorAll('[data-m3d-layer]').forEach((b) => b.classList.toggle('active', b === btn));
+      drawSlippyMap();
+    });
+  });
 
   // Auto-fit map zoom nicely to match spanMeters when user drags Area Size slider
   function idealZoomForSpan(spanM) {

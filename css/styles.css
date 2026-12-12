@@ -8591,12 +8591,59 @@ body.lx-resizing * {
 
 .m3d-map-zoom {
   position: absolute;
-  top: 12px;
+  top: 52px;
   right: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   z-index: 5;
+}
+
+.m3d-map-layers {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.m3d-layer-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.m3d-layer-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.m3d-attrib {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  z-index: 5;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+  padding: 2px 7px;
+  border-radius: 999px;
+  pointer-events: none;
 }
 
 .m3d-map-zbtn {
