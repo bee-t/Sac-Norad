@@ -247,6 +247,27 @@ function parseBuildingHeightMeters(tags = {}) {
   return 11.5;
 }
 
+function parseRoofSpec(tags = {}, totalHeightM = 11.5) {
+  const rs = String(tags['roof:shape'] || '').toLowerCase();
+  const btype = String(tags.building || '').toLowerCase();
+  let shape = 'flat';
+  if (/pyramidal|cone|spire/.test(rs) || (!rs && /church|cathedral|tower|chapel/.test(btype))) {
+    shape = 'pyramidal';
+  } else if (/dome|onion|round/.test(rs)) {
+    shape = 'dome';
+  } else if (/gabled|hipped|pitched|saltbox/.test(rs)) {
+    shape = 'gabled';
+  }
+  const rawRh = parseFloat(String(tags['roof:height'] || '').replace(',', '.'));
+  const roofH = Number.isFinite(rawRh) && rawRh > 0.5
+    ? clamp(rawRh, 0.8, totalHeightM * 0.55)
+    : shape === 'pyramidal' ? clamp(totalHeightM * 0.34, 2.2, 16)
+    : shape === 'dome' ? clamp(totalHeightM * 0.28, 2.0, 12)
+    : shape === 'gabled' ? clamp(totalHeightM * 0.24, 1.8, 7)
+    : 0;
+  return { roofShape: shape, roofHeightM: roofH };
+}
+
 function classifyRoadWidthMeters(tags = {}, spanMeters = 1000) {
   if (tags.railway === 'rail' || tags.railway === 'light_rail') return 7;
   const hw = String(tags.highway || '').toLowerCase();
@@ -406,17 +427,18 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
       const last = ring[ring.length - 1];
       if (Math.hypot(first[0] - last[0], first[1] - last[1]) < 1e-6) ring.pop();
       if (ring.length >= 3) {
-        // Keep buildings whose centroid falls inside the selection crop (with tiny edge clearance)
-        let cx = 0;
-        let cy = 0;
-        for (const p of ring) { cx += p[0]; cy += p[1]; }
-        cx /= ring.length;
-        cy /= ring.length;
-        if (cx >= 0.01 && cx <= 0.99 && cy >= 0.01 && cy <= 0.99) {
-          buildings.push({
-            ring: ring.map(([x, y]) => [clamp(x, 0.008, 0.992), clamp(y, 0.008, 0.992)]),
-            heightM: parseBuildingHeightMeters(tags),
-          });
+        // Keep any building whose bounding box intersects the [0..1] crop (exact Sutherland-Hodgman clipping happens during mesh build!)
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of ring) {
+          if (p[0] < minX) minX = p[0];
+          if (p[0] > maxX) maxX = p[0];
+          if (p[1] < minY) minY = p[1];
+          if (p[1] > maxY) maxY = p[1];
+        }
+        if (maxX > 0.002 && minX < 0.998 && maxY > 0.002 && minY < 0.998) {
+          const heightM = parseBuildingHeightMeters(tags);
+          const { roofShape, roofHeightM } = parseRoofSpec(tags, heightM);
+          buildings.push({ ring, heightM, roofShape, roofHeightM });
         }
       }
       continue;
@@ -468,10 +490,10 @@ export function buildDemoMapData(gridSize = 96) {
     }
   }
   const buildings = [
-    { ring: [[0.42, 0.42], [0.54, 0.42], [0.54, 0.52], [0.42, 0.52]], heightM: 32 },
-    { ring: [[0.58, 0.40], [0.68, 0.40], [0.68, 0.54], [0.58, 0.54]], heightM: 48 },
-    { ring: [[0.44, 0.58], [0.56, 0.58], [0.56, 0.68], [0.44, 0.68]], heightM: 20 },
-    { ring: [[0.62, 0.60], [0.74, 0.60], [0.74, 0.70], [0.62, 0.70]], heightM: 26 },
+    { ring: [[0.42, 0.42], [0.54, 0.42], [0.54, 0.52], [0.42, 0.52]], heightM: 32, roofShape: 'gabled', roofHeightM: 6 },
+    { ring: [[0.58, 0.40], [0.68, 0.40], [0.68, 0.54], [0.58, 0.54]], heightM: 48, roofShape: 'pyramidal', roofHeightM: 12 },
+    { ring: [[0.44, 0.58], [0.56, 0.58], [0.56, 0.68], [0.44, 0.68]], heightM: 20, roofShape: 'flat', roofHeightM: 0 },
+    { ring: [[0.62, 0.60], [0.74, 0.60], [0.74, 0.70], [0.62, 0.70]], heightM: 26, roofShape: 'dome', roofHeightM: 7 },
   ];
   const roads = [
     { pts: [[0.05, 0.55], [0.95, 0.55]], widthM: 14 },
@@ -574,6 +596,114 @@ export function triangulatePolygon(rawRing) {
   return { pts, indices: triangles };
 }
 
+// =========================================================================
+// Tile Shape Geometry & Sutherland-Hodgman Convex Polygon Clipping
+// =========================================================================
+export function getTileClipPolygon(shape, printSizeMm, insetMm = 0) {
+  const S = printSizeMm;
+  const cx = S / 2;
+  const cy = S / 2;
+  const r = Math.max(4, S / 2 - insetMm);
+  if (shape === 'circle') {
+    const segs = 72;
+    const poly = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      poly.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+    return poly;
+  }
+  if (shape === 'hexagon') {
+    const poly = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2; // flat-top / symmetric 6-gon
+      poly.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+    return poly;
+  }
+  const m = clamp(insetMm, 0, S * 0.25);
+  return [[m, m], [S - m, m], [S - m, S - m], [m, S - m]];
+}
+
+// Exact perimeter vertices for polar terrain mesh (72 sectors -> smooth circle OR exact 6-corner hexagon)
+function getPolarPerimeter(shape, printSizeMm) {
+  const S = printSizeMm;
+  const cx = S / 2;
+  const cy = S / 2;
+  const R = S / 2;
+  const out = [];
+  if (shape === 'hexagon') {
+    const verts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      verts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]);
+    }
+    const sub = 14; // 6 * 14 = 84 perimeter segments hitting all 6 hex corners exactly
+    for (let i = 0; i < 6; i++) {
+      const a = verts[i];
+      const b = verts[(i + 1) % 6];
+      for (let k = 0; k < sub; k++) {
+        const t = k / sub;
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+    }
+    return out;
+  }
+  const segs = 84;
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    out.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]);
+  }
+  return out;
+}
+
+// Sutherland-Hodgman polygon clipper (subject against CCW convex clipPoly)
+export function clipPolygonConvex(subjectPoly, clipPoly) {
+  if (!subjectPoly || subjectPoly.length < 3 || !clipPoly || clipPoly.length < 3) return [];
+  let output = subjectPoly.slice();
+  if (polygonSignedArea(output) < 0) output.reverse();
+
+  const isInside = (p, a, b) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= -1e-7;
+  const intersect = (p1, p2, a, b) => {
+    const dx1 = p2[0] - p1[0], dy1 = p2[1] - p1[1];
+    const dx2 = b[0] - a[0], dy2 = b[1] - a[1];
+    const denom = dx1 * dy2 - dy1 * dx2;
+    if (Math.abs(denom) < 1e-10) return p2;
+    const t = ((a[0] - p1[0]) * dy2 - (a[1] - p1[1]) * dx2) / denom;
+    return [p1[0] + t * dx1, p1[1] + t * dy1];
+  };
+
+  for (let i = 0; i < clipPoly.length; i++) {
+    const a = clipPoly[i];
+    const b = clipPoly[(i + 1) % clipPoly.length];
+    const input = output;
+    output = [];
+    if (!input.length) break;
+    let s = input[input.length - 1];
+    for (const e of input) {
+      const eIn = isInside(e, a, b);
+      const sIn = isInside(s, a, b);
+      if (eIn) {
+        if (!sIn) output.push(intersect(s, e, a, b));
+        output.push(e);
+      } else if (sIn) {
+        output.push(intersect(s, e, a, b));
+      }
+      s = e;
+    }
+  }
+  return output;
+}
+
+function pointInConvexPoly(px, py, poly) {
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    if ((b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]) < -1e-6) return false;
+  }
+  return true;
+}
+
 // Rasterize roads & water polygons onto exact N x N masks aligned with terrain grid
 function buildSurfaceFeatureMasks(gridSize, spanMeters, osm, { includeRoads, includeWater }) {
   const roadMask = new Uint8Array(gridSize * gridSize);
@@ -652,6 +782,7 @@ function buildSurfaceFeatureMasks(gridSize, spanMeters, osm, { includeRoads, inc
 // =========================================================================
 export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
   const N = terrain.gridSize;
+  const shape = options.shape === 'circle' || options.shape === 'hexagon' ? options.shape : 'square';
   const printSizeMm = clamp(Number(options.printSizeMm) || 120, 40, 240);
   const baseThickMm = clamp(Number(options.baseThickMm) || 3.5, 1.5, 15);
   const terrainExag = clamp(Number(options.terrainExag) || 1.6, 0, 6);
@@ -675,9 +806,7 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
   const maxElev = terrain.maxElev;
   const elevSpan = Math.max(0.01, maxElev - minElev);
 
-  // If flat city terrain with natural span < 8m, keep subtle natural slope without blowing up noise
   const rawMaxReliefMm = elevSpan * mmPerMeter * terrainExag;
-  // Cap extreme mountain spikes so print height stays reasonable while preserving dramatic peaks
   const reliefScale = rawMaxReliefMm > printSizeMm * 0.55
     ? (printSizeMm * 0.55) / elevSpan
     : mmPerMeter * terrainExag;
@@ -699,7 +828,7 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
       } else if (rVal > 0.2 && roadDeltaMm !== 0) {
         z += roadDeltaMm * rVal;
       }
-      if (museumFrame && (row === 0 || row === N - 1 || col === 0 || col === N - 1 || row === 1 || row === N - 2 || col === 1 || col === N - 2)) {
+      if (shape === 'square' && museumFrame && (row === 0 || row === N - 1 || col === 0 || col === N - 1 || row === 1 || row === N - 2 || col === 1 || col === N - 2)) {
         z += 1.4;
       }
       z = Math.max(1.2, z);
@@ -708,7 +837,7 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
     }
   }
 
-  // Helper to sample physical Z at normalized (u: 0..1 west->east, v: 0..1 north->south)
+  // Helper to sample physical Z & feature masks at normalized (u: 0..1 west->east, v: 0..1 north->south)
   const sampleZ = (u, v) => {
     const fx = clamp(u, 0, 1) * (N - 1);
     const fy = clamp(v, 0, 1) * (N - 1);
@@ -725,187 +854,380 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
     return (z00 * (1 - tx) + z10 * tx) * (1 - ty) + (z01 * (1 - tx) + z11 * tx) * ty;
   };
 
-  // Pre-calculate exact building geometry so we can allocate a single tight Float32Array
+  const sampleMask = (mask, u, v) => {
+    const ix = clamp(Math.round(u * (N - 1)), 0, N - 1);
+    const iy = clamp(Math.round(v * (N - 1)), 0, N - 1);
+    return mask[iy * N + ix];
+  };
+
+  // Exact convex clipping boundary for flush architectural section-cuts
+  const tileClipPoly = getTileClipPolygon(shape, printSizeMm, museumFrame ? 1.8 : 0.15);
+
+  // Pre-calculate clipped 3D building prisms + iconic roofs (pyramidal / dome / gabled / flat)
   const buildingPrisms = [];
-  let buildingTriCount = 0;
   if (includeBuildings && osm?.buildings?.length) {
     for (const b of osm.buildings) {
-      // Convert normalized (u, v) -> physical mm (x: 0..printSizeMm, y: 0..printSizeMm where +Y = north)
       const physRing = b.ring.map(([u, v]) => [u * printSizeMm, (1 - v) * printSizeMm]);
-      const { pts, indices } = triangulatePolygon(physRing);
+      const clipped = clipPolygonConvex(physRing, tileClipPoly);
+      if (clipped.length < 3) continue;
+      if (Math.abs(polygonSignedArea(clipped)) < 0.25) continue; // skip microscopic clipped slivers (<0.25 mm^2)
+      const { pts, indices } = triangulatePolygon(clipped);
       if (pts.length < 3 || indices.length < 3) continue;
 
       let minTerZ = Infinity;
       let sumTerZ = 0;
+      let cx = 0;
+      let cy = 0;
       for (const [px, py] of pts) {
         const tz = sampleZ(px / printSizeMm, 1 - py / printSizeMm);
         if (tz < minTerZ) minTerZ = tz;
         sumTerZ += tz;
+        cx += px;
+        cy += py;
       }
+      cx /= pts.length;
+      cy /= pts.length;
       const avgTerZ = sumTerZ / pts.length;
       const bHeightMm = Math.max(0.85, b.heightM * mmPerMeter * buildingScale);
-      const bottomZ = Math.max(0.4, minTerZ - 1.0); // Embed firmly into sloped terrain (zero floating buildings!)
+      const bottomZ = Math.max(0.4, minTerZ - 1.0);
       const topZ = avgTerZ + bHeightMm;
+      const roofShape = b.roofShape || 'flat';
+      const roofH = roofShape !== 'flat' && b.roofHeightM > 0
+        ? clamp(b.roofHeightM * mmPerMeter * buildingScale, 0.5, bHeightMm * 0.55)
+        : 0;
+      const eaveZ = roofH > 0 ? Math.max(avgTerZ + 0.5, topZ - roofH) : topZ;
       if (topZ > maxZ) maxZ = topZ;
 
-      const capTris = indices.length / 3;
-      const wallTris = pts.length * 2;
-      buildingTriCount += capTris * 2 + wallTris;
-      buildingPrisms.push({ pts, indices, bottomZ, topZ });
+      buildingPrisms.push({ pts, indices, bottomZ, eaveZ, topZ, roofShape, cx, cy });
     }
   }
 
-  // Exact triangle count for closed terrain manifold:
-  // Top: 2*(N-1)*(N-1) | Bottom: 2*(N-1)*(N-1) (or 2 huge triangles? Better: edge-matched 4 walls + 2 bottom tris = watertight!)
-  // Actually matching perimeter vertices on walls + fan/grid bottom:
-  // Top = 2*(N-1)*(N-1), 4 Walls = 4 * 2 * (N-1), Bottom = 2*(N-1)*(N-1) -> 100% shared-edge manifold!
-  const terrainTopTris = 2 * (N - 1) * (N - 1);
-  const wallTris = 8 * (N - 1);
-  const bottomTris = 2 * (N - 1) * (N - 1);
-  const totalTris = terrainTopTris + wallTris + bottomTris + buildingTriCount;
-
-  const positions = new Float32Array(totalTris * 9);
-  const normals = new Float32Array(totalTris * 9);
-  const colors = new Float32Array(totalTris * 9); // per-vertex RGB tint for Topo / Feature preview mode
-  let ptr = 0;
-
-  const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz, cr, cg, cb) => {
-    const ux = bx - ax, uy = by - ay, uz = bz - az;
-    const vx = cx - ax, vy = cy - ay, vz = cz - az;
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    nx /= len; ny /= len; nz /= len;
-
-    positions[ptr] = ax; positions[ptr + 1] = ay; positions[ptr + 2] = az;
-    positions[ptr + 3] = bx; positions[ptr + 4] = by; positions[ptr + 5] = bz;
-    positions[ptr + 6] = cx; positions[ptr + 7] = cy; positions[ptr + 8] = cz;
-
-    normals[ptr] = nx; normals[ptr + 1] = ny; normals[ptr + 2] = nz;
-    normals[ptr + 3] = nx; normals[ptr + 4] = ny; normals[ptr + 5] = nz;
-    normals[ptr + 6] = nx; normals[ptr + 7] = ny; normals[ptr + 8] = nz;
-
-    colors[ptr] = cr; colors[ptr + 1] = cg; colors[ptr + 2] = cb;
-    colors[ptr + 3] = cr; colors[ptr + 4] = cg; colors[ptr + 5] = cb;
-    colors[ptr + 6] = cr; colors[ptr + 7] = cg; colors[ptr + 8] = cb;
-    ptr += 9;
+  // Dynamic array builder for clean multi-layer packing (terrain, buildings, optional AMS water & road solids)
+  const makeLayerBuilder = () => {
+    const pos = [];
+    const norm = [];
+    const col = [];
+    return {
+      pos,
+      norm,
+      col,
+      pushTri(ax, ay, az, bx, by, bz, cx, cy, cz, cr, cg, cb) {
+        const ux = bx - ax, uy = by - ay, uz = bz - az;
+        const vx = cx - ax, vy = cy - ay, vz = cz - az;
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+        pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+        norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+        col.push(cr, cg, cb, cr, cg, cb, cr, cg, cb);
+      },
+    };
   };
 
-  const stepMm = printSizeMm / (N - 1);
-  const xAt = (c) => c * stepMm;
-  const yAt = (r) => (N - 1 - r) * stepMm; // row 0 = north (+Y = printSizeMm), row N-1 = south (Y = 0)
+  const terrainBuf = makeLayerBuilder();
+  const buildingBuf = makeLayerBuilder();
+  const waterLayerBuf = makeLayerBuilder();
+  const roadLayerBuf = makeLayerBuilder();
 
-  const cellTint = (r, c) => {
-    const idx = r * N + c;
-    if (waterMask[idx] > 40) return [0.22, 0.56, 0.88]; // Water blue
-    if (roadMask[idx] > 50 && roadMode !== 'off') return [0.76, 0.77, 0.80]; // Road light slate
-    const hNorm = clamp((zGrid[idx] - baseLiftMm) / Math.max(1, maxZ - baseLiftMm), 0, 1);
-    return [0.34 + hNorm * 0.52, 0.56 + hNorm * 0.34, 0.38 + hNorm * 0.48]; // Topo green -> alpine snow
+  const tintAtNorm = (u, v, zVal) => {
+    if (sampleMask(waterMask, u, v) > 40) return [0.22, 0.56, 0.88];
+    if (sampleMask(roadMask, u, v) > 50 && roadMode !== 'off') return [0.76, 0.77, 0.80];
+    const hNorm = clamp((zVal - baseLiftMm) / Math.max(1, maxZ - baseLiftMm), 0, 1);
+    return [0.34 + hNorm * 0.52, 0.56 + hNorm * 0.34, 0.38 + hNorm * 0.48];
   };
 
-  // 1. Terrain Top Surface (CCW looking down from +Z)
-  for (let r = 0; r < N - 1; r++) {
-    const y0 = yAt(r);
-    const y1 = yAt(r + 1);
+  // =========================================================================
+  // 1. Watertight Terrain Manifold (Square Grid OR Polar Circle/Hexagon)
+  // =========================================================================
+  if (shape === 'square') {
+    const stepMm = printSizeMm / (N - 1);
+    const xAt = (c) => c * stepMm;
+    const yAt = (r) => (N - 1 - r) * stepMm;
+
+    for (let r = 0; r < N - 1; r++) {
+      const y0 = yAt(r), y1 = yAt(r + 1);
+      for (let c = 0; c < N - 1; c++) {
+        const x0 = xAt(c), x1 = xAt(c + 1);
+        const z00 = zGrid[r * N + c];
+        const z10 = zGrid[r * N + (c + 1)];
+        const z01 = zGrid[(r + 1) * N + c];
+        const z11 = zGrid[(r + 1) * N + (c + 1)];
+        const [tr, tg, tb] = tintAtNorm(c / (N - 1), r / (N - 1), z00);
+        terrainBuf.pushTri(x0, y0, z00, x0, y1, z01, x1, y1, z11, tr, tg, tb);
+        terrainBuf.pushTri(x0, y0, z00, x1, y1, z11, x1, y0, z10, tr, tg, tb);
+        // Bottom baseplate (z = 0, -Z normal)
+        terrainBuf.pushTri(x0, y0, 0, x1, y1, 0, x0, y1, 0, 0.48, 0.50, 0.54);
+        terrainBuf.pushTri(x0, y0, 0, x1, y0, 0, x1, y1, 0, 0.48, 0.50, 0.54);
+      }
+    }
+    // Four vertical walls
     for (let c = 0; c < N - 1; c++) {
-      const x0 = xAt(c);
-      const x1 = xAt(c + 1);
-      const z00 = zGrid[r * N + c];
-      const z10 = zGrid[r * N + (c + 1)];
-      const z01 = zGrid[(r + 1) * N + c];
-      const z11 = zGrid[(r + 1) * N + (c + 1)];
-      const [tr, tg, tb] = cellTint(r, c);
-      // (x0, y0) is NW, (x1, y0) is NE, (x0, y1) is SW, (x1, y1) is SE -> y0 > y1
-      pushTri(x0, y0, z00, x0, y1, z01, x1, y1, z11, tr, tg, tb);
-      pushTri(x0, y0, z00, x1, y1, z11, x1, y0, z10, tr, tg, tb);
+      const x0 = xAt(c), x1 = xAt(c + 1);
+      // North (+Y)
+      terrainBuf.pushTri(x0, printSizeMm, zGrid[c], x1, printSizeMm, zGrid[c + 1], x1, printSizeMm, 0, 0.52, 0.54, 0.58);
+      terrainBuf.pushTri(x0, printSizeMm, zGrid[c], x1, printSizeMm, 0, x0, printSizeMm, 0, 0.52, 0.54, 0.58);
+      // South (-Y)
+      const s0 = zGrid[(N - 1) * N + c], s1 = zGrid[(N - 1) * N + c + 1];
+      terrainBuf.pushTri(x0, 0, s0, x1, 0, 0, x1, 0, s1, 0.52, 0.54, 0.58);
+      terrainBuf.pushTri(x0, 0, s0, x0, 0, 0, x1, 0, 0, 0.52, 0.54, 0.58);
+    }
+    for (let r = 0; r < N - 1; r++) {
+      const y0 = yAt(r), y1 = yAt(r + 1);
+      // West (-X)
+      const w0 = zGrid[r * N], w1 = zGrid[(r + 1) * N];
+      terrainBuf.pushTri(0, y0, w0, 0, y1, 0, 0, y1, w1, 0.50, 0.52, 0.56);
+      terrainBuf.pushTri(0, y0, w0, 0, y0, 0, 0, y1, 0, 0.50, 0.52, 0.56);
+      // East (+X)
+      const e0 = zGrid[r * N + (N - 1)], e1 = zGrid[(r + 1) * N + (N - 1)];
+      terrainBuf.pushTri(printSizeMm, y0, e0, printSizeMm, y1, e1, printSizeMm, y1, 0, 0.50, 0.52, 0.56);
+      terrainBuf.pushTri(printSizeMm, y0, e0, printSizeMm, y1, 0, printSizeMm, y0, 0, 0.50, 0.52, 0.56);
+    }
+  } else {
+    // Polar Radial Watertight Manifold for smooth Circle Coaster or razor-sharp 6-corner Hexagon!
+    const perim = getPolarPerimeter(shape, printSizeMm);
+    const S = perim.length;
+    const rings = clamp(Math.round(N * 0.45), 24, 72);
+    const cx = printSizeMm / 2;
+    const cy = printSizeMm / 2;
+    const zCenter = sampleZ(0.5, 0.5);
+
+    const ringPts = [];
+    for (let r = 1; r <= rings; r++) {
+      const frac = r / rings;
+      const isRim = museumFrame && r >= rings - 1;
+      const row = new Array(S);
+      for (let s = 0; s < S; s++) {
+        const px = cx + (perim[s][0] - cx) * frac;
+        const py = cy + (perim[s][1] - cy) * frac;
+        const u = px / printSizeMm;
+        const v = 1 - py / printSizeMm;
+        let pz = sampleZ(u, v);
+        if (isRim) pz += 1.4;
+        row[s] = [px, py, pz, u, v];
+      }
+      ringPts.push(row);
+    }
+
+    // Center fan (top +Z, bottom -Z)
+    const r0 = ringPts[0];
+    for (let s = 0; s < S; s++) {
+      const a = r0[s];
+      const b = r0[(s + 1) % S];
+      const [tr, tg, tb] = tintAtNorm(a[3], a[4], a[2]);
+      terrainBuf.pushTri(cx, cy, zCenter, a[0], a[1], a[2], b[0], b[1], b[2], tr, tg, tb);
+      terrainBuf.pushTri(cx, cy, 0, b[0], b[1], 0, a[0], a[1], 0, 0.48, 0.50, 0.54);
+    }
+
+    // Concentric rings (top +Z, bottom -Z)
+    for (let r = 0; r < rings - 1; r++) {
+      const inner = ringPts[r];
+      const outer = ringPts[r + 1];
+      for (let s = 0; s < S; s++) {
+        const sNext = (s + 1) % S;
+        const i0 = inner[s], i1 = inner[sNext];
+        const o0 = outer[s], o1 = outer[sNext];
+        const [tr, tg, tb] = tintAtNorm(o0[3], o0[4], o0[2]);
+        terrainBuf.pushTri(i0[0], i0[1], i0[2], o0[0], o0[1], o0[2], o1[0], o1[1], o1[2], tr, tg, tb);
+        terrainBuf.pushTri(i0[0], i0[1], i0[2], o1[0], o1[1], o1[2], i1[0], i1[1], i1[2], tr, tg, tb);
+        // Bottom cap (-Z)
+        terrainBuf.pushTri(i0[0], i0[1], 0, o1[0], o1[1], 0, o0[0], o0[1], 0, 0.48, 0.50, 0.54);
+        terrainBuf.pushTri(i0[0], i0[1], 0, i1[0], i1[1], 0, o1[0], o1[1], 0, 0.48, 0.50, 0.54);
+      }
+    }
+
+    // Outer perimeter vertical skirt (outward normals)
+    const outer = ringPts[rings - 1];
+    for (let s = 0; s < S; s++) {
+      const a = outer[s];
+      const b = outer[(s + 1) % S];
+      terrainBuf.pushTri(a[0], a[1], 0, b[0], b[1], 0, b[0], b[1], b[2], 0.52, 0.54, 0.58);
+      terrainBuf.pushTri(a[0], a[1], 0, b[0], b[1], b[2], a[0], a[1], a[2], 0.52, 0.54, 0.58);
     }
   }
 
-  // 2. Terrain Bottom Baseplate (z = 0, outward normal = -Z)
-  for (let r = 0; r < N - 1; r++) {
-    const y0 = yAt(r);
-    const y1 = yAt(r + 1);
-    for (let c = 0; c < N - 1; c++) {
-      const x0 = xAt(c);
-      const x1 = xAt(c + 1);
-      pushTri(x0, y0, 0, x1, y1, 0, x0, y1, 0, 0.48, 0.50, 0.54);
-      pushTri(x0, y0, 0, x1, y0, 0, x1, y1, 0, 0.48, 0.50, 0.54);
-    }
-  }
-
-  // 3. Four Vertical Perimeter Walls (strictly outward normals)
-  // North edge (r = 0, y = printSizeMm, outward = +Y)
-  for (let c = 0; c < N - 1; c++) {
-    const x0 = xAt(c), x1 = xAt(c + 1), y = yAt(0);
-    const z0 = zGrid[c], z1 = zGrid[c + 1];
-    pushTri(x0, y, z0, x1, y, z1, x1, y, 0, 0.52, 0.54, 0.58);
-    pushTri(x0, y, z0, x1, y, 0, x0, y, 0, 0.52, 0.54, 0.58);
-  }
-  // South edge (r = N-1, y = 0, outward = -Y)
-  for (let c = 0; c < N - 1; c++) {
-    const x0 = xAt(c), x1 = xAt(c + 1), y = yAt(N - 1);
-    const z0 = zGrid[(N - 1) * N + c], z1 = zGrid[(N - 1) * N + c + 1];
-    pushTri(x0, y, z0, x1, y, 0, x1, y, z1, 0.52, 0.54, 0.58);
-    pushTri(x0, y, z0, x0, y, 0, x1, y, 0, 0.52, 0.54, 0.58);
-  }
-  // West edge (c = 0, x = 0, outward = -X)
-  for (let r = 0; r < N - 1; r++) {
-    const y0 = yAt(r), y1 = yAt(r + 1), x = 0;
-    const z0 = zGrid[r * N], z1 = zGrid[(r + 1) * N];
-    pushTri(x, y0, z0, x, y1, 0, x, y1, z1, 0.50, 0.52, 0.56);
-    pushTri(x, y0, z0, x, y0, 0, x, y1, 0, 0.50, 0.52, 0.56);
-  }
-  // East edge (c = N-1, x = printSizeMm, outward = +X)
-  for (let r = 0; r < N - 1; r++) {
-    const y0 = yAt(r), y1 = yAt(r + 1), x = printSizeMm;
-    const z0 = zGrid[r * N + (N - 1)], z1 = zGrid[(r + 1) * N + (N - 1)];
-    pushTri(x, y0, z0, x, y1, z1, x, y1, 0, 0.50, 0.52, 0.56);
-    pushTri(x, y0, z0, x, y1, 0, x, y0, 0, 0.50, 0.52, 0.56);
-  }
-
-  // 4. Watertight Extruded 3D Vector Buildings (CCW roof + outward walls + CW bottom cap)
+  // =========================================================================
+  // 2. Watertight Extruded 3D Vector Buildings + Iconic Roofs (Flush Clipped!)
+  // =========================================================================
   for (const bp of buildingPrisms) {
-    const { pts, indices, bottomZ, topZ } = bp;
-    const br = 0.92, bg = 0.89, bb = 0.84; // Architectural limestone/ivory tint for Topo mode
-    // Roof cap (+Z)
-    for (let i = 0; i < indices.length; i += 3) {
-      const a = pts[indices[i]], b = pts[indices[i + 1]], c = pts[indices[i + 2]];
-      pushTri(a[0], a[1], topZ, b[0], b[1], topZ, c[0], c[1], topZ, br, bg, bb);
-    }
+    const { pts, indices, bottomZ, eaveZ, topZ, roofShape, cx, cy } = bp;
+    const br = 0.92, bg = 0.89, bb = 0.84;
+
     // Bottom cap (-Z)
     for (let i = 0; i < indices.length; i += 3) {
       const a = pts[indices[i]], b = pts[indices[i + 1]], c = pts[indices[i + 2]];
-      pushTri(a[0], a[1], bottomZ, c[0], c[1], bottomZ, b[0], b[1], bottomZ, br * 0.85, bg * 0.85, bb * 0.85);
+      buildingBuf.pushTri(a[0], a[1], bottomZ, c[0], c[1], bottomZ, b[0], b[1], bottomZ, br * 0.85, bg * 0.85, bb * 0.85);
     }
-    // Side walls (CCW ring -> outward normal is right-hand of edge a->b)
+    // Vertical walls up to eaveZ (CCW ring -> outward normal)
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i];
       const b = pts[(i + 1) % pts.length];
-      pushTri(a[0], a[1], bottomZ, b[0], b[1], bottomZ, b[0], b[1], topZ, br * 0.94, bg * 0.94, bb * 0.94);
-      pushTri(a[0], a[1], bottomZ, b[0], b[1], topZ, a[0], a[1], topZ, br * 0.94, bg * 0.94, bb * 0.94);
+      buildingBuf.pushTri(a[0], a[1], bottomZ, b[0], b[1], bottomZ, b[0], b[1], eaveZ, br * 0.94, bg * 0.94, bb * 0.94);
+      buildingBuf.pushTri(a[0], a[1], bottomZ, b[0], b[1], eaveZ, a[0], a[1], eaveZ, br * 0.94, bg * 0.94, bb * 0.94);
+    }
+
+    // Iconic Roof Cap (Pyramidal / Dome / Gabled / Flat — all closed & watertight!)
+    const canPeak = topZ > eaveZ + 0.15 && pts.length <= 16;
+    if (canPeak && roofShape === 'pyramidal') {
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, cx, cy, topZ, br * 0.98, bg * 0.94, bb * 0.88);
+      }
+    } else if (canPeak && roofShape === 'dome') {
+      const midZ = eaveZ + (topZ - eaveZ) * 0.62;
+      const midPts = pts.map(([px, py]) => [cx + (px - cx) * 0.56, cy + (py - cy) * 0.56]);
+      for (let i = 0; i < pts.length; i++) {
+        const j = (i + 1) % pts.length;
+        const a = pts[i], b = pts[j], ma = midPts[i], mb = midPts[j];
+        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, mb[0], mb[1], midZ, br * 0.96, bg * 0.92, bb * 0.86);
+        buildingBuf.pushTri(a[0], a[1], eaveZ, mb[0], mb[1], midZ, ma[0], ma[1], midZ, br * 0.96, bg * 0.92, bb * 0.86);
+        buildingBuf.pushTri(ma[0], ma[1], midZ, mb[0], mb[1], midZ, cx, cy, topZ, br, bg * 0.96, bb * 0.90);
+      }
+    } else if (canPeak && roofShape === 'gabled') {
+      // Subtle inset hipped/gabled ridge ring along building footprint
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const [px, py] of pts) {
+        if (px < minX) minX = px; if (px > maxX) maxX = px;
+        if (py < minY) minY = py; if (py > maxY) maxY = py;
+      }
+      const wideX = (maxX - minX) >= (maxY - minY);
+      const ridgePts = pts.map(([px, py]) => (
+        wideX ? [cx + (px - cx) * 0.68, cy] : [cx, cy + (py - cy) * 0.68]
+      ));
+      for (let i = 0; i < pts.length; i++) {
+        const j = (i + 1) % pts.length;
+        const a = pts[i], b = pts[j], ra = ridgePts[i], rb = ridgePts[j];
+        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, rb[0], rb[1], topZ, br * 0.96, bg * 0.91, bb * 0.85);
+        buildingBuf.pushTri(a[0], a[1], eaveZ, rb[0], rb[1], topZ, ra[0], ra[1], topZ, br * 0.96, bg * 0.91, bb * 0.85);
+      }
+    } else {
+      // Standard ear-clipped flat roof (+Z)
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = pts[indices[i]], b = pts[indices[i + 1]], c = pts[indices[i + 2]];
+        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, c[0], c[1], eaveZ, br, bg, bb);
+      }
     }
   }
 
-  const finalTris = ptr / 9;
-  const trimmedPos = ptr === positions.length ? positions : positions.subarray(0, ptr);
-  const trimmedNorm = ptr === normals.length ? normals : normals.subarray(0, ptr);
-  const trimmedCol = ptr === colors.length ? colors : colors.subarray(0, ptr);
+  // =========================================================================
+  // 3. Dedicated Aligned Multi-Color Water & Road Solid Volumes (for AMS/MMU .ZIP)
+  // =========================================================================
+  const pushBoxSolid = (buf, x0, y0, x1, y1, zBot, zTop, cr, cg, cb) => {
+    // Top (+Z) & Bottom (-Z)
+    buf.pushTri(x0, y0, zTop, x1, y0, zTop, x1, y1, zTop, cr, cg, cb);
+    buf.pushTri(x0, y0, zTop, x1, y1, zTop, x0, y1, zTop, cr, cg, cb);
+    buf.pushTri(x0, y0, zBot, x1, y1, zBot, x1, y0, zBot, cr, cg, cb);
+    buf.pushTri(x0, y0, zBot, x0, y1, zBot, x1, y1, zBot, cr, cg, cb);
+    // 4 Sides
+    buf.pushTri(x0, y0, zBot, x1, y0, zBot, x1, y0, zTop, cr, cg, cb);
+    buf.pushTri(x0, y0, zBot, x1, y0, zTop, x0, y0, zTop, cr, cg, cb);
+    buf.pushTri(x1, y0, zBot, x1, y1, zBot, x1, y1, zTop, cr, cg, cb);
+    buf.pushTri(x1, y0, zBot, x1, y1, zTop, x1, y0, zTop, cr, cg, cb);
+    buf.pushTri(x1, y1, zBot, x0, y1, zBot, x0, y1, zTop, cr, cg, cb);
+    buf.pushTri(x1, y1, zBot, x0, y1, zTop, x1, y1, zTop, cr, cg, cb);
+    buf.pushTri(x0, y1, zBot, x0, y0, zBot, x0, y0, zTop, cr, cg, cb);
+    buf.pushTri(x0, y1, zBot, x0, y0, zTop, x0, y1, zTop, cr, cg, cb);
+  };
 
-  // Rough filament weight estimate (mm^3 -> cm^3 @ 22% infill + walls ~ 0.36 g/cm^3 effective PLA)
+  if (includeWater && (osm?.waterPolys?.length || osm?.waterLines?.length)) {
+    const stepMm = printSizeMm / (N - 1);
+    for (let r = 0; r < N - 1; r += 2) {
+      const yTop = (N - 1 - r) * stepMm;
+      const yBot = Math.max(0, yTop - stepMm * 2);
+      for (let c = 0; c < N - 1; c += 2) {
+        if (waterMask[r * N + c] < 90) continue;
+        const x0 = c * stepMm;
+        const x1 = Math.min(printSizeMm, x0 + stepMm * 2);
+        const mx = (x0 + x1) * 0.5;
+        const my = (yTop + yBot) * 0.5;
+        if (!pointInConvexPoly(mx, my, tileClipPoly)) continue;
+        const zSurf = zGrid[r * N + c];
+        pushBoxSolid(waterLayerBuf, x0, yBot, x1, yTop, Math.max(0.4, zSurf - 0.6), zSurf + 0.35, 0.22, 0.56, 0.88);
+      }
+    }
+  }
+
+  if (roadMode !== 'off' && osm?.roads?.length) {
+    const pxPerMm = 1 / mmPerMeter;
+    for (const road of osm.roads) {
+      const halfW = clamp((road.widthM / pxPerMm) * 0.5, 0.32, 1.8);
+      for (let i = 0; i < road.pts.length - 1; i++) {
+        const ax = road.pts[i][0] * printSizeMm;
+        const ay = (1 - road.pts[i][1]) * printSizeMm;
+        const bx = road.pts[i + 1][0] * printSizeMm;
+        const by = (1 - road.pts[i + 1][1]) * printSizeMm;
+        const mx = (ax + bx) * 0.5;
+        const my = (ay + by) * 0.5;
+        if (!pointInConvexPoly(mx, my, tileClipPoly)) continue;
+        const dx = bx - ax, dy = by - ay;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.2) continue;
+        const nx = (-dy / len) * halfW;
+        const ny = (dx / len) * halfW;
+        const segPoly = clipPolygonConvex([
+          [ax + nx, ay + ny],
+          [ax - nx, ay - ny],
+          [bx - nx, by - ny],
+          [bx + nx, by + ny],
+        ], tileClipPoly);
+        if (segPoly.length < 3) continue;
+        const { pts: rp, indices: ri } = triangulatePolygon(segPoly);
+        if (rp.length < 3 || ri.length < 3) continue;
+        const zBase = sampleZ(mx / printSizeMm, 1 - my / printSizeMm);
+        const zBot = Math.max(0.4, zBase - 0.55);
+        const zTop = zBase + 0.48;
+        for (let k = 0; k < ri.length; k += 3) {
+          const p0 = rp[ri[k]], p1 = rp[ri[k + 1]], p2 = rp[ri[k + 2]];
+          roadLayerBuf.pushTri(p0[0], p0[1], zTop, p1[0], p1[1], zTop, p2[0], p2[1], zTop, 0.25, 0.27, 0.30);
+          roadLayerBuf.pushTri(p0[0], p0[1], zBot, p2[0], p2[1], zBot, p1[0], p1[1], zBot, 0.25, 0.27, 0.30);
+        }
+        for (let k = 0; k < rp.length; k++) {
+          const p0 = rp[k], p1 = rp[(k + 1) % rp.length];
+          roadLayerBuf.pushTri(p0[0], p0[1], zBot, p1[0], p1[1], zBot, p1[0], p1[1], zTop, 0.25, 0.27, 0.30);
+          roadLayerBuf.pushTri(p0[0], p0[1], zBot, p1[0], p1[1], zTop, p0[0], p0[1], zTop, 0.25, 0.27, 0.30);
+        }
+      }
+    }
+  }
+
+  // Pack unified single-color STL arrays (terrain + buildings) + keep separated AMS layer arrays
+  const totalFloats = terrainBuf.pos.length + buildingBuf.pos.length;
+  const positions = new Float32Array(totalFloats);
+  const normals = new Float32Array(totalFloats);
+  const colors = new Float32Array(totalFloats);
+
+  positions.set(terrainBuf.pos, 0);
+  positions.set(buildingBuf.pos, terrainBuf.pos.length);
+  normals.set(terrainBuf.norm, 0);
+  normals.set(buildingBuf.norm, terrainBuf.norm.length);
+  colors.set(terrainBuf.col, 0);
+  colors.set(buildingBuf.col, terrainBuf.col.length);
+
+  const finalTris = totalFloats / 9;
+
+  // Filament weight estimate adjusted for tile shape area (circle = pi/4, hexagon = ~0.65)
+  const areaFactor = shape === 'circle' ? 0.785 : shape === 'hexagon' ? 0.65 : 1.0;
   let avgZ = 0;
   for (let i = 0; i < zGrid.length; i++) avgZ += zGrid[i];
   avgZ /= zGrid.length;
-  const volCm3 = (printSizeMm * printSizeMm * avgZ) / 1000;
+  const volCm3 = (printSizeMm * printSizeMm * areaFactor * avgZ) / 1000;
   const estGramsPla = Math.max(4, Math.round(volCm3 * 0.42 + buildingPrisms.length * 0.04));
 
   return {
-    positions: trimmedPos,
-    normals: trimmedNorm,
-    colors: trimmedCol,
+    positions,
+    normals,
+    colors,
+    layers: {
+      terrain: { positions: new Float32Array(terrainBuf.pos), normals: new Float32Array(terrainBuf.norm) },
+      buildings: { positions: new Float32Array(buildingBuf.pos), normals: new Float32Array(buildingBuf.norm) },
+      water: { positions: new Float32Array(waterLayerBuf.pos), normals: new Float32Array(waterLayerBuf.norm) },
+      roads: { positions: new Float32Array(roadLayerBuf.pos), normals: new Float32Array(roadLayerBuf.norm) },
+    },
     zGrid,
     gridSize: N,
     stats: {
+      shape,
       widthMm: printSizeMm,
       depthMm: printSizeMm,
       heightMm: Number(maxZ.toFixed(1)),
@@ -919,6 +1241,53 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
       waterCount: includeWater ? ((osm?.waterPolys?.length || 0) + (osm?.waterLines?.length || 0)) : 0,
     },
   };
+}
+
+// Multi-Color AMS / MMU 3D Print Pack (.ZIP of aligned watertight per-layer .STL files)
+export async function exportMultiColorZip(mesh, placeSlug, JSZipCtor) {
+  const zip = new JSZipCtor();
+  const layers = mesh.layers || {};
+  const included = [];
+
+  if (layers.terrain?.positions?.length >= 9) {
+    const b = exportBinaryStl(layers.terrain, `${placeSlug} - 01 Terrain Base`);
+    zip.file(`${placeSlug}_01_terrain_base.stl`, b);
+    included.push(`- ${placeSlug}_01_terrain_base.stl (Base & Terrain — e.g. Slate / Sage / Wood PLA)`);
+  }
+  if (layers.buildings?.positions?.length >= 9) {
+    const b = exportBinaryStl(layers.buildings, `${placeSlug} - 02 Buildings`);
+    zip.file(`${placeSlug}_02_buildings.stl`, b);
+    included.push(`- ${placeSlug}_02_buildings.stl (3D Extruded Buildings — e.g. Matte White PLA)`);
+  }
+  if (layers.water?.positions?.length >= 9) {
+    const b = exportBinaryStl(layers.water, `${placeSlug} - 03 Water`);
+    zip.file(`${placeSlug}_03_water.stl`, b);
+    included.push(`- ${placeSlug}_03_water.stl (Rivers & Lakes — e.g. Ocean Blue / Translucent PLA)`);
+  }
+  if (layers.roads?.positions?.length >= 9) {
+    const b = exportBinaryStl(layers.roads, `${placeSlug} - 04 Roads`);
+    zip.file(`${placeSlug}_04_roads.stl`, b);
+    included.push(`- ${placeSlug}_04_roads.stl (Streets & Highways — e.g. Charcoal / Matte Black PLA)`);
+  }
+
+  const readme = [
+    `Sac-Norad 3D Map Print — Multi-Color AMS / MMU Pack`,
+    `Generated locally at https://sac-norad.net/#map-3d`,
+    ``,
+    `Model: ${placeSlug} (${mesh.stats.shape} · ${mesh.stats.widthMm} x ${mesh.stats.depthMm} x ${mesh.stats.heightMm} mm)`,
+    ``,
+    `Files included (all share the exact same millimeter origin):`,
+    ...included,
+    ``,
+    `How to print in Multi-Color (Bambu Studio / OrcaSlicer / PrusaSlicer):`,
+    `1. Select all .stl files in this ZIP together and drag them onto the build plate at once.`,
+    `2. When asked "Load these files as a single object with multiple parts?", click YES.`,
+    `3. In the Objects tab, assign your desired filament color to each part and slice!`,
+  ].join('\n');
+
+  zip.file('README_MULTICOLOR_PRINT.txt', readme);
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  return { blob, layerCount: included.length };
 }
 
 // =========================================================================

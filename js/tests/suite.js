@@ -2875,32 +2875,45 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: '3D Map Print Studio (Terrain, Extruded Buildings, Roads & Water -> Watertight Binary .STL)',
+          name: '3D Map Print Studio (Square/Circle/Hex, Clipped Roofed Buildings, Multi-Color ZIP & Binary .STL)',
           fn: async () => {
             const { doc } = ctx;
-            const { buildDemoMapData, buildMap3dMesh, exportBinaryStl, triangulatePolygon } = await import('../tools/map3dEngine.js');
+            const { buildDemoMapData, buildMap3dMesh, clipPolygonConvex, exportBinaryStl, getTileClipPolygon, triangulatePolygon } = await import('../tools/map3dEngine.js');
 
             // 1. Ear-clipping polygon triangulation on concave L-shaped building footprint
             const lShape = [[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]];
             const tri = triangulatePolygon(lShape);
             assertEqual(tri.indices.length, 12, 'Concave 6-vertex L-shape triangulates into exactly 4 triangles (12 indices)');
 
-            // 2. Watertight manifold mesh + Binary STL structural validation
+            // 1b. Sutherland-Hodgman flush border clipping slices overhanging building cleanly
+            const clipBox = getTileClipPolygon('square', 100, 0);
+            const clipped = clipPolygonConvex([[90, 40], [115, 40], [115, 60], [90, 60]], clipBox);
+            assert(clipped.length === 4 && Math.max(...clipped.map((p) => p[0])) <= 100.001, 'Sutherland-Hodgman clips overhanging building flush with tile border');
+
+            // 2. Watertight manifold mesh across Square, Circle & Hexagon + Binary STL structural validation
             const demo = buildDemoMapData(48);
             const mesh = buildMap3dMesh({
               terrain: demo.terrain,
               osm: demo.osm,
               bounds: demo.bounds,
-              options: { printSizeMm: 120, baseThickMm: 3.5, terrainExag: 1.6, buildingScale: 1.3, includeBuildings: true, roadMode: 'raised', includeWater: true, museumFrame: true },
+              options: { shape: 'square', printSizeMm: 120, baseThickMm: 3.5, terrainExag: 1.6, buildingScale: 1.3, includeBuildings: true, roadMode: 'raised', includeWater: true, museumFrame: true },
             });
-            assert(mesh.stats.buildingCount === 4, `Expected 4 extruded buildings, got ${mesh.stats.buildingCount}`);
+            assert(mesh.stats.buildingCount === 4, `Expected 4 extruded buildings (with gabled/pyramidal/dome roofs), got ${mesh.stats.buildingCount}`);
             assert(mesh.stats.triangles > 8000, `Expected dense watertight mesh, got ${mesh.stats.triangles} tris`);
+            assert(mesh.layers.terrain.positions.length > 0 && mesh.layers.buildings.positions.length > 0 && mesh.layers.roads.positions.length > 0 && mesh.layers.water.positions.length > 0, 'All 4 aligned AMS multi-color layers populated');
+            const hexMesh = buildMap3dMesh({
+              terrain: demo.terrain,
+              osm: demo.osm,
+              bounds: demo.bounds,
+              options: { shape: 'hexagon', printSizeMm: 95, includeBuildings: true, roadMode: 'raised', includeWater: true },
+            });
+            assert(hexMesh.stats.triangles > 4000 && hexMesh.stats.shape === 'hexagon', 'Polar Hexagon tile builds watertight manifold');
             const stlBlob = exportBinaryStl(mesh, 'Sac-Norad Test');
             assertEqual(stlBlob.size, 84 + mesh.stats.triangles * 50, 'Binary STL size matches exact 84 + 50*N manifold spec');
             const view = new DataView(await stlBlob.arrayBuffer());
             assertEqual(view.getUint32(80, true), mesh.stats.triangles, 'Binary STL triangle count header matches');
 
-            // 3. Open 3D Map Print Studio view, verify calm empty state -> load sample -> download .STL
+            // 3. Open 3D Map Print Studio view, verify empty state -> sample -> Circle/Hexagon -> STL & Multi-Color ZIP
             doc.querySelector('.nav-link[data-route="map-3d"]').click();
             assert(doc.getElementById('view-map-3d').classList.contains('active'), '3D Map Print view activated');
             assert(Boolean(doc.getElementById('m3d-map-canvas')) && Boolean(doc.getElementById('m3d-gl-canvas')), 'Map picker & 3D preview canvases mounted');
@@ -2908,12 +2921,19 @@ function buildSuites(ctx) {
             assert(!doc.getElementById('m3d-empty').classList.contains('hidden') && doc.getElementById('m3d-dl-stl').disabled, 'Calm empty state shown until a 3D model is generated');
             doc.getElementById('m3d-demo-btn').click();
             assert(doc.getElementById('m3d-empty').classList.contains('hidden') && !doc.getElementById('m3d-dl-stl').disabled, 'Sample model hides empty state and enables STL download');
+            doc.querySelector('[data-m3d-shape="circle"]').click();
+            assert(doc.querySelector('[data-m3d-shape="circle"]').classList.contains('active'), 'Circle coaster shape activates cleanly');
+            doc.querySelector('[data-m3d-shape="hexagon"]').click();
             doc.getElementById('m3d-opt-frame').click();
             ctx.dl.clear();
             doc.getElementById('m3d-dl-stl').click();
             const stlOut = await ctx.dl.waitForDownload(5000);
-            assert(stlOut.filename.endsWith('.stl'), `Downloaded binary STL (${stlOut.filename})`);
+            assert(stlOut.filename.endsWith('-hexagon.stl'), `Downloaded Hexagon binary STL (${stlOut.filename})`);
             assert(stlOut.blob && stlOut.blob.size > 100000, `Exported STL non-empty (${stlOut.blob?.size || 0} B)`);
+            ctx.dl.clear();
+            doc.getElementById('m3d-dl-ams').click();
+            const zipOut = await ctx.dl.waitForDownload(10000);
+            assert(zipOut.filename.endsWith('.zip') && zipOut.blob && zipOut.blob.size > 50000, `Exported Multi-Color AMS STL pack (${zipOut.filename}, ${zipOut.blob?.size || 0} B)`);
           },
         },
         {

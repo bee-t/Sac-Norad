@@ -1,7 +1,7 @@
 // 3D Map Print Studio (#map-3d) — Interactive Map Picker + WebGL 3D Orbit Viewer + Watertight STL Exporter
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
-import { downloadBlob, formatBytes, showToast, trackEvent } from '../utils.js';
+import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -10,6 +10,7 @@ import {
   clamp,
   exportBinaryStl,
   exportHeightmapPng,
+  exportMultiColorZip,
   exportWavefrontObj,
   fetchOsmFeatures,
   fetchTerrainGrid,
@@ -47,6 +48,7 @@ function buildStudioHtml() {
       <div class="m3d-search-box">
         <input id="m3d-search-input" class="input" type="text" placeholder="Search city, peak, or landmark (e.g. Munich, Matterhorn, Tokyo)…" autocomplete="off" />
         <button type="button" id="m3d-search-btn" class="btn btn-secondary btn-sm">Search</button>
+        <button type="button" id="m3d-locate-btn" class="btn btn-ghost btn-sm" title="Center map near my current location">◎</button>
       </div>
       <label class="btn btn-ghost btn-sm m3d-offline-btn" title="Offline Mode: drop or select any grayscale heightmap image to generate a 3D STL without internet">
         <span>⬆ Heightmap</span>
@@ -135,6 +137,22 @@ function buildStudioHtml() {
     </div>
 
     <div class="m3d-controls-card">
+      <div class="m3d-shape-bar">
+        <div class="m3d-seg" role="group" aria-label="Tile shape">
+          <button type="button" class="m3d-seg-btn active" data-m3d-shape="square">▢ Square</button>
+          <button type="button" class="m3d-seg-btn" data-m3d-shape="circle">◯ Circle</button>
+          <button type="button" class="m3d-seg-btn" data-m3d-shape="hexagon">⬡ Hexagon</button>
+        </div>
+        <div class="m3d-size-chips" aria-label="Quick print bed sizes">
+          <button type="button" class="m3d-size-chip" data-m3d-mm="95" title="Coaster size (95 mm)">95</button>
+          <button type="button" class="m3d-size-chip active" data-m3d-mm="120" title="Desk tile (120 mm)">120</button>
+          <button type="button" class="m3d-size-chip" data-m3d-mm="160" title="Bambu A1 Mini (160 mm)">160</button>
+          <button type="button" class="m3d-size-chip" data-m3d-mm="200" title="Standard bed (200 mm)">200 mm</button>
+        </div>
+      </div>
+
+      <div class="m3d-divider"></div>
+
       <div class="m3d-controls-grid">
         <div class="m3d-ctrl">
           <div class="m3d-slider-head">
@@ -199,9 +217,12 @@ function buildStudioHtml() {
     </div>
 
     <div class="m3d-export-bar">
-      <button type="button" id="m3d-dl-stl" class="btn btn-primary" disabled>Download .STL (3D Print)</button>
+      <div class="m3d-export-primary">
+        <button type="button" id="m3d-dl-stl" class="btn btn-primary" disabled>Download .STL</button>
+        <button type="button" id="m3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Download aligned per-layer STLs (Terrain, Buildings, Water, Roads) in one ZIP for Bambu AMS / Prusa MMU multi-color printing">🎨 Multi-Color .ZIP</button>
+      </div>
       <div class="m3d-export-secondary">
-        <button type="button" id="m3d-dl-obj" class="btn btn-secondary btn-sm" disabled>.OBJ</button>
+        <button type="button" id="m3d-dl-obj" class="btn btn-ghost btn-sm" disabled>.OBJ</button>
         <button type="button" id="m3d-dl-png" class="btn btn-ghost btn-sm" disabled>Heightmap .PNG</button>
       </div>
     </div>
@@ -556,6 +577,7 @@ export function initMap3dStudio() {
     if (glTopEl) glTopEl.classList.toggle('hidden', !ready);
     if (glHintEl) glHintEl.classList.toggle('hidden', !ready);
     dlStlBtn.disabled = !ready;
+    dlAmsBtn.disabled = !ready;
     dlObjBtn.disabled = !ready;
     dlPngBtn.disabled = !ready;
   }
@@ -581,6 +603,7 @@ export function initMap3dStudio() {
   const statFeat = document.getElementById('m3d-stat-feat');
 
   const dlStlBtn = document.getElementById('m3d-dl-stl');
+  const dlAmsBtn = document.getElementById('m3d-dl-ams');
   const dlObjBtn = document.getElementById('m3d-dl-obj');
   const dlPngBtn = document.getElementById('m3d-dl-png');
 
@@ -591,6 +614,7 @@ export function initMap3dStudio() {
     spanMeters: MAP_PRESETS[0].spanM,
     placeLabel: MAP_PRESETS[0].name,
     mapLayer: 'street', // 'street' | 'topo' | 'sat'
+    shape: 'square', // 'square' | 'circle' | 'hexagon'
     rawData: null,
     mesh: null,
     busy: false,
@@ -690,18 +714,41 @@ export function initMap3dStudio() {
     const bx = W / 2 - bw / 2;
     const by = H / 2 - bh / 2;
 
-    // Dim outside the print crop area slightly (Apple Photos crop feel!)
-    mctx.fillStyle = dark ? 'rgba(0,0,0,0.42)' : 'rgba(15,23,42,0.22)';
+    // Dim outside the exact print crop shape (Square, Circle Coaster, or Hexagon Wall Tile!)
+    const cx = W / 2;
+    const cy = H / 2;
+    const rad = Math.min(bw, bh) / 2;
+    const traceCropShape = () => {
+      if (state.shape === 'circle') {
+        mctx.moveTo(cx + rad, cy);
+        mctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      } else if (state.shape === 'hexagon') {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const hx = cx + rad * Math.cos(a);
+          const hy = cy - rad * Math.sin(a);
+          if (i === 0) mctx.moveTo(hx, hy);
+          else mctx.lineTo(hx, hy);
+        }
+        mctx.closePath();
+      } else {
+        mctx.rect(bx, by, bw, bh);
+      }
+    };
+
+    mctx.fillStyle = dark ? 'rgba(0,0,0,0.44)' : 'rgba(15,23,42,0.24)';
     mctx.beginPath();
     mctx.rect(0, 0, W, H);
-    mctx.rect(bx, by, bw, bh);
+    traceCropShape();
     mctx.fill('evenodd');
 
-    // Crisp Apple-blue print area frame + corner ticks
+    // Crisp Apple-blue print area frame
     const accent = dark ? '#2997ff' : '#0071e3';
     mctx.strokeStyle = accent;
     mctx.lineWidth = 2.2;
-    mctx.strokeRect(bx, by, bw, bh);
+    mctx.beginPath();
+    traceCropShape();
+    mctx.stroke();
 
     // Subtle rule-of-thirds / center crosshair
     mctx.strokeStyle = dark ? 'rgba(41,151,255,0.45)' : 'rgba(0,113,227,0.40)';
@@ -826,10 +873,55 @@ export function initMap3dStudio() {
     if (e.key === 'Enter') { e.preventDefault(); runPlaceSearch(); }
   });
 
+  // ◎ Near Me browser geolocation shortcut
+  document.getElementById('m3d-locate-btn')?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      showToast('Geolocation not available in this browser');
+      return;
+    }
+    showToast('Finding your neighborhood…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        state.lat = clamp(pos.coords.latitude, -82, 82);
+        state.lon = pos.coords.longitude;
+        state.spanMeters = 800;
+        state.zoom = 15;
+        state.placeLabel = 'my-neighborhood';
+        spanSlider.value = '800';
+        updateSelectionReadout();
+        drawSlippyMap();
+        showToast('Centered on your location — click Generate 3D Model');
+      },
+      () => showToast('Location permission denied — search or pan the map instead'),
+      { timeout: 8000 }
+    );
+  });
+
+  // Tile Shape (Square / Circle / Hexagon) & Quick Print Size Chips
+  host.querySelectorAll('[data-m3d-shape]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.shape = btn.dataset.m3dShape || 'square';
+      host.querySelectorAll('[data-m3d-shape]').forEach((b) => b.classList.toggle('active', b === btn));
+      drawSlippyMap();
+      if (state.rawData) rebuildMeshFromCurrentData();
+    });
+  });
+
+  host.querySelectorAll('[data-m3d-mm]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mm = Number(btn.dataset.m3dMm) || 120;
+      printSizeIn.value = String(mm);
+      printSizeVal.textContent = `${mm} mm`;
+      host.querySelectorAll('[data-m3d-mm]').forEach((b) => b.classList.toggle('active', b === btn));
+      if (state.rawData) rebuildMeshFromCurrentData();
+    });
+  });
+
   // Rebuild 3D mesh instantaneously from current rawData + sliders (zero network calls!)
   function rebuildMeshFromCurrentData() {
     if (!state.rawData) return;
     const opts = {
+      shape: state.shape,
       printSizeMm: Number(printSizeIn.value) || 120,
       baseThickMm: Number(baseThickIn.value) || 3.5,
       terrainExag: Number(terrainExagIn.value) || 1.6,
@@ -1003,9 +1095,29 @@ export function initMap3dStudio() {
   dlStlBtn.addEventListener('click', () => {
     if (!state.mesh) return;
     const blob = exportBinaryStl(state.mesh, `Sac-Norad 3D Map: ${state.placeLabel}`);
-    downloadBlob(blob, `sac-norad-3d-${slugName()}.stl`);
+    downloadBlob(blob, `sac-norad-3d-${slugName()}-${state.shape}.stl`);
     showToast(`Downloaded watertight .STL (${formatBytes(blob.size)})`);
-    trackEvent('map3d_export_stl', { tris: state.mesh.stats.triangles });
+    trackEvent('map3d_export_stl', { shape: state.shape, tris: state.mesh.stats.triangles });
+  });
+
+  dlAmsBtn.addEventListener('click', async () => {
+    if (!state.mesh) return;
+    dlAmsBtn.disabled = true;
+    const prevTxt = dlAmsBtn.textContent;
+    dlAmsBtn.textContent = 'Packing ZIP…';
+    try {
+      const JSZipCtor = await ensureJsZip();
+      const { blob, layerCount } = await exportMultiColorZip(state.mesh, `${slugName()}_${state.shape}`, JSZipCtor);
+      downloadBlob(blob, `sac-norad-multicolor-${slugName()}-${state.shape}.zip`);
+      showToast(`Downloaded ${layerCount}-layer Multi-Color STL Pack (${formatBytes(blob.size)})`);
+      trackEvent('map3d_export_multicolor_zip', { shape: state.shape, layers: layerCount });
+    } catch (err) {
+      console.error('Multi-color ZIP failed:', err);
+      showToast('Could not pack multi-color ZIP — try single .STL');
+    } finally {
+      dlAmsBtn.disabled = !state.mesh;
+      dlAmsBtn.textContent = prevTxt;
+    }
   });
 
   dlObjBtn.addEventListener('click', () => {

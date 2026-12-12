@@ -9065,6 +9065,74 @@ body.lx-resizing * {
   gap: 12px;
 }
 
+.m3d-shape-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.m3d-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+}
+
+.m3d-seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+
+.m3d-seg-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.m3d-size-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.m3d-size-chip {
+  appearance: none;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.m3d-size-chip.active,
+.m3d-size-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.m3d-export-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .m3d-controls-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
