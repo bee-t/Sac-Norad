@@ -2000,7 +2000,7 @@ function buildSuites(ctx) {
             assertEqual(visiblePrivacy, 2, 'Privacy category filter should show 2 studios');
             ctx.doc.querySelector('#bento-filter .bento-filter-btn[data-cat="all"]').click();
             const visibleAll = ctx.doc.querySelectorAll('#studio-tools .bento-card:not(.bento-hidden)').length;
-            assertEqual(visibleAll, 16, 'All category filter should restore 16 studios');
+            assertEqual(visibleAll, 17, 'All category filter should restore 17 studios');
 
             // Test Keyboard Shortcuts modal opens on ? and closes on Escape
             const scModal = ctx.doc.getElementById('shortcuts-modal');
@@ -2913,7 +2913,7 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Zero uncaught runtime errors after running all 16 studios, chaining & Spotlight',
+          name: 'Zero uncaught runtime errors after running all 17 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(
               ctx.errors.length,
