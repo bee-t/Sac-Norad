@@ -2900,11 +2900,14 @@ function buildSuites(ctx) {
             const view = new DataView(await stlBlob.arrayBuffer());
             assertEqual(view.getUint32(80, true), mesh.stats.triangles, 'Binary STL triangle count header matches');
 
-            // 3. Open 3D Map Print Studio view, adjust controls, and download .STL
+            // 3. Open 3D Map Print Studio view, verify calm empty state -> load sample -> download .STL
             doc.querySelector('.nav-link[data-route="map-3d"]').click();
             assert(doc.getElementById('view-map-3d').classList.contains('active'), '3D Map Print view activated');
             assert(Boolean(doc.getElementById('m3d-map-canvas')) && Boolean(doc.getElementById('m3d-gl-canvas')), 'Map picker & 3D preview canvases mounted');
             assert(Boolean(doc.getElementById('m3d-loader')) && doc.getElementById('m3d-loader').classList.contains('hidden'), 'Animated S N 3D loading overlay mounted and hidden when idle');
+            assert(!doc.getElementById('m3d-empty').classList.contains('hidden') && doc.getElementById('m3d-dl-stl').disabled, 'Calm empty state shown until a 3D model is generated');
+            doc.getElementById('m3d-demo-btn').click();
+            assert(doc.getElementById('m3d-empty').classList.contains('hidden') && !doc.getElementById('m3d-dl-stl').disabled, 'Sample model hides empty state and enables STL download');
             doc.getElementById('m3d-opt-frame').click();
             ctx.dl.clear();
             doc.getElementById('m3d-dl-stl').click();

@@ -91,6 +91,21 @@ function buildStudioHtml() {
   <div class="panel-elevated m3d-preview-col">
     <div id="m3d-gl-stage" class="m3d-gl-stage">
       <canvas id="m3d-gl-canvas" class="m3d-gl-canvas"></canvas>
+      <div id="m3d-empty" class="m3d-empty">
+        <div class="m3d-empty-icon" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.5L3.5 7.2v9.6L12 21.5l8.5-4.7V7.2L12 2.5z"/>
+            <path d="M3.5 7.2L12 12l8.5-4.8"/>
+            <path d="M12 12v9.5"/>
+          </svg>
+        </div>
+        <h3 class="m3d-empty-title">Ready to Sculpt Your 3D Map</h3>
+        <p class="m3d-empty-sub">Frame any city block or mountain on the map, then click <strong>Generate 3D Model</strong> to preview and download a print-ready <code>.STL</code>.</p>
+        <div class="m3d-empty-actions">
+          <button type="button" id="m3d-empty-gen" class="btn btn-primary btn-sm">Generate 3D Model</button>
+          <button type="button" id="m3d-demo-btn" class="btn btn-ghost btn-sm">Try Sample</button>
+        </div>
+      </div>
       <div id="m3d-loader" class="m3d-loader hidden" role="status" aria-live="polite">
         <div class="m3d-sn-badge">
           <div class="m3d-sn-ring" aria-hidden="true"></div>
@@ -102,83 +117,93 @@ function buildStudioHtml() {
         <div class="m3d-loader-title">Building 3D Model</div>
         <div id="m3d-loader-msg" class="m3d-loader-msg">Fetching elevation &amp; map geometry…</div>
       </div>
-      <div class="m3d-gl-top">
-        <span id="m3d-status-badge" class="badge badge-neutral">Sample City Ready — click Generate for live map</span>
+      <div id="m3d-gl-top" class="m3d-gl-top hidden">
+        <span id="m3d-status-badge" class="badge badge-neutral">Select area &amp; click Generate</span>
         <div class="m3d-gl-tools">
           <div class="m3d-mat-row" title="Preview filament material">${matHtml}</div>
           <button type="button" id="m3d-reset-cam" class="m3d-mini-btn" title="Reset 3D camera">↺</button>
         </div>
       </div>
-      <div class="m3d-gl-hint">Drag to orbit · Scroll to zoom</div>
+      <div id="m3d-gl-hint" class="m3d-gl-hint hidden">Drag to orbit · Scroll to zoom</div>
     </div>
 
-    <div id="m3d-stats-strip" class="m3d-stats-strip tabular">
-      <span class="m3d-stat"><strong>Size:</strong> <span id="m3d-stat-size">120 × 120 × 18 mm</span></span>
-      <span class="m3d-stat"><strong>Mesh:</strong> <span id="m3d-stat-tris">0 tris</span></span>
-      <span class="m3d-stat"><strong>Est. PLA:</strong> <span id="m3d-stat-pla">~0g</span></span>
-      <span class="m3d-stat"><strong>Features:</strong> <span id="m3d-stat-feat">0 bldgs · 0 roads</span></span>
+    <div id="m3d-stats-strip" class="m3d-stats-grid tabular">
+      <div class="m3d-stat-card"><span class="m3d-stat-lbl">Dimensions</span><strong id="m3d-stat-size">—</strong></div>
+      <div class="m3d-stat-card"><span class="m3d-stat-lbl">Mesh / STL</span><strong id="m3d-stat-tris">—</strong></div>
+      <div class="m3d-stat-card"><span class="m3d-stat-lbl">Est. PLA</span><strong id="m3d-stat-pla">—</strong></div>
+      <div class="m3d-stat-card"><span class="m3d-stat-lbl">Features</span><strong id="m3d-stat-feat">—</strong></div>
     </div>
 
-    <div class="m3d-controls-grid">
-      <div class="m3d-ctrl">
-        <div class="m3d-slider-head">
-          <label for="m3d-print-size">Print Width</label>
-          <strong id="m3d-print-size-val" class="tabular">120 mm</strong>
+    <div class="m3d-controls-card">
+      <div class="m3d-controls-grid">
+        <div class="m3d-ctrl">
+          <div class="m3d-slider-head">
+            <label for="m3d-print-size">Print Width</label>
+            <strong id="m3d-print-size-val" class="tabular">120 mm</strong>
+          </div>
+          <input id="m3d-print-size" class="range" type="range" min="60" max="200" step="10" value="120" />
         </div>
-        <input id="m3d-print-size" class="range" type="range" min="60" max="200" step="10" value="120" />
+
+        <div class="m3d-ctrl">
+          <div class="m3d-slider-head">
+            <label for="m3d-base-thick">Base Thickness</label>
+            <strong id="m3d-base-thick-val" class="tabular">3.5 mm</strong>
+          </div>
+          <input id="m3d-base-thick" class="range" type="range" min="2" max="10" step="0.5" value="3.5" />
+        </div>
+
+        <div class="m3d-ctrl">
+          <div class="m3d-slider-head">
+            <label for="m3d-terrain-exag">Terrain Scale</label>
+            <strong id="m3d-terrain-exag-val" class="tabular">1.6×</strong>
+          </div>
+          <input id="m3d-terrain-exag" class="range" type="range" min="0.5" max="5" step="0.1" value="1.6" />
+        </div>
+
+        <div class="m3d-ctrl">
+          <div class="m3d-slider-head">
+            <label for="m3d-bldg-scale">Building Height</label>
+            <strong id="m3d-bldg-scale-val" class="tabular">1.3×</strong>
+          </div>
+          <input id="m3d-bldg-scale" class="range" type="range" min="0.5" max="3" step="0.1" value="1.3" />
+        </div>
       </div>
 
-      <div class="m3d-ctrl">
-        <div class="m3d-slider-head">
-          <label for="m3d-base-thick">Base Thickness</label>
-          <strong id="m3d-base-thick-val" class="tabular">3.5 mm</strong>
-        </div>
-        <input id="m3d-base-thick" class="range" type="range" min="2" max="10" step="0.5" value="3.5" />
-      </div>
+      <div class="m3d-divider"></div>
 
-      <div class="m3d-ctrl">
-        <div class="m3d-slider-head">
-          <label for="m3d-terrain-exag">Terrain Exaggeration</label>
-          <strong id="m3d-terrain-exag-val" class="tabular">1.6×</strong>
+      <div class="m3d-options-bar">
+        <div class="m3d-chip-toggles">
+          <label class="m3d-pill-toggle"><input id="m3d-opt-buildings" type="checkbox" checked /><span>3D Buildings</span></label>
+          <label class="m3d-pill-toggle"><input id="m3d-opt-water" type="checkbox" checked /><span>Carve Water</span></label>
+          <label class="m3d-pill-toggle"><input id="m3d-opt-frame" type="checkbox" /><span>Museum Border</span></label>
         </div>
-        <input id="m3d-terrain-exag" class="range" type="range" min="0.5" max="5" step="0.1" value="1.6" />
-      </div>
-
-      <div class="m3d-ctrl">
-        <div class="m3d-slider-head">
-          <label for="m3d-bldg-scale">Building Height</label>
-          <strong id="m3d-bldg-scale-val" class="tabular">1.3×</strong>
+        <div class="m3d-inline-selects">
+          <div class="m3d-select-wrap">
+            <label for="m3d-road-mode">Roads</label>
+            <select id="m3d-road-mode" class="select m3d-compact-sel">
+              <option value="raised" selected>Raised</option>
+              <option value="engraved">Engraved</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="m3d-select-wrap">
+            <label for="m3d-grid-res">Detail</label>
+            <select id="m3d-grid-res" class="select m3d-compact-sel">
+              <option value="110">Standard</option>
+              <option value="150" selected>High</option>
+              <option value="200">Ultra</option>
+            </select>
+          </div>
         </div>
-        <input id="m3d-bldg-scale" class="range" type="range" min="0.5" max="3" step="0.1" value="1.3" />
-      </div>
-    </div>
-
-    <div class="m3d-toggles-row">
-      <label class="m3d-check"><input id="m3d-opt-buildings" type="checkbox" checked /><span>3D Buildings</span></label>
-      <label class="m3d-check"><input id="m3d-opt-water" type="checkbox" checked /><span>Carve Water</span></label>
-      <label class="m3d-check"><input id="m3d-opt-frame" type="checkbox" /><span>Museum Border</span></label>
-      <div class="m3d-select-wrap">
-        <label for="m3d-road-mode">Roads</label>
-        <select id="m3d-road-mode" class="select m3d-compact-sel">
-          <option value="raised" selected>Raised</option>
-          <option value="engraved">Engraved</option>
-          <option value="off">Off</option>
-        </select>
-      </div>
-      <div class="m3d-select-wrap">
-        <label for="m3d-grid-res">Detail</label>
-        <select id="m3d-grid-res" class="select m3d-compact-sel">
-          <option value="110">Standard</option>
-          <option value="150" selected>High</option>
-          <option value="200">Ultra</option>
-        </select>
       </div>
     </div>
 
     <div class="m3d-export-bar">
-      <button type="button" id="m3d-dl-stl" class="btn btn-primary">Download .STL (3D Print)</button>
-      <button type="button" id="m3d-dl-obj" class="btn btn-secondary btn-sm">Download .OBJ</button>
-      <button type="button" id="m3d-dl-png" class="btn btn-ghost btn-sm">Heightmap .PNG</button>
+      <button type="button" id="m3d-dl-stl" class="btn btn-primary" disabled>Download .STL (3D Print)</button>
+      <div class="m3d-export-secondary">
+        <button type="button" id="m3d-dl-obj" class="btn btn-secondary btn-sm" disabled>.OBJ</button>
+        <button type="button" id="m3d-dl-png" class="btn btn-ghost btn-sm" disabled>Heightmap .PNG</button>
+      </div>
     </div>
 
     <p class="m3d-footnote">
@@ -513,12 +538,26 @@ export function initMap3dStudio() {
   const spanVal = document.getElementById('m3d-span-val');
   const generateBtn = document.getElementById('m3d-generate-btn');
   const statusBadge = document.getElementById('m3d-status-badge');
+  const emptyEl = document.getElementById('m3d-empty');
+  const glTopEl = document.getElementById('m3d-gl-top');
+  const glHintEl = document.getElementById('m3d-gl-hint');
   const loaderEl = document.getElementById('m3d-loader');
   const loaderMsg = document.getElementById('m3d-loader-msg');
 
   function setLoading(active, msg = '') {
     if (loaderEl) loaderEl.classList.toggle('hidden', !active);
     if (loaderMsg && msg) loaderMsg.textContent = msg;
+    if (active && emptyEl) emptyEl.classList.add('hidden');
+  }
+
+  function syncHasModelUi() {
+    const ready = Boolean(state.mesh);
+    if (emptyEl) emptyEl.classList.toggle('hidden', ready || state.busy);
+    if (glTopEl) glTopEl.classList.toggle('hidden', !ready);
+    if (glHintEl) glHintEl.classList.toggle('hidden', !ready);
+    dlStlBtn.disabled = !ready;
+    dlObjBtn.disabled = !ready;
+    dlPngBtn.disabled = !ready;
   }
 
   const printSizeIn = document.getElementById('m3d-print-size');
@@ -810,9 +849,10 @@ export function initMap3dStudio() {
 
     const st = state.mesh.stats;
     statSize.textContent = `${st.widthMm} × ${st.depthMm} × ${st.heightMm} mm`;
-    statTris.textContent = `${st.triangles.toLocaleString()} tris (${formatBytes(st.stlBytes)})`;
+    statTris.textContent = `${st.triangles.toLocaleString()} (${formatBytes(st.stlBytes)})`;
     statPla.textContent = `~${st.estGramsPla} g`;
-    statFeat.textContent = `${st.buildingCount} bldgs · ${st.roadCount} roads · ${st.waterCount} water`;
+    statFeat.textContent = `${st.buildingCount} bldgs · ${st.roadCount} roads`;
+    syncHasModelUi();
   }
 
   // Live map data fetch -> watertight 3D mesh
@@ -869,12 +909,21 @@ export function initMap3dStudio() {
     } finally {
       state.busy = false;
       setLoading(false);
+      syncHasModelUi();
       generateBtn.disabled = false;
       generateBtn.textContent = 'Generate 3D Model';
     }
   }
 
   generateBtn.addEventListener('click', generateFromLiveMap);
+  document.getElementById('m3d-empty-gen')?.addEventListener('click', generateFromLiveMap);
+  document.getElementById('m3d-demo-btn')?.addEventListener('click', () => {
+    state.rawData = buildDemoMapData(96);
+    state.placeLabel = 'sample-city';
+    rebuildMeshFromCurrentData();
+    statusBadge.className = 'badge badge-success';
+    statusBadge.textContent = 'Sample City Ready — or click Generate for live map';
+  });
 
   // Preset quick chips
   host.querySelectorAll('[data-m3d-preset]').forEach((btn) => {
@@ -976,10 +1025,9 @@ export function initMap3dStudio() {
     }
   });
 
-  // Load instant local sample terrain + city block so the 3D preview is immediately alive on open!
-  state.rawData = buildDemoMapData(96);
+  // Start cleanly in calm empty state prompting user to frame a map area & click Generate
   updateSelectionReadout();
-  rebuildMeshFromCurrentData();
+  syncHasModelUi();
 
   const onShow = () => {
     requestAnimationFrame(() => {
