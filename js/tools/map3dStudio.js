@@ -91,6 +91,17 @@ function buildStudioHtml() {
   <div class="panel-elevated m3d-preview-col">
     <div id="m3d-gl-stage" class="m3d-gl-stage">
       <canvas id="m3d-gl-canvas" class="m3d-gl-canvas"></canvas>
+      <div id="m3d-loader" class="m3d-loader hidden" role="status" aria-live="polite">
+        <div class="m3d-sn-badge">
+          <div class="m3d-sn-ring" aria-hidden="true"></div>
+          <svg class="m3d-sn-svg" viewBox="0 0 112 64" fill="none" aria-hidden="true">
+            <path class="m3d-sn-stroke m3d-sn-s" d="M44 16.5C44 12.2 39.2 9.5 32.5 9.5C25.2 9.5 20 13.2 20 18.6C20 24.4 25.4 26.8 33.4 29C41.8 31.3 46.5 34.4 46.5 41.2C46.5 48.2 40.3 53.5 31.5 53.5C23.4 53.5 18.2 49.4 17.5 43.8" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="m3d-sn-stroke m3d-sn-n" d="M62 53.5V10.5L93 53.5V10.5" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="m3d-loader-title">Building 3D Model</div>
+        <div id="m3d-loader-msg" class="m3d-loader-msg">Fetching elevation &amp; map geometry…</div>
+      </div>
       <div class="m3d-gl-top">
         <span id="m3d-status-badge" class="badge badge-neutral">Sample City Ready — click Generate for live map</span>
         <div class="m3d-gl-tools">
@@ -502,6 +513,13 @@ export function initMap3dStudio() {
   const spanVal = document.getElementById('m3d-span-val');
   const generateBtn = document.getElementById('m3d-generate-btn');
   const statusBadge = document.getElementById('m3d-status-badge');
+  const loaderEl = document.getElementById('m3d-loader');
+  const loaderMsg = document.getElementById('m3d-loader-msg');
+
+  function setLoading(active, msg = '') {
+    if (loaderEl) loaderEl.classList.toggle('hidden', !active);
+    if (loaderMsg && msg) loaderMsg.textContent = msg;
+  }
 
   const printSizeIn = document.getElementById('m3d-print-size');
   const printSizeVal = document.getElementById('m3d-print-size-val');
@@ -802,23 +820,28 @@ export function initMap3dStudio() {
     if (state.busy) return;
     state.busy = true;
     generateBtn.disabled = true;
-    generateBtn.textContent = 'Fetching…';
+    generateBtn.textContent = 'Generating…';
     statusBadge.className = 'badge badge-neutral';
     statusBadge.textContent = 'Fetching elevation tiles…';
+    setLoading(true, 'Fetching real-world elevation tiles…');
 
     try {
       const bounds = boundsFromCenter(state.lat, state.lon, state.spanMeters);
       const gridSize = Number(gridResSel.value) || 150;
       const terrain = await fetchTerrainGrid(bounds, gridSize, (msg) => {
         statusBadge.textContent = msg;
+        setLoading(true, msg);
       });
       statusBadge.textContent = 'Fetching OSM buildings, roads & water…';
+      setLoading(true, 'Fetching 3D buildings, streets & water…');
       const osm = await fetchOsmFeatures(bounds, {
         includeBuildings: optBuildings.checked,
         includeRoads: roadModeSel.value !== 'off',
         includeWater: optWater.checked,
       });
 
+      setLoading(true, 'Sculpting watertight 3D mesh…');
+      await new Promise((r) => requestAnimationFrame(r));
       state.rawData = { bounds, terrain, osm };
       rebuildMeshFromCurrentData();
 
@@ -845,6 +868,7 @@ export function initMap3dStudio() {
       showToast('Could not fetch live map data — check internet or upload a local heightmap');
     } finally {
       state.busy = false;
+      setLoading(false);
       generateBtn.disabled = false;
       generateBtn.textContent = 'Generate 3D Model';
     }
@@ -877,6 +901,8 @@ export function initMap3dStudio() {
     heightmapInput.value = '';
     if (!file) return;
     try {
+      setLoading(true, `Extruding ${file.name} locally…`);
+      await new Promise((r) => requestAnimationFrame(r));
       const gridSize = Number(gridResSel.value) || 150;
       const terrain = await heightmapFromImageFile(file, gridSize);
       state.placeLabel = file.name.replace(/\.[^.]+$/, '');
@@ -892,6 +918,8 @@ export function initMap3dStudio() {
       trackEvent('map3d_offline_heightmap');
     } catch {
       showToast('Could not read heightmap image');
+    } finally {
+      setLoading(false);
     }
   });
 
