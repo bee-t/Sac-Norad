@@ -207,7 +207,7 @@ function initPrivacyModal() {
     }
     if (swSub) {
       swSub.textContent = offline
-        ? 'You are offline right now — all 15 studios remain active'
+        ? 'You are offline right now — all 17 studios remain active'
         : controlled
           ? 'Service Worker active — works even with Wi-Fi turned off'
           : 'All studios run directly in browser memory with zero uploads';
