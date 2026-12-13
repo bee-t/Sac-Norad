@@ -250,6 +250,7 @@ function initPrivacyModal() {
 
 function initTheme() {
   const toggleBtn = document.getElementById('theme-toggle');
+  const surfaceBtn = document.getElementById('surface-toggle');
   const sunIcon = document.getElementById('theme-icon-sun');
   const moonIcon = document.getElementById('theme-icon-moon');
   const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -257,21 +258,65 @@ function initTheme() {
   const saved = localStorage.getItem('sac-norad-theme') || localStorage.getItem('folio-theme');
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   let current = saved || (prefersDark ? 'dark' : 'light');
+  let surface = localStorage.getItem('sac-norad-surface') === 'glass' ? 'glass' : 'classic';
+
+  function syncMetaColor() {
+    if (!metaTheme) return;
+    if (surface === 'glass') {
+      metaTheme.setAttribute('content', current === 'dark' ? '#05070e' : '#edf2f9');
+    } else {
+      metaTheme.setAttribute('content', current === 'dark' ? '#000000' : '#ffffff');
+    }
+  }
 
   function apply(theme) {
     current = theme;
     document.documentElement.setAttribute('data-theme', theme);
     sunIcon.classList.toggle('hidden', theme !== 'dark');
     moonIcon.classList.toggle('hidden', theme === 'dark');
-    if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#000000' : '#ffffff');
     localStorage.setItem('sac-norad-theme', theme);
+    syncMetaColor();
+  }
+
+  function applySurface(mode, announce = false) {
+    surface = mode === 'glass' ? 'glass' : 'classic';
+    if (surface === 'glass') {
+      document.documentElement.setAttribute('data-surface', 'glass');
+    } else {
+      document.documentElement.removeAttribute('data-surface');
+    }
+    if (surfaceBtn) {
+      const active = surface === 'glass';
+      surfaceBtn.classList.toggle('active', active);
+      surfaceBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      surfaceBtn.title = active
+        ? 'Frosted Glass (Modern) active — click for Classic Crisp'
+        : 'Switch to Frosted Glass (Modern)';
+    }
+    localStorage.setItem('sac-norad-surface', surface);
+    syncMetaColor();
+    if (announce) {
+      showToast(
+        surface === 'glass'
+          ? 'Frosted Glass (Modern) enabled — works with Light & Dark'
+          : 'Classic Crisp surface restored'
+      );
+      trackEvent('surface_toggle', { surface });
+    }
   }
 
   apply(current);
+  applySurface(surface, false);
 
   toggleBtn.addEventListener('click', () => {
     apply(current === 'dark' ? 'light' : 'dark');
   });
+
+  if (surfaceBtn) {
+    surfaceBtn.addEventListener('click', () => {
+      applySurface(surface === 'glass' ? 'classic' : 'glass', true);
+    });
+  }
 }
 
 function initPwa() {

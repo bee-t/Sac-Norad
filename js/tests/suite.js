@@ -2937,6 +2937,34 @@ function buildSuites(ctx) {
           },
         },
         {
+          name: 'Frosted Glass (Modern) surface toggle works cleanly across Light & Dark themes',
+          fn: () => {
+            const { doc, win } = ctx;
+            const surfBtn = doc.getElementById('surface-toggle');
+            const themeBtn = doc.getElementById('theme-toggle');
+            assert(Boolean(surfBtn), 'Surface toggle button exists in navbar');
+            const origSurface = doc.documentElement.getAttribute('data-surface');
+            const origTheme = doc.documentElement.getAttribute('data-theme');
+
+            // Enable Frosted Glass
+            if (origSurface === 'glass') surfBtn.click();
+            surfBtn.click();
+            assertEqual(doc.documentElement.getAttribute('data-surface'), 'glass', 'data-surface="glass" applied');
+            assertEqual(surfBtn.getAttribute('aria-pressed'), 'true', 'aria-pressed set to true');
+            assertEqual(win.localStorage.getItem('sac-norad-surface'), 'glass', 'glass surface persisted in localStorage');
+
+            // Toggle theme while Frosted Glass is active
+            themeBtn.click();
+            assertEqual(doc.documentElement.getAttribute('data-surface'), 'glass', 'Frosted Glass persists across Light/Dark switch');
+
+            // Restore Classic Crisp and original theme
+            surfBtn.click();
+            assertEqual(doc.documentElement.getAttribute('data-surface'), null, 'Classic surface removes data-surface');
+            assertEqual(surfBtn.getAttribute('aria-pressed'), 'false', 'aria-pressed reset to false');
+            if (doc.documentElement.getAttribute('data-theme') !== origTheme) themeBtn.click();
+          },
+        },
+        {
           name: 'Zero uncaught runtime errors after running all 17 studios, chaining & Spotlight',
           fn: () => {
             assertEqual(
