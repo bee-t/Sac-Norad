@@ -716,6 +716,26 @@ const COMMANDS = [
     },
   },
   {
+    id: 'ui-toggle-glass',
+    title: 'Toggle Frosted Glass (Modern) Surface',
+    desc: 'Switch between translucent Apple-inspired Frosted Glass and Classic Crisp surface (works in Light & Dark)',
+    kicker: 'Appearance',
+    keywords: 'glass frosted modern blur liquid translucent surface theme style aesthetic ui',
+    action: () => {
+      document.getElementById('surface-toggle')?.click();
+    },
+  },
+  {
+    id: 'ui-toggle-theme',
+    title: 'Toggle Dark / Light Appearance',
+    desc: 'Switch between Dark Mode and Light Mode instantly (persisted locally)',
+    kicker: 'Appearance',
+    keywords: 'dark mode light mode theme appearance night day color scheme',
+    action: () => {
+      document.getElementById('theme-toggle')?.click();
+    },
+  },
+  {
     id: 'recipe-safe-id',
     title: 'Recipe: Safe ID Share (Redact → Strip EXIF → Compress <2 MB)',
     desc: 'Step 1: Permanently black out sensitive ID numbers in Redact Studio, then chain straight to Compress Studio',

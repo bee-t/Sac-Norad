@@ -91,6 +91,8 @@ const UI = {
       'data-studio': ['Data Studio', 'JSON, YAML, CSV, Diff & Markdown', 'Format JSON & YAML, convert CSV ↔ JSON ↔ Markdown tables, compare diffs, and write live Markdown → HTML/PDF.'],
       'dev-studio': ['Dev Studio', 'JWT, Regex, Base64, Color & Cron', 'Offline Base64/URL codec, JWT inspector, live Regex tester, SHA-256/512 checksums, WCAG Color Contrast & Cron explainer.'],
       'qr-studio': ['QR & Wi-Fi Cards', 'Vector QR & printable Wi-Fi cards', 'Generate crisp vector SVG or PNG QR codes and design printable minimalist home Wi-Fi cards guests can scan instantly.'],
+      'whiteboard': ['Whiteboard & Simulator', 'Infinite canvas, draw.io shapes & live traffic sim', 'Freeform infinite canvas with shapes, bound arrows, sticky notes, draw.io templates, live traffic simulation & 60fps MP4 export.'],
+      'map-3d': ['3D Map Print Studio', 'Terrain, 3D buildings, streets & water → watertight .STL', 'Select any city block or mountain on the map to build slicer-ready watertight .STL, .OBJ & multi-color AMS packs locally.'],
     },
   },
   es: {
@@ -166,6 +168,8 @@ const UI = {
       'data-studio': ['Datos Studio', 'JSON, YAML, CSV, Diff y Markdown', 'Formatea JSON/YAML, convierte CSV ↔ JSON ↔ tablas Markdown, compara textos y edita Markdown.'],
       'dev-studio': ['Dev Studio', 'JWT, Regex, Base64, Color y Cron', 'Base64/URL, inspector JWT offline, Regex en vivo, hashes SHA-256/512, contraste WCAG y Cron.'],
       'qr-studio': ['QR y Tarjeta Wi-Fi', 'QR vectorial y tarjetas imprimibles', 'Genera códigos QR SVG/PNG y diseña tarjetas Wi-Fi minimalistas listas para imprimir.'],
+      'whiteboard': ['Pizarra y Simulador', 'Lienzo infinito, formas draw.io y tráfico en vivo', 'Lienzo infinito con formas, flechas enlazadas, notas adhesivas, plantillas y exportación MP4 a 60fps.'],
+      'map-3d': ['Mapas 3D para Imprimir', 'Terreno, edificios 3D, calles y agua → .STL', 'Selecciona cualquier ciudad o montaña en el mapa y exporta modelos .STL, .OBJ y packs multicolor AMS.'],
     },
   },
   de: {
@@ -241,6 +245,8 @@ const UI = {
       'data-studio': ['Daten Studio', 'JSON, YAML, CSV, Diff & MD', 'JSON/YAML formatieren, CSV ↔ JSON ↔ Markdown-Tabellen, Diff-Vergleich und Live-Markdown.'],
       'dev-studio': ['Dev Studio', 'JWT, Regex, Base64, Farbe, Cron', 'Base64/URL, Offline-JWT-Inspektor, Live-Regex, SHA-256/512, WCAG-Kontrast & Cron-Erklärer.'],
       'qr-studio': ['QR & WLAN-Karten', 'Vektor-QR & druckbare Karten', 'Gestochen scharfe SVG/PNG-QR-Codes und minimalistische WLAN-Karten zum Ausdrucken.'],
+      'whiteboard': ['Whiteboard & Simulator', 'Unendliche Zeichenfläche, draw.io-Formen & Live-Sim', 'Freihand-Canvas mit Formen, Pfeilen, Haftnotizen, Vorlagen, Live-Traffic-Simulation & 60fps-MP4-Export.'],
+      'map-3d': ['3D-Kartendruck-Studio', 'Gelände, 3D-Gebäude, Straßen & Wasser → .STL', 'Wähle einen beliebigen Kartenausschnitt und exportiere wasserdichte .STL-, .OBJ- & Mehrfarb-AMS-Pakete.'],
     },
   },
   fr: {
@@ -316,6 +322,8 @@ const UI = {
       'data-studio': ['Données Studio', 'JSON, YAML, CSV, Diff & Markdown', 'Formatez JSON/YAML, convertissez CSV ↔ JSON ↔ Markdown, comparez des textes et exportez en HTML/PDF.'],
       'dev-studio': ['Dev Studio', 'JWT, Regex, Base64, Couleur & Cron', 'Base64/URL, inspecteur JWT hors ligne, Regex en direct, SHA-256/512, contraste WCAG et Cron.'],
       'qr-studio': ['QR & Cartes Wi-Fi', 'QR vectoriel & cartes imprimables', 'Générez des QR codes SVG/PNG et des cartes Wi-Fi minimalistes prêtes à imprimer.'],
+      'whiteboard': ['Tableau blanc & Simulateur', 'Canevas infini, formes draw.io & simulation', 'Canevas libre avec formes, flèches liées, post-it, modèles, simulation de trafic en direct & export MP4 60fps.'],
+      'map-3d': ['Cartes 3D à Imprimer', 'Relief, bâtiments 3D, rues & eau → .STL', 'Sélectionnez une zone sur la carte pour générer des fichiers .STL étanches, .OBJ et packs AMS multicolores.'],
     },
   },
   ar: {
@@ -391,6 +399,8 @@ const UI = {
       'data-studio': ['استوديو البيانات', 'JSON و YAML و CSV و Markdown', 'نسّق JSON/YAML، حوّل CSV و Markdown، قارن النصوص واكتب Markdown حيّاً.'],
       'dev-studio': ['استوديو المطورين', 'JWT و Regex و Base64 و Cron', 'ترميز Base64، فاحص JWT محلي، Regex، بصمات SHA-256، تباين الألوان و Cron.'],
       'qr-studio': ['رموز QR وبطاقة Wi-Fi', 'QR متجهي وبطاقات للطباعة', 'أنشئ رموز QR عالية الدقة وبطاقات واي فاي أنيقة جاهزة للطباعة.'],
+      'whiteboard': ['السبورة اللانهائية والمحاكي', 'لوحة لانهائية وأشكال ومحاكاة مباشرة', 'لوحة رسم حرة بالأشكال والأسهم والملاحظات اللاصقة والقوالب ومحاكاة حركة المرور وتصدير MP4.'],
+      'map-3d': ['طباعة الخرائط ثلاثية الأبعاد', 'التضاريس والمباني والطرق والمياه ← .STL', 'اختر أي منطقة على الخريطة لتوليد ملفات .STL و .OBJ وحزم AMS متعددة الألوان للطباعة ثلاثية الأبعاد.'],
     },
   },
   ur: {
@@ -466,6 +476,8 @@ const UI = {
       'data-studio': ['ڈیٹا اسٹوڈیو', 'JSON، YAML، CSV، Diff اور MD', 'JSON/YAML فارمیٹ کریں، CSV اور Markdown ٹیبل بنائیں اور لائیو Markdown لکھیں۔'],
       'dev-studio': ['ڈیو اسٹوڈیو', 'JWT، Regex، Base64، کلر، Cron', 'Base64/URL، آف لائن JWT، Regex، SHA-256، WCAG کلر کنٹراسٹ اور Cron۔'],
       'qr-studio': ['QR اور وائی فائی کارڈ', 'ویکٹر QR اور پرنٹ ایبل کارڈ', 'صاف SVG/PNG QR کوڈز اور پرنٹ کے لیے وائی فائی کارڈ بنائیں۔'],
+      'whiteboard': ['وائٹ بورڈ اور سمیلیٹر', 'لامحدود کینوس، اشکال اور لائیو سمیولیشن', 'اشکال، تیروں، اسٹکی نوٹس، ٹیمپلیٹس، لائیو ٹریفک سمیولیشن اور 60fps MP4 ایکسپورٹ کے ساتھ وائٹ بورڈ۔'],
+      'map-3d': ['3D میپ پرنٹ اسٹوڈیو', 'زمین، 3D عمارتیں، سڑکیں اور پانی → .STL', 'نقشے کا کوئی بھی حصہ منتخب کریں اور 3D پرنٹنگ کے لیے .STL، .OBJ اور ملٹی کلر AMS پیک بنائیں۔'],
     },
   },
   hi: {
@@ -541,6 +553,8 @@ const UI = {
       'data-studio': ['डेटा स्टूडियो', 'JSON, YAML, CSV, Diff व MD', 'JSON/YAML फ़ॉर्मेट, CSV टेबल, टेक्स्ट डिफ़ और लाइव Markdown एडिटर।'],
       'dev-studio': ['डेव स्टूडियो', 'JWT, Regex, Base64, कलर, Cron', 'Base64/URL, ऑफ़लाइन JWT, लाइव Regex, SHA-256, WCAG कंट्रास्ट और Cron।'],
       'qr-studio': ['QR व वाई-फ़ाई कार्ड', 'वेक्टर QR और प्रिंट कार्ड', 'SVG/PNG QR कोड और प्रिंट करने योग्य वाई-फ़ाई कार्ड बनाएँ।'],
+      'whiteboard': ['व्हाइटबोर्ड और सिम्युलेटर', 'अनंत कैनवास, draw.io आकार और लाइव सिम', 'आकार, जुड़े हुए तीर, स्टिकी नोट्स, टेम्पलेट्स, लाइव ट्रैफ़िक सिमुलेशन और 60fps MP4 एक्सपोर्ट।'],
+      'map-3d': ['3D मैप प्रिंट स्टूडियो', 'भूभाग, 3D इमारतें, सड़कें और जल → .STL', 'मानचित्र पर कोई भी क्षेत्र चुनें और 3D प्रिंटिंग के लिए .STL, .OBJ व मल्टी-कलर AMS पैक बनाएँ।'],
     },
   },
   zh: {
@@ -616,6 +630,8 @@ const UI = {
       'data-studio': ['数据工作室', 'JSON、YAML、CSV、对比与 MD', '格式化 JSON/YAML、CSV 与 Markdown 表格互转、行对比与实时 Markdown。'],
       'dev-studio': ['开发者工具', 'JWT、正则、Base64、配色与 Cron', '本地 JWT 解析、实时正则高亮、SHA-256/512、WCAG 对比度与 Cron 解析。'],
       'qr-studio': ['二维码与 Wi-Fi 卡', '矢量 SVG 二维码与打印卡片', '生成高清 SVG/PNG 二维码及可打印的极简家庭 Wi-Fi 卡片。'],
+      'whiteboard': ['无限白板与流量模拟器', '无限画布、draw.io 图形与实时仿真', '自由绘制图形、自动吸附箭头、便签、架构模板、实时流量仿真并导出 60fps MP4。'],
+      'map-3d': ['3D 地图打印工作室', '地形、3D 建筑、道路与水系 → .STL', '在地图上框选任意街区或山脉，本地生成可切片的封闭 .STL、.OBJ 及多色 AMS 套装。'],
     },
   },
   ja: {
@@ -691,6 +707,8 @@ const UI = {
       'data-studio': ['データスタジオ', 'JSON・YAML・CSV・Diff・MD', 'JSON/YAML 整形、CSV/Markdown 表変換、差分比較、ライブ Markdown エディタ。'],
       'dev-studio': ['開発ツール', 'JWT・Regex・Base64・色・Cron', 'オフライン JWT 解析、正規表現、SHA-256/512、WCAG コントラスト、Cron 解析。'],
       'qr-studio': ['QR・Wi-Fi カード', 'SVG QR & 印刷用 Wi-Fi カード', '高精細な SVG/PNG QR コードと印刷できる Wi-Fi カードを作成。'],
+      'whiteboard': ['ホワイトボード & シミュレーター', '無限キャンバス、図形 & ライブシミュレーション', '図形・接続矢印・付箋・テンプレート・トラフィック模擬と 60fps MP4 書き出しに対応。'],
+      'map-3d': ['3D マップ印刷スタジオ', '地形・3D 建物・道路・水系 → .STL', '地図上の任意のエリアから 3D プリンタ用の .STL・.OBJ・マルチカラー AMS パックをローカル生成。'],
     },
   },
   fi: {
@@ -766,6 +784,8 @@ const UI = {
       'data-studio': ['Datastudio', 'JSON, YAML, CSV, Diff ja Markdown', 'Muotoile JSON & YAML, muunna CSV ↔ JSON ↔ Markdown-taulukoita, vertaile eroja ja kirjoita Markdownia.'],
       'dev-studio': ['Kehitysstudio', 'JWT, Regex, Base64, Väri ja Cron', 'Offline Base64/URL, JWT-tarkastaja, live-Regex, SHA-256/512-tarkistussummat, WCAG-kontrasti ja Cron-selitin.'],
       'qr-studio': ['QR ja Wi-Fi-kortit', 'Vektori-QR ja tulostettavat Wi-Fi-kortit', 'Luo teräviä SVG/PNG QR-koodeja ja suunnittele minimalistisia tulostettavia Wi-Fi-kortteja vieraille.'],
+      'whiteboard': ['Valkotaulu ja simulaattori', 'Ääretön kangas, draw.io-muodot ja simulaatio', 'Vapaamuotoinen valkotaulu muodoilla, sidotuilla nuolilla, tarralapuilla, live-simulaatiolla ja 60fps MP4-viennillä.'],
+      'map-3d': ['3D-karttatulostusstudio', 'Maasto, 3D-rakennukset, tiet ja vesi → .STL', 'Valitse mikä tahansa kartta-alue ja vie 3D-tulostettavat .STL-, .OBJ- ja moniväriset AMS-paketit paikallisesti.'],
     },
   },
 };

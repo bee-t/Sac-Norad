@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Sac-Norad — Local File Studio",
   "short_name": "Sac-Norad",
-  "description": "500+ individual tools consolidated into 16 private, offline-ready browser studios: Infinite Whiteboard & Traffic Simulator, 9-mode Office & E-Book Converter, iPhone HEIC photos, PDFs, OCR, business docs, screen & webcam capture, redaction, AES-256 encryption, image filters, audio FX & GIF89a, barcodes & QR scanner, LaTeX IDE & dev tools at sac-norad.net. Zero uploads.",
+  "description": "500+ individual tools consolidated into 17 private, offline-ready browser studios: 3D Map Print Studio (.STL & AMS packs), Infinite Whiteboard & Traffic Simulator, 9-mode Office & E-Book Converter, iPhone HEIC photos, PDFs, OCR, business docs, screen & webcam capture, redaction, AES-256 encryption, image filters, audio FX & GIF89a, barcodes & QR scanner, LaTeX IDE & dev tools at sac-norad.net. Zero uploads.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -32,6 +32,12 @@
   ],
   "shortcuts": [
     {
+      "name": "3D Map Print Studio",
+      "short_name": "3D Map Print",
+      "url": "./#map-3d",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "Whiteboard & Simulator",
       "short_name": "Whiteboard",
       "url": "./#whiteboard",
@@ -47,12 +53,6 @@
       "name": "Compress PDF & ZIP",
       "short_name": "Compress",
       "url": "./#compress-studio",
-      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "Redact Studio",
-      "short_name": "Redact",
-      "url": "./#redact-studio",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     },
     {
