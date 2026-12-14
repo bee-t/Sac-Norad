@@ -764,15 +764,19 @@ export function initMap3dStudio() {
   }
 
   function resizeMapCanvas() {
-    const rect = mapStage.getBoundingClientRect();
-    if (rect.width < 20 || rect.height < 20) return;
+    const w = Math.round(mapStage.clientWidth);
+    const h = Math.round(mapStage.clientHeight);
+    if (w < 20 || h < 20) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    mapCssW = Math.round(rect.width);
-    mapCssH = Math.round(rect.height);
-    mapCanvas.width = Math.round(mapCssW * dpr);
-    mapCanvas.height = Math.round(mapCssH * dpr);
-    mapCanvas.style.width = `${mapCssW}px`;
-    mapCanvas.style.height = `${mapCssH}px`;
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+    if (w === mapCssW && h === mapCssH && mapCanvas.width === targetW && mapCanvas.height === targetH) {
+      return;
+    }
+    mapCssW = w;
+    mapCssH = h;
+    mapCanvas.width = targetW;
+    mapCanvas.height = targetH;
     drawSlippyMap();
   }
 
@@ -1154,9 +1158,14 @@ export function initMap3dStudio() {
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   if (typeof ResizeObserver === 'function') {
+    let resizeRaf = 0;
     new ResizeObserver(() => {
-      resizeMapCanvas();
-      viewer.resize();
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        resizeMapCanvas();
+        viewer.resize();
+      });
     }).observe(host);
   }
   window.addEventListener('sac-norad:route', (e) => {
