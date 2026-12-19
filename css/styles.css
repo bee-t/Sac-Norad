@@ -160,6 +160,16 @@ img, canvas, svg {
   top: 0;
   z-index: 100;
   min-height: var(--nav-height);
+}
+
+/* Backdrop sits on ::before (not .site-nav itself) so child dropdowns
+   (.nav-popover, .lang-menu, .surface-menu) are never trapped in a Backdrop Root! */
+.site-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
   background: var(--bg-nav);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -167,6 +177,8 @@ img, canvas, svg {
 }
 
 .nav-inner {
+  position: relative;
+  z-index: 1;
   max-width: 1240px;
   min-height: var(--nav-height);
   margin: 0 auto;
@@ -9496,7 +9508,7 @@ html[data-surface="glass"][data-theme="dark"] body::before {
 }
 
 /* Top-level frosted containers ONLY (no nested backdrop-filter inside cards) */
-html[data-surface="glass"] .site-nav {
+html[data-surface="glass"] .site-nav::before {
   background: var(--bg-nav);
   backdrop-filter: saturate(190%) blur(22px);
   -webkit-backdrop-filter: saturate(190%) blur(22px);
@@ -9504,7 +9516,7 @@ html[data-surface="glass"] .site-nav {
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.25);
 }
 
-html[data-surface="glass"][data-theme="dark"] .site-nav {
+html[data-surface="glass"][data-theme="dark"] .site-nav::before {
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -9629,7 +9641,7 @@ html[data-surface="glass"] :is(
     --bg-nav: rgba(18, 20, 28, 0.96);
   }
   html[data-surface="glass"] :is(
-    .site-nav,
+    .site-nav::before,
     .studio-rail,
     .hero-metrics,
     .bento-filter,
@@ -9681,9 +9693,10 @@ html[data-surface="glass"] :is(
    ========================================================================== */
 html[data-surface="liquid-tinted"] {
   --lg-fill: rgba(255, 255, 255, 0.44);
-  --lg-fill-menu: rgba(255, 255, 255, 0.72);
+  --lg-fill-menu: rgba(255, 255, 255, 0.56);
   --lg-border: rgba(255, 255, 255, 0.72);
   --lg-blur: 11px;
+  --lg-blur-menu: 14px;
   --lg-sat: 190%;
   --lg-bright: 1.03;
   --lg-shadow:
@@ -9697,9 +9710,10 @@ html[data-surface="liquid-tinted"] {
 
 html[data-surface="liquid-tinted"][data-theme="dark"] {
   --lg-fill: rgba(26, 30, 42, 0.46);
-  --lg-fill-menu: rgba(24, 28, 40, 0.76);
+  --lg-fill-menu: rgba(24, 28, 40, 0.62);
   --lg-border: rgba(255, 255, 255, 0.20);
   --lg-blur: 12px;
+  --lg-blur-menu: 15px;
   --lg-sat: 185%;
   --lg-bright: 1.06;
   --lg-shadow:
@@ -9713,9 +9727,10 @@ html[data-surface="liquid-tinted"][data-theme="dark"] {
 
 html[data-surface="liquid-clear"] {
   --lg-fill: rgba(255, 255, 255, 0.14);
-  --lg-fill-menu: rgba(255, 255, 255, 0.58);
+  --lg-fill-menu: rgba(255, 255, 255, 0.34);
   --lg-border: rgba(255, 255, 255, 0.82);
   --lg-blur: 2.5px;
+  --lg-blur-menu: 5px;
   --lg-sat: 165%;
   --lg-bright: 1.04;
   --lg-shadow:
@@ -9729,9 +9744,10 @@ html[data-surface="liquid-clear"] {
 
 html[data-surface="liquid-clear"][data-theme="dark"] {
   --lg-fill: rgba(16, 20, 28, 0.20);
-  --lg-fill-menu: rgba(18, 22, 32, 0.66);
+  --lg-fill-menu: rgba(18, 22, 32, 0.42);
   --lg-border: rgba(255, 255, 255, 0.30);
   --lg-blur: 2.5px;
+  --lg-blur-menu: 5px;
   --lg-sat: 165%;
   --lg-bright: 1.08;
   --lg-shadow:
@@ -9743,26 +9759,45 @@ html[data-surface="liquid-clear"][data-theme="dark"] {
     inset -1px -1px 0 0 rgba(255, 255, 255, 0.18);
 }
 
-/* Detached Floating Liquid Glass Capsule Navbar */
+/* Detached Floating Liquid Glass Capsule Navbar
+   Glass backdrop sits on .nav-inner::before (NOT .nav-inner itself!) so every
+   submenu (.nav-popover, .lang-menu, .surface-menu) samples the live page cleanly! */
 html[data-surface^="liquid-"] .site-nav {
   background: transparent;
-  border-bottom: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   padding: 10px 16px 0;
   pointer-events: none;
 }
 
+html[data-surface^="liquid-"] .site-nav::before {
+  display: none;
+}
+
 html[data-surface^="liquid-"] .nav-inner {
+  position: relative;
   pointer-events: auto;
   max-width: 1216px;
   border-radius: 999px;
   padding: 4px 14px 4px 18px;
+  background: transparent;
+}
+
+html[data-surface^="liquid-"] .nav-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
   background: var(--lg-fill);
   border: 1px solid var(--lg-border);
   box-shadow: var(--lg-shadow), var(--lg-specular);
   backdrop-filter: url(#sn-lg-refract) blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+}
+
+html[data-surface^="liquid-"] .nav-inner > * {
+  position: relative;
+  z-index: 1;
 }
 
 @media (max-width: 980px) {
@@ -9844,12 +9879,13 @@ html[data-surface^="liquid-"] .toast {
   color: var(--text-primary);
 }
 
-/* Floating Overlays & Menus keep slightly stronger fill for effortless readability */
+/* Floating Overlays & Submenus get TRUE Liquid Glass optical edge refraction! */
 html[data-surface^="liquid-"] :is(
   .nav-popover,
   .lang-menu,
   .surface-menu,
   .cselect-menu,
+  .wb-export-menu,
   .spotlight-card,
   .sn-handoff-card,
   .privacy-modal-card,
@@ -9861,15 +9897,15 @@ html[data-surface^="liquid-"] :is(
   background: var(--lg-fill-menu);
   border-color: var(--lg-border);
   box-shadow: var(--lg-shadow), var(--lg-specular);
-  backdrop-filter: blur(18px) saturate(190%);
-  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  backdrop-filter: url(#sn-lg-refract) blur(var(--lg-blur-menu)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  -webkit-backdrop-filter: blur(var(--lg-blur-menu)) saturate(var(--lg-sat));
 }
 
 /* Adaptive crisp text legibility in Clear Liquid Glass over scrolling cards */
-html[data-surface="liquid-clear"] :is(.nav-inner, .bento-filter, .toast) {
+html[data-surface="liquid-clear"] :is(.nav-inner, .nav-popover, .lang-menu, .surface-menu, .cselect-menu, .bento-filter, .toast) {
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.32);
 }
-html[data-surface="liquid-clear"][data-theme="dark"] :is(.nav-inner, .bento-filter, .toast) {
+html[data-surface="liquid-clear"][data-theme="dark"] :is(.nav-inner, .nav-popover, .lang-menu, .surface-menu, .cselect-menu, .bento-filter, .toast) {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
 }
 html[data-surface="liquid-clear"] .bento-filter-btn.active {
@@ -9912,7 +9948,7 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
     --lg-fill-menu: rgba(28, 30, 40, 0.98);
   }
   html[data-surface^="liquid-"] :is(
-    .nav-inner,
+    .nav-inner::before,
     .studio-rail,
     .bento-filter,
     .hero-eyebrow,
@@ -9926,6 +9962,7 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
     .lang-menu,
     .surface-menu,
     .cselect-menu,
+    .wb-export-menu,
     .spotlight-card,
     .sn-handoff-card,
     .privacy-modal-card,
