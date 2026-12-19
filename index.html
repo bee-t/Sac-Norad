@@ -35,13 +35,14 @@
         var t = localStorage.getItem('sac-norad-theme') || localStorage.getItem('folio-theme');
         if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', t);
-        if (localStorage.getItem('sac-norad-surface') === 'glass') {
-          document.documentElement.setAttribute('data-surface', 'glass');
+        var s = localStorage.getItem('sac-norad-surface');
+        if (s === 'glass' || s === 'liquid-tinted' || s === 'liquid-clear') {
+          document.documentElement.setAttribute('data-surface', s);
         }
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./css/styles.css?v=113" />
+  <link rel="stylesheet" href="./css/styles.css?v=114" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -99,9 +100,18 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=113"></script>
+  <script type="module" src="./js/app.js?v=114"></script>
 </head>
 <body>
+  <!-- Optical Edge-Lensing SVG Filter (Activated only in Liquid Glass modes) -->
+  <svg width="0" height="0" style="position:fixed;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="sn-lg-refract" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feImage id="sn-lg-disp-img" result="dispMap" preserveAspectRatio="none" />
+        <feDisplacementMap id="sn-lg-disp-map" in="SourceGraphic" in2="dispMap" scale="24" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
   <!-- Global Frosted Top Navigation -->
   <header class="site-nav">
     <div class="nav-inner">
@@ -245,12 +255,48 @@
           <span class="privacy-dot"></span>
           <span class="privacy-label" id="privacy-label">100% Local</span>
         </button>
-        <button type="button" class="icon-btn surface-toggle" id="surface-toggle" aria-label="Toggle frosted glass mode" aria-pressed="false" title="Toggle Frosted Glass (Modern)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="4" y="4" width="11" height="11" rx="3" opacity="0.55"/>
-            <rect x="9" y="9" width="11" height="11" rx="3" fill="currentColor" fill-opacity="0.16"/>
-          </svg>
-        </button>
+        <div class="surface-switcher" id="surface-switcher">
+          <button type="button" class="icon-btn surface-toggle" id="surface-toggle" aria-label="Surface style options" aria-expanded="false" aria-haspopup="true" title="Surface style (Classic, Frosted, Liquid Glass)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="4" width="11" height="11" rx="3" opacity="0.55"/>
+              <rect x="9" y="9" width="11" height="11" rx="3" fill="currentColor" fill-opacity="0.16"/>
+            </svg>
+          </button>
+          <div id="surface-menu" class="surface-menu" role="menu" aria-label="Choose surface style">
+            <div class="surface-menu-head">
+              <span>Surface Style</span>
+              <span class="surface-menu-tag">Light &amp; Dark</span>
+            </div>
+            <button type="button" class="surface-option active" data-surface-opt="classic" role="menuitemradio" aria-checked="true">
+              <span class="surface-opt-copy">
+                <span class="surface-opt-name">Classic Crisp</span>
+                <span class="surface-opt-desc">Fastest · Zero blur</span>
+              </span>
+              <span class="surface-opt-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="surface-option" data-surface-opt="glass" role="menuitemradio" aria-checked="false">
+              <span class="surface-opt-copy">
+                <span class="surface-opt-name">Frosted Glass</span>
+                <span class="surface-opt-desc">Soft translucent cards &amp; aurora</span>
+              </span>
+              <span class="surface-opt-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="surface-option" data-surface-opt="liquid-tinted" role="menuitemradio" aria-checked="false">
+              <span class="surface-opt-copy">
+                <span class="surface-opt-name">Liquid Glass · Tinted</span>
+                <span class="surface-opt-desc">Refractive floating chrome · Balanced</span>
+              </span>
+              <span class="surface-opt-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="surface-option" data-surface-opt="liquid-clear" role="menuitemradio" aria-checked="false">
+              <span class="surface-opt-copy">
+                <span class="surface-opt-name">Liquid Glass · Clear</span>
+                <span class="surface-opt-desc">Ultra-clear optical crystal · Edge lensing</span>
+              </span>
+              <span class="surface-opt-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+        </div>
         <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle appearance">
           <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>

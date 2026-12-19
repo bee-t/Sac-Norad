@@ -583,6 +583,125 @@ img, canvas, svg {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
+.surface-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.surface-menu {
+  position: fixed;
+  top: 56px;
+  left: 12px;
+  width: 268px;
+  max-width: calc(100vw - 24px);
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px;
+  border-radius: 20px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: saturate(185%) blur(24px);
+  -webkit-backdrop-filter: saturate(185%) blur(24px);
+  z-index: 125;
+  animation: fadeUp 0.16s var(--ease-spring) both;
+}
+
+.surface-switcher.open .surface-menu {
+  display: flex;
+}
+
+.surface-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.surface-menu-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-pill);
+  color: var(--text-secondary);
+}
+
+.surface-option {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 13px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s var(--ease-apple), border-color 0.15s var(--ease-apple);
+}
+
+[dir="rtl"] .surface-option {
+  text-align: right;
+}
+
+.surface-option:hover {
+  background: var(--bg-pill);
+}
+
+.surface-option.active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.surface-opt-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.surface-opt-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--text-primary);
+}
+
+.surface-option.active .surface-opt-name {
+  color: var(--accent);
+}
+
+.surface-opt-desc {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.3;
+}
+
+.surface-opt-check {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  opacity: 0;
+  flex-shrink: 0;
+}
+
+.surface-option.active .surface-opt-check {
+  opacity: 1;
+}
+
 /* ==========================================================================
    Studio-Only Collapsible Left Rail (macOS / Linear Sidebar Style)
    ========================================================================== */
@@ -9462,6 +9581,7 @@ html[data-surface="glass"] :is(
   .privacy-modal-card,
   .nav-popover,
   .lang-menu,
+  .surface-menu,
   .cselect-menu,
   .global-drop-box,
   .wb-gallery-modal,
@@ -9539,6 +9659,7 @@ html[data-surface="glass"] :is(
     .privacy-modal-card,
     .nav-popover,
     .lang-menu,
+    .surface-menu,
     .cselect-menu,
     .global-drop-box,
     .wb-gallery-modal,
@@ -9546,6 +9667,272 @@ html[data-surface="glass"] :is(
     .wb-shape-card,
     .principles-section,
     .site-footer
+  ) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ==========================================================================
+   Authentic Apple Liquid Glass Modes ("liquid-tinted" & "liquid-clear")
+   Apple WWDC25 rule: Content stays crisp & high-contrast; ONLY floating
+   navigation, studio rail, filters, popovers, modals & tool pills use
+   refractive Liquid Glass with rim-only specular catch-lights (zero haze).
+   ========================================================================== */
+html[data-surface="liquid-tinted"] {
+  --lg-fill: rgba(255, 255, 255, 0.44);
+  --lg-fill-menu: rgba(255, 255, 255, 0.72);
+  --lg-border: rgba(255, 255, 255, 0.72);
+  --lg-blur: 11px;
+  --lg-sat: 190%;
+  --lg-bright: 1.03;
+  --lg-shadow:
+    0 12px 32px -6px rgba(15, 23, 42, 0.14),
+    0 2px 8px -2px rgba(15, 23, 42, 0.08),
+    0 0 0 0.5px rgba(0, 0, 0, 0.07);
+  --lg-specular:
+    inset 1px 1px 0 0 rgba(255, 255, 255, 0.94),
+    inset -1px -1px 0 0 rgba(255, 255, 255, 0.42);
+}
+
+html[data-surface="liquid-tinted"][data-theme="dark"] {
+  --lg-fill: rgba(26, 30, 42, 0.46);
+  --lg-fill-menu: rgba(24, 28, 40, 0.76);
+  --lg-border: rgba(255, 255, 255, 0.20);
+  --lg-blur: 12px;
+  --lg-sat: 185%;
+  --lg-bright: 1.06;
+  --lg-shadow:
+    0 16px 40px -6px rgba(0, 0, 0, 0.65),
+    0 4px 12px -2px rgba(0, 0, 0, 0.46),
+    0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  --lg-specular:
+    inset 1px 1px 0 0 rgba(255, 255, 255, 0.36),
+    inset -1px -1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+html[data-surface="liquid-clear"] {
+  --lg-fill: rgba(255, 255, 255, 0.14);
+  --lg-fill-menu: rgba(255, 255, 255, 0.58);
+  --lg-border: rgba(255, 255, 255, 0.82);
+  --lg-blur: 2.5px;
+  --lg-sat: 165%;
+  --lg-bright: 1.04;
+  --lg-shadow:
+    0 12px 32px -6px rgba(15, 23, 42, 0.16),
+    0 3px 10px -2px rgba(15, 23, 42, 0.09),
+    0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --lg-specular:
+    inset 1.25px 1.25px 0 0 rgba(255, 255, 255, 0.98),
+    inset -1px -1px 0 0 rgba(255, 255, 255, 0.55);
+}
+
+html[data-surface="liquid-clear"][data-theme="dark"] {
+  --lg-fill: rgba(16, 20, 28, 0.20);
+  --lg-fill-menu: rgba(18, 22, 32, 0.66);
+  --lg-border: rgba(255, 255, 255, 0.30);
+  --lg-blur: 2.5px;
+  --lg-sat: 165%;
+  --lg-bright: 1.08;
+  --lg-shadow:
+    0 18px 44px -6px rgba(0, 0, 0, 0.72),
+    0 4px 12px -2px rgba(0, 0, 0, 0.50),
+    0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  --lg-specular:
+    inset 1.25px 1.25px 0 0 rgba(255, 255, 255, 0.48),
+    inset -1px -1px 0 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Detached Floating Liquid Glass Capsule Navbar */
+html[data-surface^="liquid-"] .site-nav {
+  background: transparent;
+  border-bottom: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 10px 16px 0;
+  pointer-events: none;
+}
+
+html[data-surface^="liquid-"] .nav-inner {
+  pointer-events: auto;
+  max-width: 1216px;
+  border-radius: 999px;
+  padding: 4px 14px 4px 18px;
+  background: var(--lg-fill);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow), var(--lg-specular);
+  backdrop-filter: url(#sn-lg-refract) blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+}
+
+@media (max-width: 980px) {
+  html[data-surface^="liquid-"] .site-nav {
+    padding: 8px 10px 0;
+  }
+  html[data-surface^="liquid-"] .nav-inner {
+    border-radius: 22px;
+    padding: 8px 12px 6px;
+  }
+  html[data-surface^="liquid-"] .nav-popover,
+  html[data-surface^="liquid-"] .nav-group-right .nav-popover,
+  html[data-surface^="liquid-"][dir="rtl"] .nav-popover,
+  html[data-surface^="liquid-"][dir="rtl"] .nav-group-right .nav-popover {
+    top: 108px;
+  }
+}
+
+/* Floating Detached Liquid Glass Studio Left Rail (Desktop) */
+@media (min-width: 1180px) {
+  html[data-surface^="liquid-"] .studio-rail {
+    top: 76px;
+    left: 12px;
+    bottom: 14px;
+    border-radius: 22px;
+    border: 1px solid var(--lg-border);
+    background: var(--lg-fill);
+    box-shadow: var(--lg-shadow), var(--lg-specular);
+    backdrop-filter: url(#sn-lg-refract) blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  }
+  html[data-surface^="liquid-"][dir="rtl"] .studio-rail {
+    left: auto;
+    right: 12px;
+  }
+}
+
+/* Floating Pills, Filters, Modals, Menus & Tool Docks in Liquid Glass */
+html[data-surface^="liquid-"] :is(
+  .bento-filter,
+  .hero-eyebrow,
+  .toast,
+  .wb-pill,
+  .wb-tool-dock,
+  .m3d-map-layers,
+  .m3d-coords-pill,
+  .m3d-scale-pill
+) {
+  background: var(--lg-fill);
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-shadow), var(--lg-specular);
+  backdrop-filter: url(#sn-lg-refract) blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+}
+
+html[data-surface^="liquid-"] .bento-filter {
+  border-radius: 999px;
+  padding: 5px;
+}
+
+html[data-surface^="liquid-"] .bento-filter-btn {
+  border-radius: 999px;
+}
+
+/* Crisp selected pills with ZERO interior milky haze */
+html[data-surface^="liquid-"] .bento-filter-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 8px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+html[data-surface^="liquid-"] .bento-filter-btn.active .bento-filter-count {
+  color: rgba(255, 255, 255, 0.88);
+  opacity: 1;
+}
+
+html[data-surface^="liquid-"] .toast {
+  color: var(--text-primary);
+}
+
+/* Floating Overlays & Menus keep slightly stronger fill for effortless readability */
+html[data-surface^="liquid-"] :is(
+  .nav-popover,
+  .lang-menu,
+  .surface-menu,
+  .cselect-menu,
+  .spotlight-card,
+  .sn-handoff-card,
+  .privacy-modal-card,
+  .wb-sticky-panel,
+  .wb-gallery-modal,
+  .wb-ask-card,
+  .wb-shape-card
+) {
+  background: var(--lg-fill-menu);
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-shadow), var(--lg-specular);
+  backdrop-filter: blur(18px) saturate(190%);
+  -webkit-backdrop-filter: blur(18px) saturate(190%);
+}
+
+/* Adaptive crisp text legibility in Clear Liquid Glass over scrolling cards */
+html[data-surface="liquid-clear"] :is(.nav-inner, .bento-filter, .toast) {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.32);
+}
+html[data-surface="liquid-clear"][data-theme="dark"] :is(.nav-inner, .bento-filter, .toast) {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+html[data-surface="liquid-clear"] .bento-filter-btn.active {
+  text-shadow: none;
+}
+
+/* Subtle Hero Ambient Glow ONLY on Overview in Liquid Modes (gives clear glass rich color to refract!) */
+html[data-surface^="liquid-"] #view-overview .hero {
+  position: relative;
+}
+
+html[data-surface^="liquid-"] #view-overview .hero::before {
+  content: "";
+  position: absolute;
+  inset: -12px -24px 0;
+  z-index: -1;
+  border-radius: 36px;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 72% at 18% 18%, rgba(56, 189, 248, 0.16), transparent 64%),
+    radial-gradient(54% 68% at 84% 22%, rgba(139, 92, 246, 0.14), transparent 62%),
+    radial-gradient(50% 60% at 54% 92%, rgba(16, 185, 129, 0.10), transparent 60%);
+}
+
+html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
+  background:
+    radial-gradient(58% 72% at 18% 18%, rgba(41, 151, 255, 0.18), transparent 64%),
+    radial-gradient(54% 68% at 84% 22%, rgba(124, 58, 237, 0.17), transparent 62%),
+    radial-gradient(50% 60% at 54% 92%, rgba(20, 184, 166, 0.12), transparent 60%);
+}
+
+/* Respect OS Reduced Transparency in Liquid Glass modes */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-surface^="liquid-"] {
+    --lg-fill: rgba(255, 255, 255, 0.96);
+    --lg-fill-menu: rgba(255, 255, 255, 0.98);
+  }
+  html[data-surface^="liquid-"][data-theme="dark"] {
+    --lg-fill: rgba(24, 26, 34, 0.96);
+    --lg-fill-menu: rgba(28, 30, 40, 0.98);
+  }
+  html[data-surface^="liquid-"] :is(
+    .nav-inner,
+    .studio-rail,
+    .bento-filter,
+    .hero-eyebrow,
+    .toast,
+    .wb-pill,
+    .wb-tool-dock,
+    .m3d-map-layers,
+    .m3d-coords-pill,
+    .m3d-scale-pill,
+    .nav-popover,
+    .lang-menu,
+    .surface-menu,
+    .cselect-menu,
+    .spotlight-card,
+    .sn-handoff-card,
+    .privacy-modal-card,
+    .wb-sticky-panel,
+    .wb-gallery-modal,
+    .wb-ask-card,
+    .wb-shape-card
   ) {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

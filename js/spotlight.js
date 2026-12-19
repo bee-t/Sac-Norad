@@ -716,13 +716,43 @@ const COMMANDS = [
     },
   },
   {
-    id: 'ui-toggle-glass',
-    title: 'Toggle Frosted Glass (Modern) Surface',
-    desc: 'Switch between translucent Apple-inspired Frosted Glass and Classic Crisp surface (works in Light & Dark)',
+    id: 'ui-surface-liquid-clear',
+    title: 'Surface: Liquid Glass · Clear (Optical Crystal)',
+    desc: 'Ultra-clear floating Apple Liquid Glass chrome with live edge lensing (Light & Dark)',
     kicker: 'Appearance',
-    keywords: 'glass frosted modern blur liquid translucent surface theme style aesthetic ui',
+    keywords: 'liquid glass clear crystal optical refraction lens modern apple ios26 tahoe surface theme',
     action: () => {
-      document.getElementById('surface-toggle')?.click();
+      window.__snSetSurface?.('liquid-clear');
+    },
+  },
+  {
+    id: 'ui-surface-liquid-tinted',
+    title: 'Surface: Liquid Glass · Tinted (Balanced)',
+    desc: 'Balanced refractive floating Liquid Glass chrome with crisp content legibility',
+    kicker: 'Appearance',
+    keywords: 'liquid glass tinted translucent floating refractive surface theme',
+    action: () => {
+      window.__snSetSurface?.('liquid-tinted');
+    },
+  },
+  {
+    id: 'ui-surface-frosted',
+    title: 'Surface: Frosted Glass (Aurora Modern)',
+    desc: 'Soft frosted translucent cards over static ambient aurora mesh (Light & Dark)',
+    kicker: 'Appearance',
+    keywords: 'frosted glass blur aurora modern translucent surface theme',
+    action: () => {
+      window.__snSetSurface?.('glass');
+    },
+  },
+  {
+    id: 'ui-surface-classic',
+    title: 'Surface: Classic Crisp (Fastest · Zero Blur)',
+    desc: 'Turn off glass effects for maximum performance and zero blur overhead',
+    kicker: 'Appearance',
+    keywords: 'classic crisp off disable glass blur performance fast surface theme',
+    action: () => {
+      window.__snSetSurface?.('classic');
     },
   },
   {

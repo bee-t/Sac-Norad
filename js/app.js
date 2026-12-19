@@ -250,15 +250,72 @@ function initPrivacyModal() {
 
 function initTheme() {
   const toggleBtn = document.getElementById('theme-toggle');
+  const surfaceWrap = document.getElementById('surface-switcher');
   const surfaceBtn = document.getElementById('surface-toggle');
+  const surfaceMenu = document.getElementById('surface-menu');
   const sunIcon = document.getElementById('theme-icon-sun');
   const moonIcon = document.getElementById('theme-icon-moon');
   const metaTheme = document.querySelector('meta[name="theme-color"]');
 
+  const VALID_SURFACES = new Set(['classic', 'glass', 'liquid-tinted', 'liquid-clear']);
+  const SURFACE_META = {
+    classic: { label: 'Classic Crisp', toast: 'Classic Crisp surface active (fastest · zero blur)' },
+    glass: { label: 'Frosted Glass', toast: 'Frosted Glass enabled — works with Light & Dark' },
+    'liquid-tinted': { label: 'Liquid Glass (Tinted)', toast: 'Liquid Glass · Tinted enabled — floating refractive chrome' },
+    'liquid-clear': { label: 'Liquid Glass (Clear)', toast: 'Liquid Glass · Clear enabled — optical edge lensing' },
+  };
+
   const saved = localStorage.getItem('sac-norad-theme') || localStorage.getItem('folio-theme');
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   let current = saved || (prefersDark ? 'dark' : 'light');
-  let surface = localStorage.getItem('sac-norad-surface') === 'glass' ? 'glass' : 'classic';
+  const rawSurf = localStorage.getItem('sac-norad-surface') || 'classic';
+  let surface = VALID_SURFACES.has(rawSurf) ? rawSurf : 'classic';
+  let lensMapReady = false;
+
+  function ensureLiquidLensMap(mode) {
+    const dispMap = document.getElementById('sn-lg-disp-map');
+    if (dispMap) {
+      dispMap.setAttribute('scale', mode === 'liquid-clear' ? '26' : '16');
+    }
+    if (lensMapReady) return;
+    const feImg = document.getElementById('sn-lg-disp-img');
+    if (!feImg) return;
+    try {
+      const W = 256;
+      const H = 96;
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      const img = ctx.createImageData(W, H);
+      const d = img.data;
+      for (let y = 0; y < H; y++) {
+        const ny = (y / (H - 1)) * 2 - 1;
+        for (let x = 0; x < W; x++) {
+          const nx = (x / (W - 1)) * 2 - 1;
+          const ax = Math.abs(nx);
+          const ay = Math.abs(ny);
+          const edgeX = Math.max(0, (ax - 0.80) / 0.20);
+          const edgeY = Math.max(0, (ay - 0.64) / 0.36);
+          const r = Math.min(1, Math.hypot(edgeX, edgeY));
+          const bend = r * r * (3 - 2 * r);
+          const dx = Math.sign(nx) * edgeX * bend;
+          const dy = Math.sign(ny) * edgeY * bend;
+          const idx = (y * W + x) * 4;
+          d[idx] = Math.round(128 - dx * 115);
+          d[idx + 1] = Math.round(128 - dy * 115);
+          d[idx + 2] = 128;
+          d[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      feImg.setAttribute('href', c.toDataURL('image/png'));
+      lensMapReady = true;
+    } catch {
+      // ignore canvas errors in restricted contexts
+    }
+  }
 
   function syncMetaColor() {
     if (!metaTheme) return;
@@ -278,29 +335,48 @@ function initTheme() {
     syncMetaColor();
   }
 
+  function closeSurfaceMenu() {
+    if (!surfaceWrap || !surfaceBtn) return;
+    surfaceWrap.classList.remove('open');
+    surfaceBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function positionSurfaceMenu() {
+    if (!surfaceBtn || !surfaceMenu) return;
+    const rect = surfaceBtn.getBoundingClientRect();
+    const mw = surfaceMenu.offsetWidth || 268;
+    const vw = window.innerWidth;
+    const margin = 12;
+    let left = document.documentElement.dir === 'rtl' ? rect.left : rect.right - mw;
+    left = Math.max(margin, Math.min(left, vw - mw - margin));
+    surfaceMenu.style.top = `${Math.round(rect.bottom + 8)}px`;
+    surfaceMenu.style.left = `${Math.round(left)}px`;
+  }
+
   function applySurface(mode, announce = false) {
-    surface = mode === 'glass' ? 'glass' : 'classic';
-    if (surface === 'glass') {
-      document.documentElement.setAttribute('data-surface', 'glass');
-    } else {
+    surface = VALID_SURFACES.has(mode) ? mode : 'classic';
+    if (surface === 'classic') {
       document.documentElement.removeAttribute('data-surface');
+    } else {
+      document.documentElement.setAttribute('data-surface', surface);
+      if (surface.startsWith('liquid-')) ensureLiquidLensMap(surface);
     }
     if (surfaceBtn) {
-      const active = surface === 'glass';
+      const active = surface !== 'classic';
       surfaceBtn.classList.toggle('active', active);
-      surfaceBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      surfaceBtn.title = active
-        ? 'Frosted Glass (Modern) active — click for Classic Crisp'
-        : 'Switch to Frosted Glass (Modern)';
+      surfaceBtn.title = `Surface: ${SURFACE_META[surface].label} — click to change`;
+    }
+    if (surfaceMenu) {
+      surfaceMenu.querySelectorAll('[data-surface-opt]').forEach((opt) => {
+        const isOn = opt.dataset.surfaceOpt === surface;
+        opt.classList.toggle('active', isOn);
+        opt.setAttribute('aria-checked', isOn ? 'true' : 'false');
+      });
     }
     localStorage.setItem('sac-norad-surface', surface);
     syncMetaColor();
     if (announce) {
-      showToast(
-        surface === 'glass'
-          ? 'Frosted Glass (Modern) enabled — works with Light & Dark'
-          : 'Classic Crisp surface restored'
-      );
+      showToast(SURFACE_META[surface].toast);
       trackEvent('surface_toggle', { surface });
     }
   }
@@ -308,13 +384,50 @@ function initTheme() {
   apply(current);
   applySurface(surface, false);
 
+  window.__snSetSurface = (mode) => {
+    closeSurfaceMenu();
+    applySurface(mode, true);
+  };
+
   toggleBtn.addEventListener('click', () => {
+    closeSurfaceMenu();
     apply(current === 'dark' ? 'light' : 'dark');
   });
 
-  if (surfaceBtn) {
-    surfaceBtn.addEventListener('click', () => {
-      applySurface(surface === 'glass' ? 'classic' : 'glass', true);
+  if (surfaceBtn && surfaceWrap && surfaceMenu) {
+    surfaceBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !surfaceWrap.classList.contains('open');
+      closeAllNavPopovers();
+      document.getElementById('lang-switcher')?.classList.remove('open');
+      document.getElementById('lang-btn')?.setAttribute('aria-expanded', 'false');
+      surfaceWrap.classList.toggle('open', willOpen);
+      surfaceBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen) positionSurfaceMenu();
+    });
+
+    surfaceMenu.addEventListener('click', (e) => {
+      const opt = e.target.closest('[data-surface-opt]');
+      if (!opt) return;
+      e.stopPropagation();
+      const chosen = opt.dataset.surfaceOpt;
+      closeSurfaceMenu();
+      applySurface(chosen, true);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (surfaceWrap.classList.contains('open') && !surfaceWrap.contains(e.target)) {
+        closeSurfaceMenu();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && surfaceWrap.classList.contains('open')) {
+        closeSurfaceMenu();
+        surfaceBtn.focus();
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (surfaceWrap.classList.contains('open')) positionSurfaceMenu();
     });
   }
 }

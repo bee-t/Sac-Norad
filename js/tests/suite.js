@@ -2937,30 +2937,45 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Frosted Glass (Modern) surface toggle works cleanly across Light & Dark themes',
+          name: 'Surface style popover switches cleanly across Classic, Frosted, Liquid Tinted & Liquid Clear',
           fn: () => {
             const { doc, win } = ctx;
+            const surfWrap = doc.getElementById('surface-switcher');
             const surfBtn = doc.getElementById('surface-toggle');
+            const surfMenu = doc.getElementById('surface-menu');
             const themeBtn = doc.getElementById('theme-toggle');
-            assert(Boolean(surfBtn), 'Surface toggle button exists in navbar');
-            const origSurface = doc.documentElement.getAttribute('data-surface');
+            assert(Boolean(surfBtn) && Boolean(surfMenu), 'Surface toggle button and popover menu exist in navbar');
             const origTheme = doc.documentElement.getAttribute('data-theme');
 
-            // Enable Frosted Glass
-            if (origSurface === 'glass') surfBtn.click();
+            // 1. Open popover and pick Frosted Glass
             surfBtn.click();
-            assertEqual(doc.documentElement.getAttribute('data-surface'), 'glass', 'data-surface="glass" applied');
-            assertEqual(surfBtn.getAttribute('aria-pressed'), 'true', 'aria-pressed set to true');
-            assertEqual(win.localStorage.getItem('sac-norad-surface'), 'glass', 'glass surface persisted in localStorage');
+            assert(surfWrap.classList.contains('open') && surfBtn.getAttribute('aria-expanded') === 'true', 'Surface popover opens');
+            surfMenu.querySelector('[data-surface-opt="glass"]').click();
+            assertEqual(doc.documentElement.getAttribute('data-surface'), 'glass', 'Frosted Glass applied');
+            assert(!surfWrap.classList.contains('open'), 'Popover closes after selection');
+            assertEqual(win.localStorage.getItem('sac-norad-surface'), 'glass', 'Frosted Glass persisted');
 
-            // Toggle theme while Frosted Glass is active
+            // 2. Switch to Liquid Glass · Tinted
+            surfBtn.click();
+            surfMenu.querySelector('[data-surface-opt="liquid-tinted"]').click();
+            assertEqual(doc.documentElement.getAttribute('data-surface'), 'liquid-tinted', 'Liquid Tinted applied');
+            assertEqual(doc.getElementById('sn-lg-disp-map').getAttribute('scale'), '16', 'Tinted optical displacement scale set');
+
+            // 3. Switch to Liquid Glass · Clear and flip Dark/Light theme
+            surfBtn.click();
+            surfMenu.querySelector('[data-surface-opt="liquid-clear"]').click();
+            assertEqual(doc.documentElement.getAttribute('data-surface'), 'liquid-clear', 'Liquid Clear applied');
+            assertEqual(doc.getElementById('sn-lg-disp-map').getAttribute('scale'), '26', 'Clear optical displacement scale set');
+            assert(Boolean(doc.getElementById('sn-lg-disp-img').getAttribute('href')), 'Optical lens displacement map baked');
+
             themeBtn.click();
-            assertEqual(doc.documentElement.getAttribute('data-surface'), 'glass', 'Frosted Glass persists across Light/Dark switch');
+            assertEqual(doc.documentElement.getAttribute('data-surface'), 'liquid-clear', 'Liquid Clear persists across Light/Dark switch');
 
-            // Restore Classic Crisp and original theme
+            // 4. Restore Classic Crisp & original theme
             surfBtn.click();
-            assertEqual(doc.documentElement.getAttribute('data-surface'), null, 'Classic surface removes data-surface');
-            assertEqual(surfBtn.getAttribute('aria-pressed'), 'false', 'aria-pressed reset to false');
+            surfMenu.querySelector('[data-surface-opt="classic"]').click();
+            assertEqual(doc.documentElement.getAttribute('data-surface'), null, 'Classic Crisp removes data-surface');
+            assert(!surfBtn.classList.contains('active'), 'Surface button unhighlighted in Classic');
             if (doc.documentElement.getAttribute('data-theme') !== origTheme) themeBtn.click();
           },
         },
