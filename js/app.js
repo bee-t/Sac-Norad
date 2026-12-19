@@ -59,6 +59,10 @@ function closeAllNavPopovers() {
     g.classList.remove('open');
     g.querySelector('.nav-group-btn')?.setAttribute('aria-expanded', 'false');
   });
+  document.getElementById('surface-switcher')?.classList.remove('open');
+  document.getElementById('surface-toggle')?.setAttribute('aria-expanded', 'false');
+  document.getElementById('lang-switcher')?.classList.remove('open');
+  document.getElementById('lang-btn')?.setAttribute('aria-expanded', 'false');
 }
 
 function navigate(routeInput, pushHash = true, explicitSubTab = null) {
@@ -265,10 +269,17 @@ function initTheme() {
     'liquid-clear': { label: 'Liquid Glass (Clear)', toast: 'Liquid Glass · Clear enabled — optical edge lensing' },
   };
 
-  const saved = localStorage.getItem('sac-norad-theme') || localStorage.getItem('folio-theme');
+  function safeGet(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function safeSet(key, val) {
+    try { localStorage.setItem(key, val); } catch { /* ignore storage errors */ }
+  }
+
+  const saved = safeGet('sac-norad-theme') || safeGet('folio-theme');
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   let current = saved || (prefersDark ? 'dark' : 'light');
-  const rawSurf = localStorage.getItem('sac-norad-surface') || 'classic';
+  const rawSurf = safeGet('sac-norad-surface') || 'classic';
   let surface = VALID_SURFACES.has(rawSurf) ? rawSurf : 'classic';
   let lensMapReady = false;
 
@@ -331,7 +342,7 @@ function initTheme() {
     document.documentElement.setAttribute('data-theme', theme);
     sunIcon.classList.toggle('hidden', theme !== 'dark');
     moonIcon.classList.toggle('hidden', theme === 'dark');
-    localStorage.setItem('sac-norad-theme', theme);
+    safeSet('sac-norad-theme', theme);
     syncMetaColor();
   }
 
@@ -373,7 +384,7 @@ function initTheme() {
         opt.setAttribute('aria-checked', isOn ? 'true' : 'false');
       });
     }
-    localStorage.setItem('sac-norad-surface', surface);
+    safeSet('sac-norad-surface', surface);
     syncMetaColor();
     if (announce) {
       showToast(SURFACE_META[surface].toast);

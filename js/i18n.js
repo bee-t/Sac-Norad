@@ -948,7 +948,12 @@ export function initI18n() {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const willOpen = !wrap.classList.contains('open');
-      document.querySelectorAll('.nav-group.open').forEach((g) => g.classList.remove('open'));
+      document.querySelectorAll('.nav-group.open').forEach((g) => {
+        g.classList.remove('open');
+        g.querySelector('.nav-group-btn')?.setAttribute('aria-expanded', 'false');
+      });
+      document.getElementById('surface-switcher')?.classList.remove('open');
+      document.getElementById('surface-toggle')?.setAttribute('aria-expanded', 'false');
       wrap.classList.toggle('open', willOpen);
       btn.setAttribute('aria-expanded', String(willOpen));
       if (willOpen) positionLangMenu();

@@ -9785,7 +9785,7 @@ html[data-surface^="liquid-"] .nav-inner::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   border-radius: inherit;
   pointer-events: none;
   background: var(--lg-fill);
@@ -9793,11 +9793,6 @@ html[data-surface^="liquid-"] .nav-inner::before {
   box-shadow: var(--lg-shadow), var(--lg-specular);
   backdrop-filter: url(#sn-lg-refract) blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
-}
-
-html[data-surface^="liquid-"] .nav-inner > * {
-  position: relative;
-  z-index: 1;
 }
 
 @media (max-width: 980px) {
@@ -9839,9 +9834,13 @@ html[data-surface^="liquid-"] .nav-inner > * {
 html[data-surface^="liquid-"] :is(
   .bento-filter,
   .hero-eyebrow,
+  .rail-mobile-btn,
   .toast,
   .wb-pill,
   .wb-tool-dock,
+  .wb-sim-hud,
+  .wb-minimap,
+  .wb-zen-exit,
   .m3d-map-layers,
   .m3d-coords-pill,
   .m3d-scale-pill
@@ -9885,6 +9884,8 @@ html[data-surface^="liquid-"] :is(
   .lang-menu,
   .surface-menu,
   .cselect-menu,
+  .wb-popover,
+  .wb-ctx-menu,
   .wb-export-menu,
   .spotlight-card,
   .sn-handoff-card,
@@ -9950,11 +9951,15 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
   html[data-surface^="liquid-"] :is(
     .nav-inner::before,
     .studio-rail,
+    .rail-mobile-btn,
     .bento-filter,
     .hero-eyebrow,
     .toast,
     .wb-pill,
     .wb-tool-dock,
+    .wb-sim-hud,
+    .wb-minimap,
+    .wb-zen-exit,
     .m3d-map-layers,
     .m3d-coords-pill,
     .m3d-scale-pill,
@@ -9962,6 +9967,8 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
     .lang-menu,
     .surface-menu,
     .cselect-menu,
+    .wb-popover,
+    .wb-ctx-menu,
     .wb-export-menu,
     .spotlight-card,
     .sn-handoff-card,
