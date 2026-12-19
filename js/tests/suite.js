@@ -1173,7 +1173,7 @@ function buildSuites(ctx) {
           },
         },
         {
-          name: 'Dedicated SEO landing pages (zero UA cloaking, FAQPage JSON-LD) and 28-URL sitemap.xml are valid',
+          name: 'Dedicated SEO landing pages (zero UA cloaking, FAQPage JSON-LD) and 29-URL sitemap.xml are valid',
           fn: async () => {
             const compRes = await fetch('./compress-pdf/index.html');
             assertEqual(compRes.status, 200, 'compress-pdf page status');
@@ -1182,7 +1182,7 @@ function buildSuites(ctx) {
             assert(compHtml.includes('/icons/og/og-compress.png'), 'Tailored OG card wired for compress-pdf');
 
             for (const slug of [
-              'whiteboard', 'office-converter', 'heic-converter',
+              '3d-map-print', 'whiteboard', 'office-converter', 'heic-converter',
               'latex-editor', 'word-to-latex', 'diagrams', 'sepa-qr', 'resume-builder', 'passport-photo', 'gpa-calculator',
               'redact-pdf', 'pdf-to-images', 'encrypt-file', 'data-studio', 'dev-tools', 'ocr', 'invoice-generator', 'screen-recorder', 'contact',
             ]) {
@@ -1199,7 +1199,7 @@ function buildSuites(ctx) {
             assertEqual(mapRes.status, 200, 'sitemap.xml status');
             const mapXml = await mapRes.text();
             const urlCount = (mapXml.match(/<loc>/g) || []).length;
-            assertEqual(urlCount, 28, 'sitemap.xml URL count');
+            assertEqual(urlCount, 29, 'sitemap.xml URL count');
             assert(!mapXml.includes('/ftir/'), 'Unlisted /ftir/ must stay out of sitemap.xml');
           },
         },
