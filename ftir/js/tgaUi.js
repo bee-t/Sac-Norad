@@ -1,5 +1,7 @@
 // Sac-Norad TGA / DTG / d²TG Analysis Workspace Controller (inside /ftir/ protected lab)
-// 1-to-1 browser-local port of my-app/new/tga_tool.py (Lothenbach, Durdziński & De Weerdt §5.4).
+// 1-to-1 browser-local port of my-app/new/tga_tool.py (Lothenbach, Durdziński & De Weerdt §5.4)
+// Extended with multi-file batch workspace (10+ files), sample selector dropdown, and
+// single-file OR combined multi-sample Excel / CSV / ZIP export.
 
 import {
   TGA_VERSION,
@@ -21,23 +23,33 @@ import {
 } from './tgaCharts.js';
 import {
   buildTgaWorkbookBlob,
+  buildTgaCombinedWorkbookBlob,
   buildTgaResultsCsv,
+  buildTgaCombinedCsv,
+  buildTgaCombinedLoiCsv,
   buildTgaBundleZip,
+  buildTgaCombinedBundleZip,
 } from './tgaWorkbook.js';
+
+const MAX_TGA_FILES = 25;
 
 const TGA_STRINGS = {
   en: {
     title: 'TGA / DTG / d²TG Analysis',
     caption: 'Stepwise & tangential thermogravimetric quantification for cementitious materials (Lothenbach, Durdziński & De Weerdt, §5.4).',
     info: '<strong>Exploratory phase estimates:</strong> Compound assignments are derived from temperature ranges only — confirm with FTIR, XRD, or evolved-gas analysis. All calculations & Excel exports run 100% locally in browser RAM.',
-    sec_data: '1 · TGA Data',
-    upload_btn: 'Choose TGA file (.xls / .xlsx / .csv)',
-    upload_help: 'TA Instruments (TRIOS) .xls/.xlsx (with optional Details sheet) or CSV with Temperature & Weight columns.',
+    sec_data: '1 · TGA Data (Multi-File)',
+    upload_btn: 'Add TGA files (1–10+ · .xls / .xlsx / .csv)',
+    upload_help: 'Upload or drop up to 10+ TA Instruments (TRIOS) .xls/.xlsx or CSV files. Switch between files anytime and export one or all combined.',
     demo_btn: 'Load Cement Paste Demo',
+    viewing_label: 'Active file',
+    remove_file: 'Remove',
+    clear_all: 'Clear all',
     sample_meta: 'Sample & Run Info',
     heating_rate: 'Heating rate (°C/min)',
     atmosphere: 'Atmosphere',
     sec_params: '2 · Signal & Detection',
+    apply_all_params: 'Apply signal settings to all files',
     start_t: 'Start temperature (°C)',
     sg_win: 'Savitzky–Golay window (°C)',
     diff_hw: 'DTG / d²TG half-width (°C)',
@@ -46,7 +58,7 @@ const TGA_STRINGS = {
     anhyd_t: 'Anhydrous basis T (°C)',
     loi_temps: 'LOI temperatures (°C)',
     sec_bounds: '3 · Region Boundaries (°C)',
-    bounds_help: 'Auto-detected from d²TG zero crossings (+→−). Type comma-separated °C values to override interactively.',
+    bounds_help: 'Auto-detected from d²TG zero crossings (+→−) for the active file. Type comma-separated °C values to override interactively.',
     apply_bounds: 'Apply boundaries',
     reset_bounds: 'Reset to Auto d²TG',
     tab_overview: 'Overview (TG / DTG / d²TG)',
@@ -54,26 +66,35 @@ const TGA_STRINGS = {
     tab_compare: 'Method Comparison',
     tab_final: 'Final Results & LOI',
     tab_export: 'Export',
+    export_scope_lbl: 'Export scope',
+    scope_current: 'Current file only',
+    scope_all: 'All files combined',
     dl_xlsx: 'Download 6-Sheet Excel (.xlsx)',
     dl_zip: 'Download Full Bundle (.zip)',
     dl_overview: 'Download overview.png',
     dl_tangents: 'Download tangents.png',
     dl_csv: 'Download Summary (.csv)',
-    export_note: 'The 6-sheet Excel workbook contains live formulas (AVERAGEIFS, INDEX/MATCH, SLOPE, INTERCEPT, SMALL/COUNTIF, SUM, IF) matching tga_tool.py. Open in Excel to recalculate or override boundaries & LOI cells live.',
-    empty_hint: 'Drop a TA Instruments TRIOS (.xls / .xlsx) or CSV export on the left, or click "Load Cement Paste Demo" to explore the full TGA/DTG/d²TG workflow.',
+    dl_loi_csv: 'Download Combined LOI (.csv)',
+    export_note_single: 'The 6-sheet Excel workbook contains live formulas (AVERAGEIFS, INDEX/MATCH, SLOPE, INTERCEPT, SMALL/COUNTIF, SUM, IF) matching tga_tool.py. Open in Excel to recalculate or override boundaries & LOI cells live.',
+    export_note_all: 'Combined Excel merges all loaded samples into 6 master sheets (Samples Overview, All Regions, LOI Comparison, Phase Equivalents, Aligned TG Curves & Aligned DTG Curves). Combined ZIP also includes every individual 6-sheet live-formula workbook and both PNG plots per sample.',
+    empty_hint: 'Drop one or up to 10+ TA Instruments TRIOS (.xls / .xlsx) or CSV files on the left, or click "Load Cement Paste Demo" to explore the full TGA/DTG/d²TG workflow.',
   },
   fi: {
     title: 'TGA / DTG / d²TG -analyysi',
     caption: 'Porras- ja tangenttimenetelmien termogravimetrinen kvantifiointi sementtimateriaaleille (Lothenbach, Durdziński & De Weerdt, §5.4).',
     info: '<strong>Suuntaa-antavat faasiarviot:</strong> Yhdistetulkinnat perustuvat vain lämpötila-alueisiin — varmista FTIR:llä, XRD:llä tai kaasukromatografialla. Kaikki laskenta ja Excel-vienti tapahtuvat 100 % paikallisesti selaimen RAM-muistissa.',
-    sec_data: '1 · TGA-aineisto',
-    upload_btn: 'Valitse TGA-tiedosto (.xls / .xlsx / .csv)',
-    upload_help: 'TA Instruments (TRIOS) .xls/.xlsx (valinnainen Details-välilehti) tai CSV (Temperature & Weight).',
+    sec_data: '1 · TGA-aineisto (Monitiedosto)',
+    upload_btn: 'Lisää TGA-tiedostoja (1–10+ · .xls / .xlsx / .csv)',
+    upload_help: 'Lataa tai pudota jopa 10+ TA Instruments (TRIOS) .xls/.xlsx- tai CSV-tiedostoa. Vaihda tiedostoa valikosta ja vie yksi tai kaikki yhdistettynä.',
     demo_btn: 'Lataa sementtipastademo',
+    viewing_label: 'Valittu tiedosto',
+    remove_file: 'Poista',
+    clear_all: 'Tyhjennä',
     sample_meta: 'Näyte- ja ajotiedot',
     heating_rate: 'Lämmitysnopeus (°C/min)',
     atmosphere: 'Kaasukehä',
     sec_params: '2 · Signaali ja tunnistus',
+    apply_all_params: 'Käytä asetuksia kaikkiin tiedostoihin',
     start_t: 'Alkulämpötila (°C)',
     sg_win: 'Savitzky–Golay-ikkuna (°C)',
     diff_hw: 'DTG / d²TG -puolileveys (°C)',
@@ -82,7 +103,7 @@ const TGA_STRINGS = {
     anhyd_t: 'Vedetön vertailu-T (°C)',
     loi_temps: 'Hehkutushäviö-T (LOI, °C)',
     sec_bounds: '3 · Alueiden rajat (°C)',
-    bounds_help: 'Tunnistettu automaattisesti d²TG-nollakohdista (+→−). Voit yliajaa rajat pilkulla erotettuina °C-arvoina.',
+    bounds_help: 'Tunnistettu automaattisesti d²TG-nollakohdista (+→−) valitulle tiedostolle. Voit yliajaa rajat pilkulla erotettuina °C-arvoina.',
     apply_bounds: 'Käytä rajoja',
     reset_bounds: 'Palauta automaattiset',
     tab_overview: 'Yleiskuva (TG / DTG / d²TG)',
@@ -90,13 +111,18 @@ const TGA_STRINGS = {
     tab_compare: 'Menetelmävertailu',
     tab_final: 'Lopputulokset & LOI',
     tab_export: 'Vienti',
+    export_scope_lbl: 'Viennin laajuus',
+    scope_current: 'Vain nykyinen tiedosto',
+    scope_all: 'Kaikki tiedostot yhdistettynä',
     dl_xlsx: 'Lataa 6-välilehtinen Excel (.xlsx)',
     dl_zip: 'Lataa koko paketti (.zip)',
     dl_overview: 'Lataa overview.png',
     dl_tangents: 'Lataa tangents.png',
     dl_csv: 'Lataa yhteenveto (.csv)',
-    export_note: '6-välilehtinen Excel-työkirja sisältää live-kaavat (AVERAGEIFS, INDEX/MATCH, SLOPE, INTERCEPT, SMALL/COUNTIF, SUM, IF) kuten tga_tool.py. Avaa Excelissä kaavojen laskentaa varten.',
-    empty_hint: 'Pudota TRIOS (.xls / .xlsx) tai CSV-tiedosto vasemmalle tai napsauta "Lataa sementtipastademo".',
+    dl_loi_csv: 'Lataa yhdistetty LOI (.csv)',
+    export_note_single: '6-välilehtinen Excel-työkirja sisältää live-kaavat (AVERAGEIFS, INDEX/MATCH, SLOPE, INTERCEPT, SMALL/COUNTIF, SUM, IF) kuten tga_tool.py. Avaa Excelissä kaavojen laskentaa varten.',
+    export_note_all: 'Yhdistetty Excel kokoaa kaikki ladatut näytteet 6 välilehdelle (Yhteenveto, Kaikki alueet, LOI-vertailu, Faasiekvivalentit sekä kohdistetut TG- ja DTG-käyrät). Yhdistetty ZIP sisältää lisäksi jokaisen näytteen oman 6-välilehtisen työkirjan ja PNG-kuvaajat.',
+    empty_hint: 'Pudota yksi tai jopa 10+ TRIOS (.xls / .xlsx) tai CSV-tiedostoa vasemmalle tai napsauta "Lataa sementtipastademo".',
   },
 };
 
@@ -133,34 +159,47 @@ export function initTgaWorkspace(getLang) {
   const shell = document.getElementById('tga-shell');
   if (!shell) return null;
 
+  let nextId = 1;
   const st = {
-    raw: null,
-    meta: null,
-    params: defaultTgaParams(),
-    manualBounds: null,
-    customLoiOverrides: {},
-    pr: null,
-    regs: [],
-    res: [],
+    samples: [],
+    activeId: null,
     activeTab: 'overview',
+    exportScope: 'current', // 'current' | 'all'
     plots: { overview: null, tangents: null },
   };
 
   const tr = (k) => (TGA_STRINGS[getLang() === 'fi' ? 'fi' : 'en'] || TGA_STRINGS.en)[k] || k;
   const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+  const getActive = () => st.samples.find((s) => s.id === st.activeId) || st.samples[0] || null;
+  const getActiveIndex = () => {
+    const a = getActive();
+    return a ? st.samples.indexOf(a) : -1;
+  };
 
   shell.innerHTML = `
     <aside id="tga-sidebar" class="ftir-sidebar">
       <section class="sb-section">
-        <h2 class="sb-heading" data-tg="sec_data">1 · TGA Data</h2>
+        <h2 class="sb-heading" data-tg="sec_data">1 · TGA Data (Multi-File)</h2>
         <div class="sb-field">
           <div id="tga-dropzone" class="upload-box">
-            <input id="tga-file-input" type="file" accept=".xls,.xlsx,.csv,.txt,.tsv" class="hidden" />
-            <button type="button" id="tga-upload-btn" class="ftir-btn sm primary" data-tg="upload_btn">Choose TGA file (.xls / .xlsx / .csv)</button>
-            <div class="sb-help" data-tg="upload_help">TA Instruments (TRIOS) .xls/.xlsx or CSV with Temperature &amp; Weight columns.</div>
+            <input id="tga-file-input" type="file" multiple accept=".xls,.xlsx,.csv,.txt,.tsv" class="hidden" />
+            <button type="button" id="tga-upload-btn" class="ftir-btn sm primary" data-tg="upload_btn">Add TGA files (1–10+ · .xls / .xlsx / .csv)</button>
+            <div class="sb-help" data-tg="upload_help">Upload or drop up to 10+ TA Instruments (TRIOS) .xls/.xlsx or CSV files.</div>
           </div>
           <button type="button" id="tga-demo-btn" class="ftir-btn sm" style="margin-top:8px;width:100%;" data-tg="demo_btn">Load Cement Paste Demo</button>
           <div id="tga-file-pill" class="sb-help" style="margin-top:6px;font-weight:600;"></div>
+        </div>
+
+        <div id="tga-sb-file-wrap" class="sb-field hidden">
+          <div class="sb-label-row">
+            <label for="tga-sb-select" data-tg="viewing_label">Active file</label>
+            <span id="tga-sb-count" class="sb-val">0</span>
+          </div>
+          <select id="tga-sb-select" class="ftir-select"></select>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <button type="button" id="tga-sb-remove" class="ftir-btn sm" style="flex:1;" data-tg="remove_file">Remove</button>
+            <button type="button" id="tga-sb-clear" class="ftir-btn sm" style="flex:1;" data-tg="clear_all">Clear all</button>
+          </div>
         </div>
 
         <div class="sb-field">
@@ -205,6 +244,7 @@ export function initTgaWorkspace(getLang) {
           <div class="sb-label-row"><label for="tga-loi" data-tg="loi_temps">LOI temperatures (°C)</label></div>
           <input id="tga-loi" class="ftir-input" type="text" value="105, 550, 950" />
         </div>
+        <button type="button" id="tga-apply-all-params" class="ftir-btn sm hidden" style="width:100%;margin-top:4px;" data-tg="apply_all_params">Apply signal settings to all files</button>
       </section>
 
       <section class="sb-section">
@@ -231,6 +271,21 @@ export function initTgaWorkspace(getLang) {
       <div id="tga-empty" class="ftir-callout info" data-tg="empty_hint"></div>
 
       <section id="tga-results" class="ftir-section hidden">
+        <!-- Active Sample Switcher Bar (for instant browsing across 1-10+ uploaded files) -->
+        <div id="tga-sample-bar" class="tga-sample-bar">
+          <div class="tga-sample-bar-left">
+            <label for="tga-sample-select" class="tga-sample-lbl" data-tg="viewing_label">Active file</label>
+            <select id="tga-sample-select" class="ftir-select tga-sample-select" aria-label="Select TGA file"></select>
+            <span id="tga-sample-count" class="tga-count-pill">1 file</span>
+          </div>
+          <div class="tga-sample-bar-actions">
+            <button type="button" id="tga-prev-sample" class="ftir-btn sm" title="Previous file" aria-label="Previous file">◀</button>
+            <button type="button" id="tga-next-sample" class="ftir-btn sm" title="Next file" aria-label="Next file">▶</button>
+            <button type="button" id="tga-add-more-btn" class="ftir-btn sm">+ Add files</button>
+            <button type="button" id="tga-remove-sample" class="ftir-btn sm" title="Remove active file" aria-label="Remove active file">✕</button>
+          </div>
+        </div>
+
         <div id="tga-kpi-grid" class="kpi-grid"></div>
 
         <div class="ftir-tabs" id="tga-tabs" role="tablist">
@@ -290,26 +345,27 @@ export function initTgaWorkspace(getLang) {
         </div>
 
         <div class="tab-pane" data-tga-pane="export">
+          <div class="tga-export-scope-bar">
+            <span class="tga-sample-lbl" data-tg="export_scope_lbl">Export scope</span>
+            <div class="radio-group" id="tga-export-scope" role="radiogroup" aria-label="Export scope">
+              <button type="button" class="radio-pill active" data-tga-scope="current" aria-pressed="true" data-tg="scope_current">Current file only</button>
+              <button type="button" class="radio-pill" data-tga-scope="all" aria-pressed="false" data-tg="scope_all">All files combined</button>
+            </div>
+          </div>
+
           <div class="export-actions">
             <button type="button" id="tga-dl-xlsx" class="ftir-btn primary" data-tg="dl_xlsx">Download 6-Sheet Excel (.xlsx)</button>
             <button type="button" id="tga-dl-zip" class="ftir-btn" data-tg="dl_zip">Download Full Bundle (.zip)</button>
+            <button type="button" id="tga-dl-csv" class="ftir-btn" data-tg="dl_csv">Download Summary (.csv)</button>
+            <button type="button" id="tga-dl-loi-csv" class="ftir-btn hidden" data-tg="dl_loi_csv">Download Combined LOI (.csv)</button>
             <button type="button" id="tga-dl-overview" class="ftir-btn" data-tg="dl_overview">Download overview.png</button>
             <button type="button" id="tga-dl-tangents" class="ftir-btn" data-tg="dl_tangents">Download tangents.png</button>
-            <button type="button" id="tga-dl-csv" class="ftir-btn" data-tg="dl_csv">Download Summary (.csv)</button>
           </div>
-          <div class="sb-help" id="tga-export-status" data-tg="export_note"></div>
+          <div class="sb-help" id="tga-export-status"></div>
         </div>
       </section>
     </main>
   `;
-
-  function applyLang() {
-    shell.querySelectorAll('[data-tg]').forEach((el) => {
-      el.textContent = tr(el.dataset.tg);
-    });
-    const infoEl = document.getElementById('tga-info-banner');
-    if (infoEl) infoEl.innerHTML = tr('info');
-  }
 
   function showAlert(msg, kind = 'warn') {
     const el = document.getElementById('tga-alert');
@@ -321,13 +377,13 @@ export function initTgaWorkspace(getLang) {
     el.textContent = msg;
   }
 
-  function readParamsFromUi() {
+  function readParamsFromUi(existingCustomLoi = []) {
     const num = (id, fallback) => {
       const v = parseFloat(document.getElementById(id)?.value);
       return Number.isFinite(v) ? v : fallback;
     };
     const loiParsed = parseNumList(document.getElementById('tga-loi')?.value || '105,550,950');
-    st.params = defaultTgaParams({
+    return defaultTgaParams({
       grid_start: Math.max(0, num('tga-start', 40)),
       sg_window_c: Math.max(5, Math.min(120, num('tga-sg', 40))),
       diff_half_c: Math.max(2, Math.min(40, num('tga-diff', 15))),
@@ -335,62 +391,181 @@ export function initTgaWorkspace(getLang) {
       tangent_hw: Math.max(2, Math.min(40, num('tga-tanhw', 10))),
       anhydrous_T: Math.max(100, num('tga-anhyd', 550)),
       loi: loiParsed.length ? loiParsed : [105, 550, 950],
-      custom_loi: st.params.custom_loi || [],
+      custom_loi: Array.isArray(existingCustomLoi) ? [...existingCustomLoi] : [],
     });
   }
 
-  function getUserMeta() {
-    const rateVal = parseFloat(String(document.getElementById('tga-rate')?.value || '').replace(',', '.'));
-    const atmVal = String(document.getElementById('tga-atm')?.value || '').trim();
-    return {
-      rate: Number.isFinite(rateVal) ? rateVal : st.meta?.rate || null,
-      atmosphere: atmVal || st.meta?.gas || null,
-    };
-  }
+  function syncSidebarFromSample(sample) {
+    if (!sample) return;
+    document.getElementById('tga-rate').value = sample.user.rate ?? '';
+    document.getElementById('tga-atm').value = sample.user.atmosphere ?? '';
+    document.getElementById('tga-start').value = sample.params.grid_start;
+    document.getElementById('tga-sg').value = sample.params.sg_window_c;
+    document.getElementById('tga-diff').value = sample.params.diff_half_c;
+    document.getElementById('tga-tanhw').value = sample.params.tangent_hw;
+    document.getElementById('tga-prom').value = sample.params.prominence;
+    document.getElementById('tga-anhyd').value = sample.params.anhydrous_T;
+    document.getElementById('tga-loi').value = (sample.params.loi || [105, 550, 950]).join(', ');
 
-  function runAnalysis() {
-    if (!st.raw) return;
-    showAlert('');
-    try {
-      readParamsFromUi();
-      st.pr = processTga(st.raw, st.params);
-      st.regs = st.manualBounds
-        ? regionsFromBoundaries(st.pr, st.params, st.manualBounds)
-        : detectTgaRegions(st.pr, st.params);
-
-      if (!st.regs.length) {
-        showAlert('No mass-loss regions detected — try lowering DTG peak prominence (e.g. 0.0004) or enter custom boundaries.', 'warn');
-        st.res = [];
-      } else {
-        st.res = quantifyTga(st.pr, st.params, st.regs);
-        if (!st.manualBounds) {
-          const bnds = Array.from(
-            new Set(st.regs.flatMap((r) => [Number(r.start.toFixed(1)), Number(r.end.toFixed(1))]))
-          ).sort((a, b) => a - b);
-          document.getElementById('tga-bounds-in').value = bnds.join(', ');
-        }
-      }
-
-      const warns = [];
-      if (st.meta?.mass_mg && st.meta.mass_mg < 50) {
-        warns.push(`Sample mass ${st.meta.mass_mg.toFixed(2)} mg is below the ~50 mg recommended in Lothenbach et al. — expect larger scatter.`);
-      }
-      if (st.pr.emptyCount > 0) {
-        warns.push(`${st.pr.emptyCount} empty 0.5 °C bins were linearly interpolated.`);
-      }
-      if (warns.length) showAlert(warns.join(' '), 'warn');
-
-      document.getElementById('tga-empty').classList.add('hidden');
-      document.getElementById('tga-results').classList.remove('hidden');
-      renderAll();
-    } catch (err) {
-      showAlert(err?.message || String(err), 'error');
+    if (sample.manualBounds) {
+      document.getElementById('tga-bounds-in').value = sample.manualBounds.join(', ');
+    } else if (sample.regs?.length) {
+      const bnds = Array.from(
+        new Set(sample.regs.flatMap((r) => [Number(r.start.toFixed(1)), Number(r.end.toFixed(1))]))
+      ).sort((a, b) => a - b);
+      document.getElementById('tga-bounds-in').value = bnds.join(', ');
+    } else {
+      document.getElementById('tga-bounds-in').value = '';
     }
   }
 
+  function analyzeSample(sample) {
+    sample.pr = processTga(sample.raw, sample.params);
+    sample.regs = sample.manualBounds
+      ? regionsFromBoundaries(sample.pr, sample.params, sample.manualBounds)
+      : detectTgaRegions(sample.pr, sample.params);
+    sample.res = sample.regs.length ? quantifyTga(sample.pr, sample.params, sample.regs) : [];
+
+    const warns = [];
+    if (!sample.regs.length) {
+      warns.push('No mass-loss regions detected — try lowering DTG peak prominence (e.g. 0.0004) or enter custom boundaries.');
+    }
+    if (sample.meta?.mass_mg && sample.meta.mass_mg < 50) {
+      warns.push(`Sample mass ${sample.meta.mass_mg.toFixed(2)} mg is below the ~50 mg recommended in Lothenbach et al. — expect larger scatter.`);
+    }
+    if (sample.pr.emptyCount > 0) {
+      warns.push(`${sample.pr.emptyCount} empty 0.5 °C bins were linearly interpolated.`);
+    }
+    sample.warnings = warns;
+  }
+
+  function syncExportScopeUi() {
+    const n = st.samples.length;
+    const isFi = getLang() === 'fi';
+    const isAll = st.exportScope === 'all';
+    const active = getActive();
+    const activeName = active ? active.meta?.sample || active.meta?.file || 'Current' : '';
+
+    shell.querySelectorAll('[data-tga-scope]').forEach((b) => {
+      const match = b.dataset.tgaScope === st.exportScope;
+      b.classList.toggle('active', match);
+      b.setAttribute('aria-pressed', match ? 'true' : 'false');
+    });
+
+    const curBtn = shell.querySelector('[data-tga-scope="current"]');
+    const allBtn = shell.querySelector('[data-tga-scope="all"]');
+    if (curBtn) {
+      curBtn.textContent = activeName
+        ? `${tr('scope_current')} (${activeName.length > 22 ? activeName.slice(0, 20) + '…' : activeName})`
+        : tr('scope_current');
+    }
+    if (allBtn) {
+      allBtn.textContent = isFi
+        ? `Kaikki ${n} tiedostoa yhdistettynä`
+        : `All ${n} ${n === 1 ? 'file' : 'files'} combined`;
+    }
+
+    const xlsxBtn = document.getElementById('tga-dl-xlsx');
+    const zipBtn = document.getElementById('tga-dl-zip');
+    const csvBtn = document.getElementById('tga-dl-csv');
+    const loiCsvBtn = document.getElementById('tga-dl-loi-csv');
+    const ovBtn = document.getElementById('tga-dl-overview');
+    const tanBtn = document.getElementById('tga-dl-tangents');
+    const statusEl = document.getElementById('tga-export-status');
+
+    if (isAll) {
+      xlsxBtn.textContent = isFi
+        ? `Lataa yhdistetty Excel (${n} tiedostoa · .xlsx)`
+        : `Download Combined Excel (${n} files · .xlsx)`;
+      zipBtn.textContent = isFi
+        ? `Lataa yhdistetty paketti (${n} tiedostoa · .zip)`
+        : `Download Combined Bundle (${n} files · .zip)`;
+      csvBtn.textContent = isFi
+        ? `Lataa yhdistetyt alueet (${n} tiedostoa · .csv)`
+        : `Download Combined Regions (${n} files · .csv)`;
+      loiCsvBtn.classList.remove('hidden');
+      ovBtn.classList.add('hidden');
+      tanBtn.classList.add('hidden');
+      statusEl.textContent = tr('export_note_all');
+    } else {
+      xlsxBtn.textContent = tr('dl_xlsx');
+      zipBtn.textContent = tr('dl_zip');
+      csvBtn.textContent = tr('dl_csv');
+      loiCsvBtn.classList.add('hidden');
+      ovBtn.classList.remove('hidden');
+      tanBtn.classList.remove('hidden');
+      statusEl.textContent = tr('export_note_single');
+    }
+  }
+
+  function syncSampleSelectors() {
+    const n = st.samples.length;
+    const isFi = getLang() === 'fi';
+    const topSel = document.getElementById('tga-sample-select');
+    const sbSel = document.getElementById('tga-sb-select');
+    const sbWrap = document.getElementById('tga-sb-file-wrap');
+    const applyAllBtn = document.getElementById('tga-apply-all-params');
+    const countPill = document.getElementById('tga-sample-count');
+    const sbCount = document.getElementById('tga-sb-count');
+    const filePill = document.getElementById('tga-file-pill');
+
+    if (!n) {
+      sbWrap.classList.add('hidden');
+      applyAllBtn.classList.add('hidden');
+      filePill.textContent = '';
+      document.getElementById('tga-empty').classList.remove('hidden');
+      document.getElementById('tga-results').classList.add('hidden');
+      showAlert('');
+      return;
+    }
+
+    sbWrap.classList.remove('hidden');
+    applyAllBtn.classList.toggle('hidden', n < 2);
+    applyAllBtn.textContent = isFi
+      ? `Käytä signaaliasetuksia kaikkiin (${n})`
+      : `Apply signal settings to all ${n} files`;
+
+    const optsHtml = st.samples
+      .map((s, i) => {
+        const label = s.meta?.sample || s.meta?.file || `Sample ${i + 1}`;
+        const rCount = s.res?.length || 0;
+        return `<option value="${s.id}">${i + 1}. ${esc(label)} (${s.raw.length} pts · ${rCount} reg)</option>`;
+      })
+      .join('');
+
+    topSel.innerHTML = optsHtml;
+    sbSel.innerHTML = optsHtml;
+    topSel.value = String(st.activeId);
+    sbSel.value = String(st.activeId);
+
+    const idx = getActiveIndex();
+    const fileWord = isFi ? (n === 1 ? 'tiedosto' : 'tiedostoa') : (n === 1 ? 'file' : 'files');
+    countPill.textContent = `${idx + 1} / ${n} ${fileWord}`;
+    sbCount.textContent = `${n} / ${MAX_TGA_FILES}`;
+    const active = getActive();
+    filePill.textContent =
+      n === 1
+        ? `✓ ${active.meta?.sample || active.meta?.file} (${active.raw.length} pts)`
+        : `✓ ${n} ${fileWord} loaded · viewing #${idx + 1}`;
+
+    document.getElementById('tga-prev-sample').disabled = n < 2;
+    document.getElementById('tga-next-sample').disabled = n < 2;
+    syncExportScopeUi();
+  }
+
+  function applyLang() {
+    shell.querySelectorAll('[data-tg]').forEach((el) => {
+      el.textContent = tr(el.dataset.tg);
+    });
+    const infoEl = document.getElementById('tga-info-banner');
+    if (infoEl) infoEl.innerHTML = tr('info');
+    syncSampleSelectors();
+  }
+
   function renderPlots() {
-    if (!st.pr) return;
-    const titleBase = st.meta?.sample || st.meta?.file || 'TGA Sample';
+    const sample = getActive();
+    if (!sample?.pr) return;
+    const titleBase = sample.meta?.sample || sample.meta?.file || 'TGA Sample';
     const dark = isDark();
 
     st.plots.overview?.destroy();
@@ -399,16 +574,16 @@ export function initTgaWorkspace(getLang) {
     if (st.activeTab === 'overview') {
       st.plots.overview = renderTgaOverviewPlot(
         document.getElementById('tga-overview-plot'),
-        st.pr,
-        st.res,
+        sample.pr,
+        sample.res,
         `${titleBase} – TG, DTG, d²TG`,
         dark
       );
     } else if (st.activeTab === 'tangents') {
       st.plots.tangents = renderTgaTangentsPlot(
         document.getElementById('tga-tangents-plot'),
-        st.pr,
-        st.res,
+        sample.pr,
+        sample.res,
         `${titleBase} – Tangential Method`,
         dark
       );
@@ -416,9 +591,10 @@ export function initTgaWorkspace(getLang) {
   }
 
   function renderLoiTable() {
+    const sample = getActive();
     const tbl = document.getElementById('tga-loi-table');
-    if (!tbl || !st.pr) return;
-    const rows = computeLoiRows(st.pr, st.params, st.customLoiOverrides);
+    if (!tbl || !sample?.pr) return;
+    const rows = computeLoiRows(sample.pr, sample.params, sample.customLoiOverrides);
     tbl.innerHTML =
       `<thead><tr>
         <th>Label</th><th>Temperature (°C)</th><th>Mass from TG (%)</th>
@@ -449,8 +625,8 @@ export function initTgaWorkspace(getLang) {
       inp.addEventListener('change', () => {
         const i = Number(inp.dataset.loiT);
         const v = parseFloat(inp.value);
-        if (!st.params.custom_loi) st.params.custom_loi = [];
-        st.params.custom_loi[i] = Number.isFinite(v) ? v : NaN;
+        if (!sample.params.custom_loi) sample.params.custom_loi = [];
+        sample.params.custom_loi[i] = Number.isFinite(v) ? v : NaN;
         renderLoiTable();
       });
     });
@@ -458,33 +634,42 @@ export function initTgaWorkspace(getLang) {
       inp.addEventListener('change', () => {
         const key = inp.dataset.loiOv;
         const v = parseFloat(inp.value);
-        if (Number.isFinite(v)) st.customLoiOverrides[key] = v;
-        else delete st.customLoiOverrides[key];
+        if (Number.isFinite(v)) sample.customLoiOverrides[key] = v;
+        else delete sample.customLoiOverrides[key];
         renderLoiTable();
       });
     });
   }
 
   function renderAll() {
-    const anh = computeAnhydrousRescale(st.pr, st.params);
-    const totalStep = st.res.reduce((s, d) => s + d.step, 0);
-    const user = getUserMeta();
+    const sample = getActive();
+    if (!sample?.pr) {
+      syncSampleSelectors();
+      return;
+    }
 
-    // Meta summary line
+    document.getElementById('tga-empty').classList.add('hidden');
+    document.getElementById('tga-results').classList.remove('hidden');
+    syncSampleSelectors();
+    showAlert(sample.warnings.length ? sample.warnings.join(' ') : '', 'warn');
+
+    const anh = computeAnhydrousRescale(sample.pr, sample.params);
+    const totalStep = sample.res.reduce((s, d) => s + d.step, 0);
+    const user = sample.user;
+
     const bits = [
-      st.meta?.sample || st.meta?.file,
-      st.meta?.mass_mg ? `${st.meta.mass_mg.toFixed(2)} mg` : null,
+      sample.meta?.sample || sample.meta?.file,
+      sample.meta?.mass_mg ? `${sample.meta.mass_mg.toFixed(2)} mg` : null,
       user.atmosphere,
       user.rate ? `${user.rate} °C/min` : null,
-      `${st.pr.grid[0].toFixed(0)}–${st.pr.grid[st.pr.grid.length - 1].toFixed(0)} °C (${st.pr.grid.length} bins)`,
+      `${sample.pr.grid[0].toFixed(0)}–${sample.pr.grid[sample.pr.grid.length - 1].toFixed(0)} °C (${sample.pr.grid.length} bins)`,
     ].filter(Boolean);
     document.getElementById('tga-meta-line').textContent = bits.join(' · ');
 
-    // KPI cards
-    const chEq = st.res.find((d) => d.equivalent?.ratioStr === '74/18');
-    const ccEq = st.res.find((d) => d.equivalent?.ratioStr === '100/44');
+    const chEq = sample.res.find((d) => d.equivalent?.ratioStr === '74/18');
+    const ccEq = sample.res.find((d) => d.equivalent?.ratioStr === '100/44');
     const kpis = [
-      { label: 'Detected Regions', val: `${st.res.length}`, sub: st.manualBounds ? 'Manual boundaries' : 'Auto d²TG crossings' },
+      { label: 'Detected Regions', val: `${sample.res.length}`, sub: sample.manualBounds ? 'Manual boundaries' : 'Auto d²TG crossings' },
       { label: 'Total Stepwise Loss', val: `${totalStep.toFixed(2)} %`, sub: `Anhydrous factor ×${Number.isFinite(anh.factor) ? anh.factor.toFixed(3) : '—'}` },
       {
         label: 'Ca(OH)₂ / CaCO₃ eq.',
@@ -493,8 +678,8 @@ export function initTgaWorkspace(getLang) {
       },
       {
         label: 'd²TG Noise Floor',
-        val: Number.isFinite(st.pr.d2Noise) ? st.pr.d2Noise.toExponential(1) : '—',
-        sub: `Max |d²TG| ${st.pr.maxAbsD2.toExponential(1)} %/°C²`,
+        val: Number.isFinite(sample.pr.d2Noise) ? sample.pr.d2Noise.toExponential(1) : '—',
+        sub: `Max |d²TG| ${sample.pr.maxAbsD2.toExponential(1)} %/°C²`,
       },
     ];
     document.getElementById('tga-kpi-grid').innerHTML = kpis
@@ -510,7 +695,7 @@ export function initTgaWorkspace(getLang) {
         <th>Region</th><th>Type</th><th>Onset (°C)</th><th>End (°C)</th><th>DTG Peak (°C)</th>
         <th>Mi (%)</th><th>Mf (%)</th><th>Stepwise (%)</th><th>Tangential (%)</th>
       </tr></thead><tbody>` +
-      st.res
+      sample.res
         .map((d) => {
           const r = d.region;
           return `<tr>
@@ -531,7 +716,7 @@ export function initTgaWorkspace(getLang) {
         <th>Region</th><th>Median T (°C)</th><th>Before window (°C)</th><th>Slope before</th>
         <th>After window (°C)</th><th>Slope after</th><th>T_before @ med (%)</th><th>T_after @ med (%)</th><th>Tangential Δ (%)</th>
       </tr></thead><tbody>` +
-      st.res
+      sample.res
         .map(
           (d) => `<tr>
             <td><strong>${esc(d.region.label)}</strong></td>
@@ -554,7 +739,7 @@ export function initTgaWorkspace(getLang) {
         <th>Region</th><th>Range (°C)</th><th>Stepwise (%)</th><th>Tangential (%)</th>
         <th>Diff (Tan − Step)</th><th>Rel. Diff</th><th>Flag</th><th>Estimated Phase Assignment</th>
       </tr></thead><tbody>` +
-      st.res
+      sample.res
         .map(
           (d) => `<tr>
             <td><strong>${esc(d.region.label)}</strong></td>
@@ -570,14 +755,14 @@ export function initTgaWorkspace(getLang) {
         .join('') +
       '</tbody>';
 
-    // Final results table (per 100 g anhydrous)
+    // Final results table
     let cumStep = 0;
     document.getElementById('tga-final-table').innerHTML =
       `<thead><tr>
         <th>Region</th><th>Range (°C)</th><th>Peak (°C)</th><th>Stepwise (%)</th><th>Tangential (%)</th>
         <th>Cumul. Step (%)</th><th>Step / 100 g anhyd.</th><th>Tan / 100 g anhyd.</th><th>Assignment (estimated)</th>
       </tr></thead><tbody>` +
-      st.res
+      sample.res
         .map((d) => {
           cumStep += d.step;
           return `<tr>
@@ -596,7 +781,7 @@ export function initTgaWorkspace(getLang) {
       '</tbody>';
 
     // Phase equivalents table
-    const eqRows = st.res.filter((d) => d.equivalent);
+    const eqRows = sample.res.filter((d) => d.equivalent);
     document.getElementById('tga-equiv-table').innerHTML = eqRows.length
       ? `<thead><tr><th>Quantity</th><th>Stepwise (%)</th><th>Tangential (%)</th><th>Step / 100 g anhyd.</th><th>Tan / 100 g anhyd.</th></tr></thead><tbody>` +
         eqRows
@@ -618,43 +803,163 @@ export function initTgaWorkspace(getLang) {
     renderPlots();
   }
 
-  async function loadBuffer(buffer, filename) {
-    showAlert('');
+  function runActiveAnalysis() {
+    const sample = getActive();
+    if (!sample) return;
     try {
-      const { raw, meta } = await readTgaFile(buffer, filename);
-      st.raw = raw;
-      st.meta = meta;
-      st.manualBounds = null;
-      st.customLoiOverrides = {};
-      document.getElementById('tga-file-pill').textContent = `✓ ${meta.sample || meta.file} (${raw.length} pts)`;
-      document.getElementById('tga-rate').value = meta.rate ?? '';
-      document.getElementById('tga-atm').value = meta.gas ?? '';
-      runAnalysis();
+      const rateVal = parseFloat(String(document.getElementById('tga-rate')?.value || '').replace(',', '.'));
+      const atmVal = String(document.getElementById('tga-atm')?.value || '').trim();
+      sample.user = {
+        rate: Number.isFinite(rateVal) ? rateVal : null,
+        atmosphere: atmVal || null,
+      };
+      sample.params = readParamsFromUi(sample.params.custom_loi);
+      analyzeSample(sample);
+      if (!sample.manualBounds) syncSidebarFromSample(sample);
+      renderAll();
     } catch (err) {
-      showAlert(err?.message || `Could not parse ${filename}`, 'error');
+      showAlert(err?.message || String(err), 'error');
     }
   }
 
-  function loadDemo() {
-    const { raw, meta } = generateDemoTgaData();
-    st.raw = raw;
-    st.meta = meta;
-    st.manualBounds = null;
-    st.customLoiOverrides = {};
-    document.getElementById('tga-file-pill').textContent = `✓ ${meta.sample} (${raw.length} pts)`;
-    document.getElementById('tga-rate').value = meta.rate ?? '';
-    document.getElementById('tga-atm').value = meta.gas ?? '';
-    runAnalysis();
+  function selectSample(id) {
+    const target = st.samples.find((s) => s.id === Number(id));
+    if (!target) return;
+    st.activeId = target.id;
+    syncSidebarFromSample(target);
+    renderAll();
   }
 
-  // Bind events
+  function removeActiveSample() {
+    const idx = getActiveIndex();
+    if (idx < 0) return;
+    st.samples.splice(idx, 1);
+    if (!st.samples.length) {
+      st.activeId = null;
+      st.exportScope = 'current';
+      st.plots.overview?.destroy();
+      st.plots.tangents?.destroy();
+      syncSampleSelectors();
+      return;
+    }
+    const next = st.samples[Math.min(idx, st.samples.length - 1)];
+    st.activeId = next.id;
+    syncSidebarFromSample(next);
+    renderAll();
+  }
+
+  function clearAllSamples() {
+    st.samples = [];
+    st.activeId = null;
+    st.exportScope = 'current';
+    st.plots.overview?.destroy();
+    st.plots.tangents?.destroy();
+    syncSampleSelectors();
+  }
+
+  async function addBuffers(entries) {
+    if (!entries?.length) return;
+    showAlert('');
+    // Replace built-in Demo sample automatically when user uploads real files
+    if (st.samples.length === 1 && st.samples[0].isDemo) {
+      st.samples = [];
+      st.activeId = null;
+    }
+
+    const remaining = Math.max(0, MAX_TGA_FILES - st.samples.length);
+    const toLoad = entries.slice(0, remaining);
+    const skipped = entries.length - toLoad.length;
+    const errors = [];
+    let firstAdded = null;
+
+    const baseParams = readParamsFromUi([]);
+    for (const { buffer, filename } of toLoad) {
+      try {
+        const { raw, meta } = await readTgaFile(buffer, filename);
+        const rec = {
+          id: nextId++,
+          isDemo: false,
+          raw,
+          meta,
+          user: { rate: meta.rate ?? null, atmosphere: meta.gas ?? null },
+          params: defaultTgaParams({ ...baseParams, custom_loi: [] }),
+          manualBounds: null,
+          customLoiOverrides: {},
+          pr: null,
+          regs: [],
+          res: [],
+          warnings: [],
+        };
+        analyzeSample(rec);
+        st.samples.push(rec);
+        if (!firstAdded) firstAdded = rec;
+      } catch (err) {
+        errors.push(`${filename}: ${err?.message || 'parse failed'}`);
+      }
+    }
+
+    if (firstAdded) {
+      st.activeId = firstAdded.id;
+      syncSidebarFromSample(firstAdded);
+      renderAll();
+    }
+
+    const notices = [];
+    if (skipped > 0) {
+      notices.push(`Loaded up to ${MAX_TGA_FILES} files (${skipped} extra file${skipped === 1 ? '' : 's'} skipped).`);
+    }
+    if (errors.length) {
+      notices.push(`Could not parse ${errors.length} file(s): ${errors.join(' · ')}`);
+    }
+    if (notices.length) showAlert(notices.join(' '), errors.length ? 'error' : 'warn');
+  }
+
+  async function addFileList(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const entries = await Promise.all(
+      files.map(async (f) => ({ buffer: await f.arrayBuffer(), filename: f.name }))
+    );
+    await addBuffers(entries);
+  }
+
+  function loadDemo() {
+    const existingDemo = st.samples.find((s) => s.isDemo);
+    if (existingDemo) {
+      selectSample(existingDemo.id);
+      return;
+    }
+    const { raw, meta } = generateDemoTgaData();
+    const rec = {
+      id: nextId++,
+      isDemo: true,
+      raw,
+      meta,
+      user: { rate: meta.rate ?? null, atmosphere: meta.gas ?? null },
+      params: defaultTgaParams(),
+      manualBounds: null,
+      customLoiOverrides: {},
+      pr: null,
+      regs: [],
+      res: [],
+      warnings: [],
+    };
+    analyzeSample(rec);
+    st.samples.push(rec);
+    st.activeId = rec.id;
+    syncSidebarFromSample(rec);
+    renderAll();
+  }
+
+  // Bind upload & multi-file events
   const fileIn = document.getElementById('tga-file-input');
   const dz = document.getElementById('tga-dropzone');
   document.getElementById('tga-upload-btn').addEventListener('click', () => fileIn.click());
+  document.getElementById('tga-add-more-btn').addEventListener('click', () => fileIn.click());
   fileIn.addEventListener('change', async () => {
-    const f = fileIn.files?.[0];
+    const files = Array.from(fileIn.files || []);
     fileIn.value = '';
-    if (f) await loadBuffer(await f.arrayBuffer(), f.name);
+    if (files.length) await addFileList(files);
   });
   dz.addEventListener('dragover', (e) => {
     e.preventDefault();
@@ -664,30 +969,68 @@ export function initTgaWorkspace(getLang) {
   dz.addEventListener('drop', async (e) => {
     e.preventDefault();
     dz.classList.remove('drag-over');
-    const f = e.dataTransfer?.files?.[0];
-    if (f) await loadBuffer(await f.arrayBuffer(), f.name);
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length) await addFileList(files);
   });
 
   document.getElementById('tga-demo-btn').addEventListener('click', loadDemo);
 
+  // Sample switcher controls (top bar + sidebar synced)
+  document.getElementById('tga-sample-select').addEventListener('change', (e) => selectSample(e.target.value));
+  document.getElementById('tga-sb-select').addEventListener('change', (e) => selectSample(e.target.value));
+  document.getElementById('tga-prev-sample').addEventListener('click', () => {
+    if (st.samples.length < 2) return;
+    const idx = getActiveIndex();
+    const prev = (idx - 1 + st.samples.length) % st.samples.length;
+    selectSample(st.samples[prev].id);
+  });
+  document.getElementById('tga-next-sample').addEventListener('click', () => {
+    if (st.samples.length < 2) return;
+    const idx = getActiveIndex();
+    const next = (idx + 1) % st.samples.length;
+    selectSample(st.samples[next].id);
+  });
+  document.getElementById('tga-remove-sample').addEventListener('click', removeActiveSample);
+  document.getElementById('tga-sb-remove').addEventListener('click', removeActiveSample);
+  document.getElementById('tga-sb-clear').addEventListener('click', clearAllSamples);
+
+  // Parameter edits (update active sample live)
   ['tga-start', 'tga-sg', 'tga-diff', 'tga-tanhw', 'tga-prom', 'tga-anhyd', 'tga-loi', 'tga-rate', 'tga-atm'].forEach((id) => {
     document.getElementById(id)?.addEventListener('change', () => {
-      if (st.raw) runAnalysis();
+      if (getActive()) runActiveAnalysis();
     });
   });
 
+  // Apply Signal & Detection settings across all loaded files
+  document.getElementById('tga-apply-all-params').addEventListener('click', () => {
+    if (!st.samples.length) return;
+    const shared = readParamsFromUi([]);
+    for (const s of st.samples) {
+      s.params = defaultTgaParams({ ...shared, custom_loi: s.params.custom_loi || [] });
+      analyzeSample(s);
+    }
+    const active = getActive();
+    if (active) syncSidebarFromSample(active);
+    renderAll();
+    showAlert(`Applied signal & detection parameters to all ${st.samples.length} loaded TGA files.`, 'info');
+  });
+
   document.getElementById('tga-bounds-apply').addEventListener('click', () => {
+    const sample = getActive();
+    if (!sample) return;
     const vals = parseNumList(document.getElementById('tga-bounds-in').value);
     if (vals.length < 2) {
       showAlert('Enter at least 2 boundary temperatures (°C), e.g. 40, 196, 285, 685, 920.', 'warn');
       return;
     }
-    st.manualBounds = vals;
-    runAnalysis();
+    sample.manualBounds = vals;
+    runActiveAnalysis();
   });
   document.getElementById('tga-bounds-reset').addEventListener('click', () => {
-    st.manualBounds = null;
-    runAnalysis();
+    const sample = getActive();
+    if (!sample) return;
+    sample.manualBounds = null;
+    runActiveAnalysis();
   });
 
   // Tab switching
@@ -700,41 +1043,82 @@ export function initTgaWorkspace(getLang) {
     });
   });
 
+  // Export Scope switching (Current file vs All files combined)
+  shell.querySelectorAll('[data-tga-scope]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      st.exportScope = btn.dataset.tgaScope === 'all' ? 'all' : 'current';
+      syncExportScopeUi();
+    });
+  });
+
   // Exports
   async function doOverviewPng() {
-    if (!st.pr) return;
-    const title = `${st.meta?.sample || st.meta?.file} – TG, DTG, d²TG`;
-    const blob = await exportTgaOverviewPng(st.pr, st.res, title);
-    if (blob) downloadBlob(blob, `${stemOf(st.meta?.file)}_overview.png`);
+    const sample = getActive();
+    if (!sample?.pr) return;
+    const title = `${sample.meta?.sample || sample.meta?.file} – TG, DTG, d²TG`;
+    const blob = await exportTgaOverviewPng(sample.pr, sample.res, title);
+    if (blob) downloadBlob(blob, `${stemOf(sample.meta?.file)}_overview.png`);
   }
   async function doTangentsPng() {
-    if (!st.pr) return;
+    const sample = getActive();
+    if (!sample?.pr) return;
     const title = 'Tangential method – dashed: before-tangent, dotted: after-tangent, bar: gap at region median';
-    const blob = await exportTgaTangentsPng(st.pr, st.res, title);
-    if (blob) downloadBlob(blob, `${stemOf(st.meta?.file)}_tangents.png`);
+    const blob = await exportTgaTangentsPng(sample.pr, sample.res, title);
+    if (blob) downloadBlob(blob, `${stemOf(sample.meta?.file)}_tangents.png`);
   }
   async function doXlsx() {
-    if (!st.pr || !st.regs.length) return;
     const status = document.getElementById('tga-export-status');
+    if (st.exportScope === 'all') {
+      if (!st.samples.length) return;
+      status.textContent = `Building combined 6-sheet Excel workbook across ${st.samples.length} files…`;
+      try {
+        const blob = await buildTgaCombinedWorkbookBlob(st.samples);
+        const fname = `TGA_Combined_${st.samples.length}_samples.xlsx`;
+        downloadBlob(blob, fname);
+        status.textContent = `✓ Exported ${fname} (6 sheets: Overview, All Regions, LOI, Phase Equivalents & Aligned TG/DTG Curves).`;
+      } catch (err) {
+        status.textContent = `Combined Excel export failed: ${err?.message || err}`;
+      }
+      return;
+    }
+    const sample = getActive();
+    if (!sample?.pr || !sample.regs.length) return;
     status.textContent = 'Building 6-sheet live-formula Excel workbook locally…';
     try {
-      const blob = await buildTgaWorkbookBlob(st.pr, st.params, st.regs, st.res, st.meta, getUserMeta());
-      downloadBlob(blob, `${stemOf(st.meta?.file)}_TGA_analysis.xlsx`);
-      status.textContent = `✓ Exported ${stemOf(st.meta?.file)}_TGA_analysis.xlsx (6 sheets, live Excel formulas, tga_tool v${TGA_VERSION}).`;
+      const blob = await buildTgaWorkbookBlob(sample.pr, sample.params, sample.regs, sample.res, sample.meta, sample.user);
+      downloadBlob(blob, `${stemOf(sample.meta?.file)}_TGA_analysis.xlsx`);
+      status.textContent = `✓ Exported ${stemOf(sample.meta?.file)}_TGA_analysis.xlsx (6 sheets, live Excel formulas, tga_tool v${TGA_VERSION}).`;
     } catch (err) {
       status.textContent = `Export failed: ${err?.message || err}`;
     }
   }
   async function doZip() {
-    if (!st.pr || !st.regs.length) return;
     const status = document.getElementById('tga-export-status');
+    if (st.exportScope === 'all') {
+      if (!st.samples.length) return;
+      try {
+        const zipBlob = await buildTgaCombinedBundleZip(st.samples, {
+          exportOverviewPng: exportTgaOverviewPng,
+          exportTangentsPng: exportTgaTangentsPng,
+          onProgress: (msg) => { status.textContent = msg; },
+        });
+        const fname = `TGA_Combined_${st.samples.length}_samples_bundle.zip`;
+        downloadBlob(zipBlob, fname);
+        status.textContent = `✓ Exported ${fname} (Combined Excel + CSVs + all ${st.samples.length} individual workbooks & PNG plots).`;
+      } catch (err) {
+        status.textContent = `Combined bundle export failed: ${err?.message || err}`;
+      }
+      return;
+    }
+    const sample = getActive();
+    if (!sample?.pr || !sample.regs.length) return;
     status.textContent = 'Packaging Excel workbook + PNG plots + CSV locally…';
     try {
-      const stem = stemOf(st.meta?.file);
-      const xlsxBlob = await buildTgaWorkbookBlob(st.pr, st.params, st.regs, st.res, st.meta, getUserMeta());
-      const overviewPng = await exportTgaOverviewPng(st.pr, st.res, `${st.meta?.sample || st.meta?.file} – TG, DTG, d²TG`);
-      const tangentsPng = await exportTgaTangentsPng(st.pr, st.res, 'Tangential method – annotated');
-      const csvBlob = buildTgaResultsCsv(st.res, computeAnhydrousRescale(st.pr, st.params));
+      const stem = stemOf(sample.meta?.file);
+      const xlsxBlob = await buildTgaWorkbookBlob(sample.pr, sample.params, sample.regs, sample.res, sample.meta, sample.user);
+      const overviewPng = await exportTgaOverviewPng(sample.pr, sample.res, `${sample.meta?.sample || sample.meta?.file} – TG, DTG, d²TG`);
+      const tangentsPng = await exportTgaTangentsPng(sample.pr, sample.res, 'Tangential method – annotated');
+      const csvBlob = buildTgaResultsCsv(sample.res, computeAnhydrousRescale(sample.pr, sample.params));
       const zipBlob = await buildTgaBundleZip({ stem, xlsxBlob, overviewPng, tangentsPng, csvBlob });
       downloadBlob(zipBlob, `${stem}_TGA_bundle.zip`);
       status.textContent = `✓ Exported ${stem}_TGA_bundle.zip (Excel + 2 PNG plots + CSV).`;
@@ -743,9 +1127,21 @@ export function initTgaWorkspace(getLang) {
     }
   }
   function doCsv() {
-    if (!st.pr || !st.regs.length) return;
-    const blob = buildTgaResultsCsv(st.res, computeAnhydrousRescale(st.pr, st.params));
-    downloadBlob(blob, `${stemOf(st.meta?.file)}_TGA_summary.csv`);
+    if (st.exportScope === 'all') {
+      if (!st.samples.length) return;
+      const blob = buildTgaCombinedCsv(st.samples);
+      downloadBlob(blob, `TGA_Combined_${st.samples.length}_samples_regions.csv`);
+      return;
+    }
+    const sample = getActive();
+    if (!sample?.pr || !sample.regs.length) return;
+    const blob = buildTgaResultsCsv(sample.res, computeAnhydrousRescale(sample.pr, sample.params));
+    downloadBlob(blob, `${stemOf(sample.meta?.file)}_TGA_summary.csv`);
+  }
+  function doLoiCsv() {
+    if (!st.samples.length) return;
+    const blob = buildTgaCombinedLoiCsv(st.samples);
+    downloadBlob(blob, `TGA_Combined_${st.samples.length}_samples_LOI.csv`);
   }
 
   document.getElementById('tga-dl-overview-top').addEventListener('click', doOverviewPng);
@@ -755,6 +1151,7 @@ export function initTgaWorkspace(getLang) {
   document.getElementById('tga-dl-xlsx').addEventListener('click', doXlsx);
   document.getElementById('tga-dl-zip').addEventListener('click', doZip);
   document.getElementById('tga-dl-csv').addEventListener('click', doCsv);
+  document.getElementById('tga-dl-loi-csv').addEventListener('click', doLoiCsv);
 
   applyLang();
 
@@ -763,17 +1160,34 @@ export function initTgaWorkspace(getLang) {
     renderPlots,
     loadDemo,
     ensureDemoLoaded() {
-      if (!st.raw) loadDemo();
+      if (!st.samples.length) loadDemo();
       else renderPlots();
     },
-    getState: () => ({
-      loaded: Boolean(st.raw),
-      regionCount: st.res.length,
-      regions: st.res,
-      pr: st.pr,
-      params: st.params,
-      meta: st.meta,
-    }),
-    buildXlsxForTest: () => buildTgaWorkbookBlob(st.pr, st.params, st.regs, st.res, st.meta, getUserMeta()),
+    addBuffersForTest: addBuffers,
+    selectSampleForTest: selectSample,
+    getState: () => {
+      const active = getActive();
+      return {
+        loaded: Boolean(active?.raw),
+        sampleCount: st.samples.length,
+        activeIndex: getActiveIndex(),
+        exportScope: st.exportScope,
+        regionCount: active?.res?.length || 0,
+        regions: active?.res || [],
+        pr: active?.pr || null,
+        params: active?.params || null,
+        meta: active?.meta || null,
+      };
+    },
+    buildXlsxForTest: () => {
+      const s = getActive();
+      return buildTgaWorkbookBlob(s.pr, s.params, s.regs, s.res, s.meta, s.user);
+    },
+    buildCombinedXlsxForTest: () => buildTgaCombinedWorkbookBlob(st.samples),
+    buildCombinedZipForTest: () =>
+      buildTgaCombinedBundleZip(st.samples, {
+        exportOverviewPng: exportTgaOverviewPng,
+        exportTangentsPng: exportTgaTangentsPng,
+      }),
   };
 }

@@ -7,7 +7,13 @@
 // freeze panes, and fullCalcOnLoad="1" so every sheet recalculates live in Excel.
 
 import { ensureJsZip } from '../../js/utils.js';
-import { TGA_VERSION, tgaAssignment, tgaEquivalentKind } from './tgaEngine.js';
+import {
+  TGA_VERSION,
+  tgaAssignment,
+  tgaEquivalentKind,
+  computeAnhydrousRescale,
+  computeLoiRows,
+} from './tgaEngine.js';
 
 function escXml(s) {
   return String(s ?? '')
@@ -213,6 +219,100 @@ function buildStylesXml() {
     '<dxfs count="1"><dxf><font><b/><color rgb="FF9C0006"/></font><fill><patternFill patternType="solid"><bgColor rgb="FFF8CBAD"/></patternFill></fill></dxf></dxfs>' +
     '</styleSheet>'
   );
+}
+
+async function assembleWorkbookBlob(sheetList) {
+  const JSZip = await ensureJsZip();
+  const zip = new JSZip();
+  zip.file(
+    '[Content_Types].xml',
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      sheetList
+        .map(
+          (_, i) =>
+            `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+        )
+        .join('') +
+      '</Types>'
+  );
+
+  zip.file(
+    '_rels/.rels',
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '</Relationships>'
+  );
+
+  zip.file(
+    'xl/workbook.xml',
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets>' +
+      sheetList.map((s, i) => `<sheet name="${escXml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
+      '</sheets>' +
+      '<calcPr fullCalcOnLoad="1"/>' +
+      '</workbook>'
+  );
+
+  zip.file(
+    'xl/_rels/workbook.xml.rels',
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheetList
+        .map(
+          (_, i) =>
+            `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`
+        )
+        .join('') +
+      `<Relationship Id="rId${sheetList.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+      '</Relationships>'
+  );
+
+  zip.file('xl/styles.xml', buildStylesXml());
+  sheetList.forEach((s, i) => zip.file(`xl/worksheets/sheet${i + 1}.xml`, s.xml));
+
+  return await zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+}
+
+function sampleLabel(s, idx) {
+  return s.meta?.sample || s.meta?.file || `Sample ${idx + 1}`;
+}
+
+function safeStem(filename, fallback = 'sample') {
+  return String(filename || fallback)
+    .replace(/\.[^/.]+$/, '')
+    .replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_')
+    .trim() || fallback;
+}
+
+function interpAt(grid, arr, T) {
+  const n = grid.length;
+  if (!n || T < grid[0] - 1e-6 || T > grid[n - 1] + 1e-6) return null;
+  if (T <= grid[0]) return Number.isFinite(arr[0]) ? arr[0] : null;
+  if (T >= grid[n - 1]) return Number.isFinite(arr[n - 1]) ? arr[n - 1] : null;
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (grid[mid] <= T) lo = mid;
+    else hi = mid;
+  }
+  const t0 = grid[lo];
+  const t1 = grid[hi];
+  const y0 = arr[lo];
+  const y1 = arr[hi];
+  if (!Number.isFinite(y0) || !Number.isFinite(y1)) return null;
+  const f = t1 > t0 ? (T - t0) / (t1 - t0) : 0;
+  return y0 + f * (y1 - y0);
 }
 
 export async function buildTgaWorkbookBlob(pr, P, regs, res, meta, user) {
@@ -779,64 +879,278 @@ export async function buildTgaWorkbookBlob(pr, P, regs, res, meta, user) {
     { name: 'Final Results', xml: s6.toXml({ colWidths: [34, 16, 13, 17, 13, 14, 14, 14, 16, 16, 16, 48, 40], freeze: 'A4' }) },
   ];
 
-  const zip = new JSZip();
-  zip.file(
-    '[Content_Types].xml',
-    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
-      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-      '<Default Extension="xml" ContentType="application/xml"/>' +
-      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
-      sheetList
-        .map(
-          (_, i) =>
-            `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
-        )
-        .join('') +
-      '</Types>'
+  return await assembleWorkbookBlob(sheetList);
+}
+
+// =========================================================================
+// Combined Multi-Sample Excel Workbook (6 Master Comparison Sheets)
+// =========================================================================
+export async function buildTgaCombinedWorkbookBlob(samples) {
+  const valid = (samples || []).filter((s) => s && s.pr);
+  if (!valid.length) throw new Error('No analyzed TGA samples to export.');
+
+  // Collect union of all standard LOI temperatures for overview columns
+  const stdLoiTemps = Array.from(
+    new Set(valid.flatMap((s) => (s.params?.loi || [105, 550, 950]).filter((v) => Number.isFinite(v))))
+  ).sort((a, b) => a - b);
+
+  // Sheet 1: Samples Overview
+  const s1 = makeSheetBuilder();
+  s1.setCell(1, 1, `Combined TGA / DTG / d²TG Summary (${valid.length} samples)`, 2);
+  s1.setCell(
+    2,
+    1,
+    `Created by Sac-Norad TGA Lab (tga_tool v${TGA_VERSION}). Exploratory phase estimates from temperature ranges only — confirm with FTIR/XRD.`,
+    5
   );
+  const ovHeaders = [
+    '#',
+    'Sample',
+    'Source File',
+    'Mass (mg)',
+    'Atmosphere',
+    'Heating Rate (°C/min)',
+    'T Range (°C)',
+    'Regions',
+    'Total Stepwise Loss (%)',
+    'Anhydrous Basis T (°C)',
+    'Anhydrous Factor',
+    'Ca(OH)₂ eq. Step (%)',
+    'Ca(OH)₂ eq. Tan (%)',
+    'CaCO₃ eq. Step (%)',
+    'CaCO₃ eq. Tan (%)',
+    ...stdLoiTemps.map((T) => `LOI ${T} °C (%)`),
+  ];
+  s1.setHeaderRow(4, ovHeaders);
 
-  zip.file(
-    '_rels/.rels',
-    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
-      '</Relationships>'
-  );
+  valid.forEach((s, idx) => {
+    const r = 5 + idx;
+    const anh = computeAnhydrousRescale(s.pr, s.params);
+    const totalStep = (s.res || []).reduce((acc, d) => acc + d.step, 0);
+    const ch = (s.res || []).find((d) => d.equivalent?.ratioStr === '74/18');
+    const cc = (s.res || []).find((d) => d.equivalent?.ratioStr === '100/44');
+    const loiRows = computeLoiRows(s.pr, s.params, s.customLoiOverrides || {});
+    const loiByT = new Map();
+    loiRows.forEach((lr) => {
+      if (Number.isFinite(lr.T) && lr.loiPct !== null && !loiByT.has(lr.T)) {
+        loiByT.set(lr.T, lr.loiPct);
+      }
+    });
+    const g0 = s.pr.grid[0];
+    const g1 = s.pr.grid[s.pr.grid.length - 1];
 
-  zip.file(
-    'xl/workbook.xml',
-    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-      '<sheets>' +
-      sheetList.map((s, i) => `<sheet name="${escXml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
-      '</sheets>' +
-      '<calcPr fullCalcOnLoad="1"/>' +
-      '</workbook>'
-  );
-
-  zip.file(
-    'xl/_rels/workbook.xml.rels',
-    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-      sheetList
-        .map(
-          (_, i) =>
-            `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`
-        )
-        .join('') +
-      `<Relationship Id="rId${sheetList.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
-      '</Relationships>'
-  );
-
-  zip.file('xl/styles.xml', buildStylesXml());
-  sheetList.forEach((s, i) => zip.file(`xl/worksheets/sheet${i + 1}.xml`, s.xml));
-
-  return await zip.generateAsync({
-    type: 'blob',
-    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    s1.setCell(r, 1, idx + 1, 6);
+    s1.setCell(r, 2, sampleLabel(s, idx), 6);
+    s1.setCell(r, 3, s.meta?.file || '', 6);
+    if (Number.isFinite(s.meta?.mass_mg)) s1.setCell(r, 4, Number(s.meta.mass_mg.toFixed(3)), 8);
+    else s1.setCell(r, 4, '—', 6);
+    s1.setCell(r, 5, s.user?.atmosphere || s.meta?.gas || '—', 6);
+    if (Number.isFinite(s.user?.rate)) s1.setCell(r, 6, s.user.rate, 7);
+    else s1.setCell(r, 6, '—', 6);
+    s1.setCell(r, 7, `${g0.toFixed(0)}–${g1.toFixed(0)}`, 6);
+    s1.setCell(r, 8, (s.res || []).length, 6);
+    s1.setCell(r, 9, Number(totalStep.toFixed(3)), 8);
+    s1.setCell(r, 10, s.params.anhydrous_T, 7);
+    if (Number.isFinite(anh.factor)) s1.setCell(r, 11, Number(anh.factor.toFixed(4)), 9);
+    else s1.setCell(r, 11, '—', 6);
+    if (ch) {
+      s1.setCell(r, 12, Number((ch.step * 74 / 18).toFixed(3)), 8);
+      s1.setCell(r, 13, Number((ch.tan * 74 / 18).toFixed(3)), 8);
+    } else {
+      s1.setCell(r, 12, '—', 6);
+      s1.setCell(r, 13, '—', 6);
+    }
+    if (cc) {
+      s1.setCell(r, 14, Number((cc.step * 100 / 44).toFixed(3)), 8);
+      s1.setCell(r, 15, Number((cc.tan * 100 / 44).toFixed(3)), 8);
+    } else {
+      s1.setCell(r, 14, '—', 6);
+      s1.setCell(r, 15, '—', 6);
+    }
+    stdLoiTemps.forEach((T, k) => {
+      const val = loiByT.get(T);
+      if (Number.isFinite(val)) s1.setCell(r, 16 + k, Number(val.toFixed(3)), 8);
+      else s1.setCell(r, 16 + k, '—', 6);
+    });
   });
+
+  // Sheet 2: All Regions Comparison
+  const s2 = makeSheetBuilder();
+  s2.setCell(1, 1, 'All Mass-Loss Regions Across All Samples', 2);
+  s2.setHeaderRow(3, [
+    '#',
+    'Sample',
+    'Source File',
+    'Region',
+    'Type',
+    'Onset (°C)',
+    'End (°C)',
+    'DTG Peak (°C)',
+    'Mi (%)',
+    'Mf (%)',
+    'Stepwise (%)',
+    'Tangential (%)',
+    'Diff (Tan − Step)',
+    'Rel. Diff',
+    'Flag',
+    'Step / 100 g anhyd.',
+    'Tan / 100 g anhyd.',
+    'Estimated Assignment',
+  ]);
+  let r2 = 4;
+  valid.forEach((s, idx) => {
+    const anh = computeAnhydrousRescale(s.pr, s.params);
+    const label = sampleLabel(s, idx);
+    (s.res || []).forEach((d) => {
+      const rg = d.region;
+      s2.setCell(r2, 1, idx + 1, 6);
+      s2.setCell(r2, 2, label, 6);
+      s2.setCell(r2, 3, s.meta?.file || '', 6);
+      s2.setCell(r2, 4, rg.label, 6);
+      s2.setCell(r2, 5, rg.kind === 'event' ? 'DTG event' : 'Broad loss', 6);
+      s2.setCell(r2, 6, Number(rg.start.toFixed(1)), 7);
+      s2.setCell(r2, 7, Number(rg.end.toFixed(1)), 7);
+      s2.setCell(r2, 8, Number(rg.peak.toFixed(1)), 7);
+      s2.setCell(r2, 9, Number(d.Mi.toFixed(3)), 8);
+      s2.setCell(r2, 10, Number(d.Mf.toFixed(3)), 8);
+      s2.setCell(r2, 11, Number(d.step.toFixed(3)), 8);
+      s2.setCell(r2, 12, Number(d.tan.toFixed(3)), 8);
+      s2.setCell(r2, 13, Number(d.diff.toFixed(3)), 8);
+      if (Number.isFinite(d.rel)) s2.setCell(r2, 14, Number(d.rel.toFixed(4)), 12);
+      else s2.setCell(r2, 14, '—', 6);
+      s2.setCell(r2, 15, d.significant ? 'SIGNIFICANT' : 'within limits', 6);
+      if (Number.isFinite(anh.factor)) {
+        s2.setCell(r2, 16, Number((d.step * anh.factor).toFixed(3)), 8);
+        s2.setCell(r2, 17, Number((d.tan * anh.factor).toFixed(3)), 8);
+      } else {
+        s2.setCell(r2, 16, '—', 6);
+        s2.setCell(r2, 17, '—', 6);
+      }
+      s2.setCell(r2, 18, d.assignment, 6);
+      r2++;
+    });
+  });
+  const s2Cond =
+    r2 > 4
+      ? `<conditionalFormatting sqref="O4:O${r2 - 1}"><cfRule type="cellIs" dxfId="0" priority="1" operator="equal"><formula>"SIGNIFICANT"</formula></cfRule></conditionalFormatting>`
+      : '';
+
+  // Sheet 3: LOI Comparison
+  const s3 = makeSheetBuilder();
+  s3.setCell(1, 1, 'Loss on Ignition (LOI) Comparison Across Samples', 2);
+  s3.setHeaderRow(3, [
+    '#',
+    'Sample',
+    'Label',
+    'Temperature (°C)',
+    'Mass from TG (%)',
+    'Manual Override (%)',
+    'Mass Used (%)',
+    'LOI (100 − m) (%)',
+    'Δ from first LOI (%)',
+  ]);
+  let r3 = 4;
+  valid.forEach((s, idx) => {
+    const label = sampleLabel(s, idx);
+    const loiRows = computeLoiRows(s.pr, s.params, s.customLoiOverrides || {});
+    loiRows.forEach((lr) => {
+      if (lr.T === null && lr.override === null) return;
+      s3.setCell(r3, 1, idx + 1, 6);
+      s3.setCell(r3, 2, label, 6);
+      s3.setCell(r3, 3, lr.label, 6);
+      if (lr.T !== null) s3.setCell(r3, 4, lr.T, 7);
+      else s3.setCell(r3, 4, '—', 6);
+      if (lr.outOfRange) s3.setCell(r3, 5, 'out of range', 6);
+      else if (lr.massTg !== null) s3.setCell(r3, 5, Number(lr.massTg.toFixed(3)), 8);
+      else s3.setCell(r3, 5, '—', 6);
+      if (lr.override !== null) s3.setCell(r3, 6, Number(lr.override.toFixed(3)), 16);
+      else s3.setCell(r3, 6, '', 6);
+      if (lr.massUsed !== null) s3.setCell(r3, 7, Number(lr.massUsed.toFixed(3)), 8);
+      else s3.setCell(r3, 7, '—', 6);
+      if (lr.loiPct !== null) s3.setCell(r3, 8, Number(lr.loiPct.toFixed(3)), 8);
+      else s3.setCell(r3, 8, '—', 6);
+      if (lr.lossFromFirst !== null) s3.setCell(r3, 9, Number(lr.lossFromFirst.toFixed(3)), 8);
+      else s3.setCell(r3, 9, '—', 6);
+      r3++;
+    });
+  });
+
+  // Sheet 4: Phase Equivalents
+  const s4 = makeSheetBuilder();
+  s4.setCell(1, 1, 'Estimated Phase Equivalents Across Samples (Unconfirmed — Temperature Range Only)', 2);
+  s4.setHeaderRow(3, [
+    '#',
+    'Sample',
+    'Region',
+    'Phase Equivalent',
+    'DTG Peak (°C)',
+    'Stepwise (%)',
+    'Tangential (%)',
+    'Step / 100 g anhyd.',
+    'Tan / 100 g anhyd.',
+  ]);
+  let r4 = 4;
+  valid.forEach((s, idx) => {
+    const anh = computeAnhydrousRescale(s.pr, s.params);
+    const label = sampleLabel(s, idx);
+    (s.res || [])
+      .filter((d) => d.equivalent)
+      .forEach((d) => {
+        const f = d.equivalent.factor;
+        s4.setCell(r4, 1, idx + 1, 6);
+        s4.setCell(r4, 2, label, 6);
+        s4.setCell(r4, 3, d.region.label, 6);
+        s4.setCell(r4, 4, d.equivalent.label, 6);
+        s4.setCell(r4, 5, Number(d.region.peak.toFixed(1)), 7);
+        s4.setCell(r4, 6, Number((d.step * f).toFixed(3)), 8);
+        s4.setCell(r4, 7, Number((d.tan * f).toFixed(3)), 8);
+        if (Number.isFinite(anh.factor)) {
+          s4.setCell(r4, 8, Number((d.step * f * anh.factor).toFixed(3)), 8);
+          s4.setCell(r4, 9, Number((d.tan * f * anh.factor).toFixed(3)), 8);
+        } else {
+          s4.setCell(r4, 8, '—', 6);
+          s4.setCell(r4, 9, '—', 6);
+        }
+        r4++;
+      });
+  });
+
+  // Sheets 5 & 6: Aligned TG (%) and DTG (%/°C) Curves on a Common 0.5 °C Temperature Grid
+  const minT = Math.min(...valid.map((s) => s.pr.grid[0]));
+  const maxT = Math.max(...valid.map((s) => s.pr.grid[s.pr.grid.length - 1]));
+  const stepT = 0.5;
+  const nGrid = Math.min(4000, Math.floor((maxT - minT) / stepT) + 1);
+
+  const s5 = makeSheetBuilder();
+  const s6 = makeSheetBuilder();
+  s5.setHeaderRow(1, ['Temperature (°C)', ...valid.map((s, i) => `${i + 1}. ${sampleLabel(s, i)} – TG (%)`)]);
+  s6.setHeaderRow(1, ['Temperature (°C)', ...valid.map((s, i) => `${i + 1}. ${sampleLabel(s, i)} – DTG (%/°C)`)]);
+
+  for (let k = 0; k < nGrid; k++) {
+    const T = Number((minT + k * stepT).toFixed(2));
+    const r = k + 2;
+    s5.setCell(r, 1, T, 7);
+    s6.setCell(r, 1, T, 7);
+    for (let j = 0; j < valid.length; j++) {
+      const pr = valid[j].pr;
+      const wVal = interpAt(pr.grid, pr.Ws, T);
+      const dVal = interpAt(pr.grid, pr.dtg, T);
+      if (wVal !== null) s5.setCell(r, j + 2, Number(wVal.toFixed(4)), 9);
+      if (dVal !== null) s6.setCell(r, j + 2, Number(dVal.toFixed(6)), 11);
+    }
+  }
+
+  const curveWidths = [16, ...valid.map(() => 20)];
+  const sheetList = [
+    { name: 'Samples Overview', xml: s1.toXml({ colWidths: [5, 24, 26, 11, 13, 14, 13, 9, 16, 15, 14, 15, 15, 15, 15, ...stdLoiTemps.map(() => 14)], freeze: 'C5' }) },
+    { name: 'All Regions', xml: s2.toXml({ colWidths: [5, 22, 24, 9, 12, 11, 11, 12, 11, 11, 13, 13, 13, 11, 14, 15, 15, 48], freeze: 'D4', condFormatXml: s2Cond }) },
+    { name: 'LOI Comparison', xml: s3.toXml({ colWidths: [5, 24, 15, 15, 15, 16, 14, 15, 16], freeze: 'C4' }) },
+    { name: 'Phase Equivalents', xml: s4.toXml({ colWidths: [5, 24, 9, 34, 13, 13, 13, 16, 16], freeze: 'C4' }) },
+    { name: 'TG Curves (Aligned)', xml: s5.toXml({ colWidths: curveWidths, freeze: 'B2' }) },
+    { name: 'DTG Curves (Aligned)', xml: s6.toXml({ colWidths: curveWidths, freeze: 'B2' }) },
+  ];
+
+  return await assembleWorkbookBlob(sheetList);
 }
 
 export function buildTgaResultsCsv(res, anhydrous) {
@@ -884,6 +1198,104 @@ export function buildTgaResultsCsv(res, anhydrous) {
   return new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
 }
 
+export function buildTgaCombinedCsv(samples) {
+  const headers = [
+    'Sample_Index',
+    'Sample_Name',
+    'Source_File',
+    'Region',
+    'Type',
+    'Onset_C',
+    'End_C',
+    'DTG_Peak_C',
+    'Mi_pct',
+    'Mf_pct',
+    'Stepwise_loss_pct',
+    'Tangential_loss_pct',
+    'Diff_pct',
+    'Rel_diff_pct',
+    'Flag',
+    'Stepwise_per_100g_anhydrous',
+    'Tangential_per_100g_anhydrous',
+    'Estimated_assignment',
+  ];
+  const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [headers.join(',')];
+  (samples || []).forEach((s, idx) => {
+    if (!s?.pr) return;
+    const anh = computeAnhydrousRescale(s.pr, s.params);
+    const name = sampleLabel(s, idx);
+    const file = s.meta?.file || '';
+    for (const d of s.res || []) {
+      const r = d.region;
+      lines.push(
+        [
+          idx + 1,
+          csvCell(name),
+          csvCell(file),
+          r.label,
+          r.kind,
+          r.start.toFixed(1),
+          r.end.toFixed(1),
+          r.peak.toFixed(1),
+          d.Mi.toFixed(3),
+          d.Mf.toFixed(3),
+          d.step.toFixed(3),
+          d.tan.toFixed(3),
+          d.diff.toFixed(3),
+          Number.isFinite(d.rel) ? (d.rel * 100).toFixed(1) : '',
+          d.significant ? 'SIGNIFICANT' : 'within limits',
+          Number.isFinite(anh.factor) ? (d.step * anh.factor).toFixed(3) : '',
+          Number.isFinite(anh.factor) ? (d.tan * anh.factor).toFixed(3) : '',
+          csvCell(d.assignment),
+        ].join(',')
+      );
+    }
+  });
+  return new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+}
+
+export function buildTgaCombinedLoiCsv(samples) {
+  const headers = [
+    'Sample_Index',
+    'Sample_Name',
+    'Source_File',
+    'Label',
+    'Temperature_C',
+    'Mass_TG_pct',
+    'Manual_Override_pct',
+    'Mass_Used_pct',
+    'LOI_pct',
+    'Delta_From_First_LOI_pct',
+  ];
+  const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [headers.join(',')];
+  (samples || []).forEach((s, idx) => {
+    if (!s?.pr) return;
+    const name = sampleLabel(s, idx);
+    const file = s.meta?.file || '';
+    const loiRows = computeLoiRows(s.pr, s.params, s.customLoiOverrides || {});
+    for (const lr of loiRows) {
+      if (lr.T === null && lr.override === null) continue;
+      lines.push(
+        [
+          idx + 1,
+          csvCell(name),
+          csvCell(file),
+          csvCell(lr.label),
+          lr.T !== null ? lr.T : '',
+          lr.outOfRange ? 'out of range' : lr.massTg !== null ? lr.massTg.toFixed(3) : '',
+          lr.override !== null ? lr.override.toFixed(3) : '',
+          lr.massUsed !== null ? lr.massUsed.toFixed(3) : '',
+          lr.loiPct !== null ? lr.loiPct.toFixed(3) : '',
+          lr.lossFromFirst !== null ? lr.lossFromFirst.toFixed(3) : '',
+        ].join(',')
+      );
+    }
+  });
+  return new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+}
+
 export async function buildTgaBundleZip({ stem, xlsxBlob, overviewPng, tangentsPng, csvBlob }) {
   const JSZip = await ensureJsZip();
   const zip = new JSZip();
@@ -891,5 +1303,42 @@ export async function buildTgaBundleZip({ stem, xlsxBlob, overviewPng, tangentsP
   if (overviewPng) zip.file(`${stem}_overview.png`, overviewPng);
   if (tangentsPng) zip.file(`${stem}_tangents.png`, tangentsPng);
   if (csvBlob) zip.file(`${stem}_TGA_summary.csv`, csvBlob);
+  return await zip.generateAsync({ type: 'blob', mimeType: 'application/zip' });
+}
+
+export async function buildTgaCombinedBundleZip(samples, { exportOverviewPng, exportTangentsPng, onProgress } = {}) {
+  const valid = (samples || []).filter((s) => s && s.pr);
+  if (!valid.length) throw new Error('No analyzed TGA samples to bundle.');
+  const JSZip = await ensureJsZip();
+  const zip = new JSZip();
+
+  onProgress?.('Building combined master Excel & CSV summaries…');
+  const combinedXlsx = await buildTgaCombinedWorkbookBlob(valid);
+  zip.file(`00_TGA_Combined_${valid.length}_samples.xlsx`, combinedXlsx);
+  zip.file(`00_TGA_Combined_Regions.csv`, buildTgaCombinedCsv(valid));
+  zip.file(`00_TGA_Combined_LOI.csv`, buildTgaCombinedLoiCsv(valid));
+
+  for (let i = 0; i < valid.length; i++) {
+    const s = valid[i];
+    const num = String(i + 1).padStart(2, '0');
+    const stem = safeStem(s.meta?.file || s.meta?.sample, `sample_${num}`);
+    const folder = `samples/${num}_${stem}`;
+    onProgress?.(`Packaging sample ${i + 1}/${valid.length}: ${sampleLabel(s, i)}…`);
+    if (s.regs?.length) {
+      const xlsxBlob = await buildTgaWorkbookBlob(s.pr, s.params, s.regs, s.res, s.meta, s.user || {});
+      zip.file(`${folder}/${stem}_TGA_analysis.xlsx`, xlsxBlob);
+      zip.file(`${folder}/${stem}_TGA_summary.csv`, buildTgaResultsCsv(s.res, computeAnhydrousRescale(s.pr, s.params)));
+    }
+    if (exportOverviewPng) {
+      const ov = await exportOverviewPng(s.pr, s.res, `${sampleLabel(s, i)} – TG, DTG, d²TG`);
+      if (ov) zip.file(`${folder}/${stem}_overview.png`, ov);
+    }
+    if (exportTangentsPng) {
+      const tg = await exportTangentsPng(s.pr, s.res, `${sampleLabel(s, i)} – Tangential method`);
+      if (tg) zip.file(`${folder}/${stem}_tangents.png`, tg);
+    }
+  }
+
+  onProgress?.('Compressing ZIP archive…');
   return await zip.generateAsync({ type: 'blob', mimeType: 'application/zip' });
 }

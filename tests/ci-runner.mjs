@@ -330,6 +330,40 @@ async function run() {
       const zip = await window.JSZip.loadAsync(await zipBlob.arrayBuffer());
       const entries = Object.keys(zip.files).sort();
 
+      // 6. Verify multi-file TGA (3 files loaded, dropdown selection, single + combined Excel & ZIP export)
+      const tga = window.__FTIR_LAB__.tga();
+      const makeTgaCsv = (chDrop, ccDrop) => {
+        const lines = ['Time (min),Temperature (°C),Weight (%)'];
+        for (let T = 35; T <= 960; T += 2) {
+          const t = (T - 35) / 10;
+          const freeW = 3.2 / (1 + Math.exp(-(T - 115) / 16));
+          const chW = chDrop / (1 + Math.exp(-(T - 455) / 11));
+          const ccW = ccDrop / (1 + Math.exp(-(T - 765) / 16));
+          const w = 100 - freeW - chW - ccW;
+          lines.push(`${t.toFixed(2)},${T.toFixed(1)},${w.toFixed(4)}`);
+        }
+        return new TextEncoder().encode(lines.join('\n')).buffer;
+      };
+      await tga.addBuffersForTest([
+        { buffer: makeTgaCsv(4.1, 6.2), filename: 'Batch_A.csv' },
+        { buffer: makeTgaCsv(3.4, 7.8), filename: 'Batch_B.csv' },
+        { buffer: makeTgaCsv(5.0, 5.1), filename: 'Batch_C.csv' },
+      ]);
+      const tgaSel = document.getElementById('tga-sample-select');
+      const tgaOptCount = tgaSel ? tgaSel.options.length : 0;
+      if (tgaSel && tgaSel.options.length >= 2) {
+        tgaSel.value = tgaSel.options[1].value;
+        tgaSel.dispatchEvent(new Event('change'));
+      }
+      const tgaActiveAfterSwitch = tga.getState().activeIndex;
+      const tgaSingleXlsx = await tga.buildXlsxForTest();
+      const tgaCombXlsx = await tga.buildCombinedXlsxForTest();
+      const combWbZip = await window.JSZip.loadAsync(await tgaCombXlsx.arrayBuffer());
+      const combWbXml = await combWbZip.file('xl/workbook.xml').async('string');
+      const tgaCombBundle = await tga.buildCombinedZipForTest();
+      const combBundleZip = await window.JSZip.loadAsync(await tgaCombBundle.arrayBuffer());
+      const combBundleFiles = Object.keys(combBundleZip.files);
+
       return {
         gateVisible,
         shellHidden,
@@ -342,6 +376,20 @@ async function run() {
         deconvR2: fit.r_squared,
         zipEntries: entries,
         zipSize: zipBlob.size,
+        tgaSampleCount: tga.getState().sampleCount,
+        tgaOptCount,
+        tgaActiveAfterSwitch,
+        tgaSingleXlsxSize: tgaSingleXlsx.size,
+        tgaCombHasAlignedSheets:
+          combWbXml.includes('Samples Overview') &&
+          combWbXml.includes('All Regions') &&
+          combWbXml.includes('TG Curves (Aligned)') &&
+          combWbXml.includes('DTG Curves (Aligned)'),
+        tgaCombBundleCount: combBundleFiles.length,
+        tgaCombBundleHasMaster:
+          combBundleFiles.includes('00_TGA_Combined_3_samples.xlsx') &&
+          combBundleFiles.includes('00_TGA_Combined_Regions.csv') &&
+          combBundleFiles.includes('00_TGA_Combined_LOI.csv'),
       };
     });
 
@@ -362,7 +410,14 @@ async function run() {
       ftirMetrics.zipEntries.includes('Talc_FTIR_Analysis.xlsx') &&
       ftirMetrics.zipEntries.includes('Talc_FTIR_Report.pdf') &&
       ftirMetrics.zipEntries.includes('Talc_FTIR_Overlay.png') &&
-      ftirMetrics.zipSize > 4000;
+      ftirMetrics.zipSize > 4000 &&
+      ftirMetrics.tgaSampleCount === 3 &&
+      ftirMetrics.tgaOptCount === 3 &&
+      ftirMetrics.tgaActiveAfterSwitch === 1 &&
+      ftirMetrics.tgaSingleXlsxSize > 4000 &&
+      ftirMetrics.tgaCombHasAlignedSheets &&
+      ftirMetrics.tgaCombBundleHasMaster &&
+      ftirMetrics.tgaCombBundleCount >= 12;
 
     if (!ftirOk) {
       console.error('  [FAIL] FTIR Lab verification failed:', ftirMetrics);
