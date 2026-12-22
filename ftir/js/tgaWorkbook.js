@@ -13,7 +13,7 @@ import {
   tgaEquivalentKind,
   computeAnhydrousRescale,
   computeLoiRows,
-} from './tgaEngine.js';
+} from './tgaEngine.js?v=6';
 
 function escXml(s) {
   return String(s ?? '')
@@ -280,6 +280,8 @@ async function assembleWorkbookBlob(sheetList) {
   return await zip.generateAsync({
     type: 'blob',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 1 },
   });
 }
 
@@ -287,11 +289,25 @@ function sampleLabel(s, idx) {
   return s.meta?.sample || s.meta?.file || `Sample ${idx + 1}`;
 }
 
+function sourceFileLabel(meta) {
+  if (!meta) return '';
+  return meta.sheet ? `${meta.file || ''} [${meta.sheet}]`.trim() : (meta.file || '');
+}
+
 function safeStem(filename, fallback = 'sample') {
   return String(filename || fallback)
     .replace(/\.[^/.]+$/, '')
     .replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_')
     .trim() || fallback;
+}
+
+function exportStemFor(s, fallback = 'sample') {
+  if (s?.meta?.sheet) {
+    return String(s.meta.sample || s.meta.sheet)
+      .replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_')
+      .trim() || fallback;
+  }
+  return safeStem(s?.meta?.file || s?.meta?.sample, fallback);
 }
 
 function interpAt(grid, arr, T) {
@@ -361,7 +377,7 @@ export async function buildTgaWorkbookBlob(pr, P, regs, res, meta, user) {
   const info = [
     ['Sample / run information', ''],
     ['Sample name', meta.sample || meta.file],
-    ['Source file', meta.file],
+    ['Source file', sourceFileLabel(meta)],
     ['Sample mass (from file)', massTxt],
     ['Atmosphere', user.atmosphere || 'not given'],
     ['Heating rate', user.rate ? `${user.rate} °C/min` : 'not given'],
@@ -941,7 +957,7 @@ export async function buildTgaCombinedWorkbookBlob(samples) {
 
     s1.setCell(r, 1, idx + 1, 6);
     s1.setCell(r, 2, sampleLabel(s, idx), 6);
-    s1.setCell(r, 3, s.meta?.file || '', 6);
+    s1.setCell(r, 3, sourceFileLabel(s.meta), 6);
     if (Number.isFinite(s.meta?.mass_mg)) s1.setCell(r, 4, Number(s.meta.mass_mg.toFixed(3)), 8);
     else s1.setCell(r, 4, '—', 6);
     s1.setCell(r, 5, s.user?.atmosphere || s.meta?.gas || '—', 6);
@@ -1005,7 +1021,7 @@ export async function buildTgaCombinedWorkbookBlob(samples) {
       const rg = d.region;
       s2.setCell(r2, 1, idx + 1, 6);
       s2.setCell(r2, 2, label, 6);
-      s2.setCell(r2, 3, s.meta?.file || '', 6);
+      s2.setCell(r2, 3, sourceFileLabel(s.meta), 6);
       s2.setCell(r2, 4, rg.label, 6);
       s2.setCell(r2, 5, rg.kind === 'event' ? 'DTG event' : 'Broad loss', 6);
       s2.setCell(r2, 6, Number(rg.start.toFixed(1)), 7);
@@ -1225,7 +1241,7 @@ export function buildTgaCombinedCsv(samples) {
     if (!s?.pr) return;
     const anh = computeAnhydrousRescale(s.pr, s.params);
     const name = sampleLabel(s, idx);
-    const file = s.meta?.file || '';
+    const file = sourceFileLabel(s.meta);
     for (const d of s.res || []) {
       const r = d.region;
       lines.push(
@@ -1273,7 +1289,7 @@ export function buildTgaCombinedLoiCsv(samples) {
   (samples || []).forEach((s, idx) => {
     if (!s?.pr) return;
     const name = sampleLabel(s, idx);
-    const file = s.meta?.file || '';
+    const file = sourceFileLabel(s.meta);
     const loiRows = computeLoiRows(s.pr, s.params, s.customLoiOverrides || {});
     for (const lr of loiRows) {
       if (lr.T === null && lr.override === null) continue;
@@ -1321,7 +1337,7 @@ export async function buildTgaCombinedBundleZip(samples, { exportOverviewPng, ex
   for (let i = 0; i < valid.length; i++) {
     const s = valid[i];
     const num = String(i + 1).padStart(2, '0');
-    const stem = safeStem(s.meta?.file || s.meta?.sample, `sample_${num}`);
+    const stem = exportStemFor(s, `sample_${num}`);
     const folder = `samples/${num}_${stem}`;
     onProgress?.(`Packaging sample ${i + 1}/${valid.length}: ${sampleLabel(s, i)}…`);
     if (s.regs?.length) {

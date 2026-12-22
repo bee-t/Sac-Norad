@@ -13,7 +13,7 @@ import {
 import { buildExcel, buildPdf, buildZipReport } from './reporting.js';
 import { createTranslator } from './i18n.js';
 import { decryptDataset } from './cryptoGate.js';
-import { initTgaWorkspace } from './tgaUi.js';
+import { initTgaWorkspace } from './tgaUi.js?v=6';
 
 const STORAGE_LANG_KEY = 'sac-norad-lang';
 const STORAGE_THEME_KEY = 'sac-norad-theme';

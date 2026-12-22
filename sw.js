@@ -1,6 +1,6 @@
 // Sac-Norad Service Worker — Full Offline PWA Support (sac-norad.net)
 
-const APP_CACHE = 'sac-norad-app-v112';
+const APP_CACHE = 'sac-norad-app-v113';
 const CDN_CACHE = 'sac-norad-cdn-v1';
 
 const APP_ASSETS = [

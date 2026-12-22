@@ -364,6 +364,36 @@ async function run() {
       const combBundleZip = await window.JSZip.loadAsync(await tgaCombBundle.arrayBuffer());
       const combBundleFiles = Object.keys(combBundleZip.files);
 
+      // 7. Verify single multi-sheet .xlsx workbook expands all sample tabs automatically
+      const { readTgaFileAll } = await import('./js/tgaEngine.js');
+      const msZip = new window.JSZip();
+      const makeSheetXml = (chDrop, ccDrop) => {
+        const rows = [
+          '<row r="1"><c r="A1" t="inlineStr"><is><t>Time</t></is></c><c r="B1" t="inlineStr"><is><t>Temperature</t></is></c><c r="C1" t="inlineStr"><is><t>Weight</t></is></c></row>',
+          '<row r="2"><c r="A2" t="inlineStr"><is><t>min</t></is></c><c r="B2" t="inlineStr"><is><t>°C</t></is></c><c r="C2" t="inlineStr"><is><t>%</t></is></c></row>',
+        ];
+        let rIdx = 3;
+        for (let T = 35; T <= 960; T += 5) {
+          const t = (T - 35) / 10;
+          const freeW = 3.0 / (1 + Math.exp(-(T - 115) / 16));
+          const chW = chDrop / (1 + Math.exp(-(T - 455) / 11));
+          const ccW = ccDrop / (1 + Math.exp(-(T - 765) / 16));
+          const w = 100 - freeW - chW - ccW;
+          rows.push(`<row r="${rIdx}"><c r="A${rIdx}"><v>${t.toFixed(2)}</v></c><c r="B${rIdx}"><v>${T.toFixed(1)}</v></c><c r="C${rIdx}"><v>${w.toFixed(4)}</v></c></row>`);
+          rIdx++;
+        }
+        return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.join('')}</sheetData></worksheet>`;
+      };
+      msZip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+      msZip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+      msZip.file('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Tab_Alpha" sheetId="1" r:id="rId1"/><sheet name="Tab_Beta" sheetId="2" r:id="rId2"/></sheets></workbook>');
+      msZip.file('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>');
+      msZip.file('xl/worksheets/sheet1.xml', makeSheetXml(4.0, 6.0));
+      msZip.file('xl/worksheets/sheet2.xml', makeSheetXml(2.5, 8.2));
+      const msBuf = await msZip.generateAsync({ type: 'arraybuffer' });
+      const msParsed = await readTgaFileAll(msBuf, 'MultiSample.xlsx');
+      const msNames = msParsed.map((x) => x.meta.sample);
+
       return {
         gateVisible,
         shellHidden,
@@ -390,6 +420,7 @@ async function run() {
           combBundleFiles.includes('00_TGA_Combined_3_samples.xlsx') &&
           combBundleFiles.includes('00_TGA_Combined_Regions.csv') &&
           combBundleFiles.includes('00_TGA_Combined_LOI.csv'),
+        tgaMultiSheetNames: msNames,
       };
     });
 
@@ -417,7 +448,9 @@ async function run() {
       ftirMetrics.tgaSingleXlsxSize > 4000 &&
       ftirMetrics.tgaCombHasAlignedSheets &&
       ftirMetrics.tgaCombBundleHasMaster &&
-      ftirMetrics.tgaCombBundleCount >= 12;
+      ftirMetrics.tgaCombBundleCount >= 12 &&
+      Array.isArray(ftirMetrics.tgaMultiSheetNames) &&
+      ftirMetrics.tgaMultiSheetNames.join(',') === 'Tab_Alpha,Tab_Beta';
 
     if (!ftirOk) {
       console.error('  [FAIL] FTIR Lab verification failed:', ftirMetrics);

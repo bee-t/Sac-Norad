@@ -6,7 +6,7 @@
 import {
   TGA_VERSION,
   defaultTgaParams,
-  readTgaFile,
+  readTgaFileAll,
   generateDemoTgaData,
   processTga,
   detectTgaRegions,
@@ -14,7 +14,7 @@ import {
   quantifyTga,
   computeAnhydrousRescale,
   computeLoiRows,
-} from './tgaEngine.js';
+} from './tgaEngine.js?v=6';
 import {
   renderTgaOverviewPlot,
   renderTgaTangentsPlot,
@@ -29,9 +29,9 @@ import {
   buildTgaCombinedLoiCsv,
   buildTgaBundleZip,
   buildTgaCombinedBundleZip,
-} from './tgaWorkbook.js';
+} from './tgaWorkbook.js?v=6';
 
-const MAX_TGA_FILES = 25;
+const MAX_TGA_FILES = 50;
 
 const TGA_STRINGS = {
   en: {
@@ -40,7 +40,7 @@ const TGA_STRINGS = {
     info: '<strong>Exploratory phase estimates:</strong> Compound assignments are derived from temperature ranges only — confirm with FTIR, XRD, or evolved-gas analysis. All calculations & Excel exports run 100% locally in browser RAM.',
     sec_data: '1 · TGA Data (Multi-File)',
     upload_btn: 'Add TGA files (1–10+ · .xls / .xlsx / .csv)',
-    upload_help: 'Upload or drop up to 10+ TA Instruments (TRIOS) .xls/.xlsx or CSV files. Switch between files anytime and export one or all combined.',
+    upload_help: 'Upload or drop up to 10+ TA Instruments (TRIOS) .xls/.xlsx or CSV files — multi-sheet .xlsx workbooks automatically load every sample tab.',
     demo_btn: 'Load Cement Paste Demo',
     viewing_label: 'Active file',
     remove_file: 'Remove',
@@ -85,7 +85,7 @@ const TGA_STRINGS = {
     info: '<strong>Suuntaa-antavat faasiarviot:</strong> Yhdistetulkinnat perustuvat vain lämpötila-alueisiin — varmista FTIR:llä, XRD:llä tai kaasukromatografialla. Kaikki laskenta ja Excel-vienti tapahtuvat 100 % paikallisesti selaimen RAM-muistissa.',
     sec_data: '1 · TGA-aineisto (Monitiedosto)',
     upload_btn: 'Lisää TGA-tiedostoja (1–10+ · .xls / .xlsx / .csv)',
-    upload_help: 'Lataa tai pudota jopa 10+ TA Instruments (TRIOS) .xls/.xlsx- tai CSV-tiedostoa. Vaihda tiedostoa valikosta ja vie yksi tai kaikki yhdistettynä.',
+    upload_help: 'Lataa tai pudota jopa 10+ TA Instruments (TRIOS) .xls/.xlsx- tai CSV-tiedostoa — monivälilehtiset .xlsx-työkirjat tuovat automaattisesti kaikki näytevälilehdet.',
     demo_btn: 'Lataa sementtipastademo',
     viewing_label: 'Valittu tiedosto',
     remove_file: 'Poista',
@@ -153,6 +153,15 @@ function stemOf(filename) {
     .replace(/\.[^/.]+$/, '')
     .replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_')
     .trim() || 'tga_sample';
+}
+
+function sampleStemOf(sample) {
+  if (sample?.meta?.sheet) {
+    return String(sample.meta.sample || sample.meta.sheet)
+      .replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_')
+      .trim() || 'tga_sample';
+  }
+  return stemOf(sample?.meta?.file || sample?.meta?.sample);
 }
 
 export function initTgaWorkspace(getLang) {
@@ -866,33 +875,52 @@ export function initTgaWorkspace(getLang) {
       st.activeId = null;
     }
 
-    const remaining = Math.max(0, MAX_TGA_FILES - st.samples.length);
-    const toLoad = entries.slice(0, remaining);
-    const skipped = entries.length - toLoad.length;
+    let skipped = 0;
     const errors = [];
+    const multiSheetNotes = [];
     let firstAdded = null;
 
     const baseParams = readParamsFromUi([]);
-    for (const { buffer, filename } of toLoad) {
+    for (const { buffer, filename } of entries) {
+      if (st.samples.length >= MAX_TGA_FILES) {
+        skipped++;
+        continue;
+      }
       try {
-        const { raw, meta } = await readTgaFile(buffer, filename);
-        const rec = {
-          id: nextId++,
-          isDemo: false,
-          raw,
-          meta,
-          user: { rate: meta.rate ?? null, atmosphere: meta.gas ?? null },
-          params: defaultTgaParams({ ...baseParams, custom_loi: [] }),
-          manualBounds: null,
-          customLoiOverrides: {},
-          pr: null,
-          regs: [],
-          res: [],
-          warnings: [],
-        };
-        analyzeSample(rec);
-        st.samples.push(rec);
-        if (!firstAdded) firstAdded = rec;
+        const parsedList = await readTgaFileAll(buffer, filename);
+        const addedNames = [];
+        for (const { raw, meta } of parsedList) {
+          if (st.samples.length >= MAX_TGA_FILES) {
+            skipped++;
+            continue;
+          }
+          try {
+            const rec = {
+              id: nextId++,
+              isDemo: false,
+              raw,
+              meta,
+              user: { rate: meta.rate ?? null, atmosphere: meta.gas ?? null },
+              params: defaultTgaParams({ ...baseParams, custom_loi: [] }),
+              manualBounds: null,
+              customLoiOverrides: {},
+              pr: null,
+              regs: [],
+              res: [],
+              warnings: [],
+            };
+            analyzeSample(rec);
+            st.samples.push(rec);
+            addedNames.push(meta.sample || meta.file);
+            if (!firstAdded) firstAdded = rec;
+          } catch (sheetErr) {
+            const label = meta.sheet ? `${filename} [${meta.sheet}]` : filename;
+            errors.push(`${label}: ${sheetErr?.message || 'analysis failed'}`);
+          }
+        }
+        if (parsedList.length > 1 && addedNames.length > 1) {
+          multiSheetNotes.push(`Loaded ${addedNames.length} sheets from ${filename} (${addedNames.join(', ')}).`);
+        }
       } catch (err) {
         errors.push(`${filename}: ${err?.message || 'parse failed'}`);
       }
@@ -905,13 +933,20 @@ export function initTgaWorkspace(getLang) {
     }
 
     const notices = [];
+    if (multiSheetNotes.length) notices.push(...multiSheetNotes);
     if (skipped > 0) {
-      notices.push(`Loaded up to ${MAX_TGA_FILES} files (${skipped} extra file${skipped === 1 ? '' : 's'} skipped).`);
+      notices.push(`Loaded up to ${MAX_TGA_FILES} samples (${skipped} extra ${skipped === 1 ? 'item' : 'items'} skipped).`);
     }
     if (errors.length) {
-      notices.push(`Could not parse ${errors.length} file(s): ${errors.join(' · ')}`);
+      notices.push(`Could not parse ${errors.length} item(s): ${errors.join(' · ')}`);
     }
-    if (notices.length) showAlert(notices.join(' '), errors.length ? 'error' : 'warn');
+    if (notices.length) {
+      const existingWarn = firstAdded?.warnings?.length ? ` ${firstAdded.warnings.join(' ')}` : '';
+      showAlert(
+        notices.join(' ') + existingWarn,
+        errors.length ? 'error' : skipped > 0 || existingWarn ? 'warn' : 'info'
+      );
+    }
   }
 
   async function addFileList(fileList) {
@@ -1057,14 +1092,14 @@ export function initTgaWorkspace(getLang) {
     if (!sample?.pr) return;
     const title = `${sample.meta?.sample || sample.meta?.file} – TG, DTG, d²TG`;
     const blob = await exportTgaOverviewPng(sample.pr, sample.res, title);
-    if (blob) downloadBlob(blob, `${stemOf(sample.meta?.file)}_overview.png`);
+    if (blob) downloadBlob(blob, `${sampleStemOf(sample)}_overview.png`);
   }
   async function doTangentsPng() {
     const sample = getActive();
     if (!sample?.pr) return;
     const title = 'Tangential method – dashed: before-tangent, dotted: after-tangent, bar: gap at region median';
     const blob = await exportTgaTangentsPng(sample.pr, sample.res, title);
-    if (blob) downloadBlob(blob, `${stemOf(sample.meta?.file)}_tangents.png`);
+    if (blob) downloadBlob(blob, `${sampleStemOf(sample)}_tangents.png`);
   }
   async function doXlsx() {
     const status = document.getElementById('tga-export-status');
@@ -1085,9 +1120,10 @@ export function initTgaWorkspace(getLang) {
     if (!sample?.pr || !sample.regs.length) return;
     status.textContent = 'Building 6-sheet live-formula Excel workbook locally…';
     try {
+      const stem = sampleStemOf(sample);
       const blob = await buildTgaWorkbookBlob(sample.pr, sample.params, sample.regs, sample.res, sample.meta, sample.user);
-      downloadBlob(blob, `${stemOf(sample.meta?.file)}_TGA_analysis.xlsx`);
-      status.textContent = `✓ Exported ${stemOf(sample.meta?.file)}_TGA_analysis.xlsx (6 sheets, live Excel formulas, tga_tool v${TGA_VERSION}).`;
+      downloadBlob(blob, `${stem}_TGA_analysis.xlsx`);
+      status.textContent = `✓ Exported ${stem}_TGA_analysis.xlsx (6 sheets, live Excel formulas, tga_tool v${TGA_VERSION}).`;
     } catch (err) {
       status.textContent = `Export failed: ${err?.message || err}`;
     }
@@ -1114,7 +1150,7 @@ export function initTgaWorkspace(getLang) {
     if (!sample?.pr || !sample.regs.length) return;
     status.textContent = 'Packaging Excel workbook + PNG plots + CSV locally…';
     try {
-      const stem = stemOf(sample.meta?.file);
+      const stem = sampleStemOf(sample);
       const xlsxBlob = await buildTgaWorkbookBlob(sample.pr, sample.params, sample.regs, sample.res, sample.meta, sample.user);
       const overviewPng = await exportTgaOverviewPng(sample.pr, sample.res, `${sample.meta?.sample || sample.meta?.file} – TG, DTG, d²TG`);
       const tangentsPng = await exportTgaTangentsPng(sample.pr, sample.res, 'Tangential method – annotated');
@@ -1136,7 +1172,7 @@ export function initTgaWorkspace(getLang) {
     const sample = getActive();
     if (!sample?.pr || !sample.regs.length) return;
     const blob = buildTgaResultsCsv(sample.res, computeAnhydrousRescale(sample.pr, sample.params));
-    downloadBlob(blob, `${stemOf(sample.meta?.file)}_TGA_summary.csv`);
+    downloadBlob(blob, `${sampleStemOf(sample)}_TGA_summary.csv`);
   }
   function doLoiCsv() {
     if (!st.samples.length) return;

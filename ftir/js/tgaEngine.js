@@ -122,8 +122,8 @@ async function readAllXlsxSheetsOffline(arrayBuffer) {
     for (let i = 0; i < sheets.length; i++) {
       const name = sheets[i].getAttribute('name') || `Sheet${i + 1}`;
       const rId = sheets[i].getAttribute('r:id') || sheets[i].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
-      let target = relMap.get(rId) || `worksheets/sheet${i + 1}.xml`;
-      if (!target.startsWith('xl/')) target = 'xl/' + target.replace(/^\/+/, '');
+      let target = (relMap.get(rId) || `worksheets/sheet${i + 1}.xml`).replace(/^\/+/, '');
+      if (!target.startsWith('xl/')) target = 'xl/' + target;
       sheetEntries.push({ name, target });
     }
   } else {
@@ -180,96 +180,182 @@ async function readAllSheets(buffer, filename) {
     const text = new TextDecoder('utf-8').decode(buffer);
     return { csv: parseCsvToSheet(text) };
   }
+
+  const u8 = new Uint8Array(buffer);
+  if (!u8.length) {
+    throw new Error('File is empty (0 bytes). If stored in OneDrive/SharePoint, download a local copy first.');
+  }
+  const isZip = u8.length >= 4 && u8[0] === 0x50 && u8[1] === 0x4b;
+  const isOle2 = u8.length >= 4 && u8[0] === 0xd0 && u8[1] === 0xcf && u8[2] === 0x11 && u8[3] === 0xe0;
+
+  let sheetJsErr = null;
   try {
     const XLSX = await ensureSheetJs();
-    const wb = XLSX.read(new Uint8Array(buffer), { type: 'array' });
+    const wb = XLSX.read(u8, {
+      type: 'array',
+      dense: true,
+      cellStyles: false,
+      cellFormula: false,
+      cellHTML: false,
+      cellText: false,
+    });
     const sheets = {};
     for (const sName of wb.SheetNames) {
       sheets[sName] = XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1, raw: true, defval: '' });
     }
     return sheets;
   } catch (err) {
-    if (lower.endsWith('.xlsx')) {
-      return await readAllXlsxSheetsOffline(buffer);
-    }
-    throw new Error(`Could not read ${filename}: ${err?.message || err}`);
+    sheetJsErr = err;
   }
+
+  const msg = String(sheetJsErr?.message || sheetJsErr || '');
+  if (isOle2 && (/password|encrypt|protect/i.test(msg) || lower.endsWith('.xlsx'))) {
+    throw new Error(
+      'File appears encrypted or sensitivity-protected (e.g., Excel password or Microsoft 365 Confidential/Internal label). ' +
+        'In Excel, set Sensitivity to Public/Unrestricted (or remove password) and Save As a local .xlsx or .csv copy.'
+    );
+  }
+
+  if (lower.endsWith('.xlsx') && isZip) {
+    try {
+      return await readAllXlsxSheetsOffline(buffer);
+    } catch (zipErr) {
+      const zMsg = String(zipErr?.message || zipErr || '');
+      if (/end of central directory|corrupt/i.test(zMsg)) {
+        throw new Error(
+          'Incomplete or corrupted .xlsx archive (could not find ZIP end of central directory). ' +
+            'Re-download the file or open it in Excel and Save As a fresh local .xlsx copy.'
+        );
+      }
+      throw new Error(`Could not read ${filename}: ${zMsg}`);
+    }
+  }
+
+  if (lower.endsWith('.xlsx') && !isZip) {
+    throw new Error(
+      'Not a valid .xlsx file (missing ZIP header — file may be encrypted, cloud-only OneDrive placeholder, or corrupted). ' +
+        'Open it in Excel and Save As an unrestricted local .xlsx or .csv copy.'
+    );
+  }
+
+  throw new Error(`Could not read ${filename}: ${msg}`);
 }
 
-// 1-to-1 port of load_data(path)
-export async function readTgaFile(buffer, filename) {
+// Parse all TGA data sheets inside a single file (supports multi-sheet .xlsx/.xls workbooks as well as single-sheet TRIOS exports and CSVs)
+export async function readTgaFileAll(buffer, filename) {
   const sheets = await readAllSheets(buffer, filename);
-  const meta = { file: filename, sample: null, mass_mg: null, gas: null, rate: null };
-  let data = null;
 
-  for (const [, rows] of Object.entries(sheets)) {
+  // Parse TRIOS 'Details' sheet (key / value pairs) if present
+  const detailsMeta = { sample: null, mass_mg: null, gas: null, rate: null };
+  for (const [sName, rows] of Object.entries(sheets)) {
+    if (!String(sName).toLowerCase().startsWith('detail')) continue;
+    for (const row of rows || []) {
+      if (!row || row.length < 2) continue;
+      const k = String(row[0] ?? '').trim().toLowerCase();
+      const v = row[1];
+      const vStr = typeof v === 'string' ? v.trim() : String(v ?? '').trim();
+      if (k === 'sample name' && detailsMeta.sample === null && vStr) detailsMeta.sample = vStr;
+      if (k === 'sample mass' && vStr && detailsMeta.mass_mg === null) {
+        const m = vStr.match(/([\d.,]+)\s*mg/i);
+        if (m) detailsMeta.mass_mg = toNum(m[1]);
+      }
+      if (k === 'gas 1' && detailsMeta.gas === null && vStr) detailsMeta.gas = vStr;
+      if (k === 'proceduresegments' && vStr && detailsMeta.rate === null) {
+        const m = vStr.match(/Ramp\s+([\d.,]+)\s*°?C\/min/i);
+        if (m) detailsMeta.rate = toNum(m[1]);
+      }
+    }
+  }
+
+  const found = [];
+  for (const [sName, rows] of Object.entries(sheets)) {
     if (!rows || !rows.length) continue;
-    const headLen = Math.min(12, rows.length);
+    if (String(sName).toLowerCase().startsWith('detail')) continue;
+    const headLen = Math.min(40, rows.length);
     for (let hi = 0; hi < headLen; hi++) {
       const row = (rows[hi] || []).map((v) => String(v ?? '').trim().toLowerCase());
-      const ti = row.findIndex((v) => v.startsWith('temperature'));
-      const wi = row.findIndex((v) => v === 'weight' || v.startsWith('weight') || v === 'mass' || v.startsWith('mass ('));
-      if (ti >= 0 && wi >= 0 && data === null) {
+      const ti = row.findIndex(
+        (v) =>
+          v.startsWith('temperature') ||
+          v === 'temp' ||
+          v.startsWith('temp.') ||
+          v.startsWith('temp ') ||
+          v.startsWith('temp(')
+      );
+      const wi = row.findIndex(
+        (v) =>
+          !v.includes('deriv') &&
+          !v.includes('dtg') &&
+          (v === 'weight' ||
+            v.startsWith('weight') ||
+            v === 'mass' ||
+            v.startsWith('mass (') ||
+            v.startsWith('mass ') ||
+            v === 'tg' ||
+            v.startsWith('tg ') ||
+            v.startsWith('tg('))
+      );
+      if (ti >= 0 && wi >= 0) {
         const hi_ = row.findIndex((v) => v.includes('heat flow'));
         const ti_ = row.findIndex((v) => v.startsWith('time'));
         const tArr = [];
         const TArr = [];
         const HFArr = [];
         const WArr = [];
+        let finiteTCount = 0;
         for (let r = hi + 1; r < rows.length; r++) {
           const cur = rows[r] || [];
           const Tv = toNum(cur[ti]);
           const Wv = toNum(cur[wi]);
           if (!Number.isFinite(Wv)) continue;
-          if (!Number.isFinite(Tv) && !Number.isFinite(Wv)) continue;
+          if (Number.isFinite(Tv)) finiteTCount++;
           tArr.push(ti_ >= 0 ? toNum(cur[ti_]) : NaN);
           TArr.push(Tv);
           HFArr.push(hi_ >= 0 ? toNum(cur[hi_]) : NaN);
           WArr.push(Wv);
         }
-        if (WArr.length >= 20) {
-          data = {
-            t: Float64Array.from(tArr),
-            T: Float64Array.from(TArr),
-            HF: Float64Array.from(HFArr),
-            W: Float64Array.from(WArr),
-            length: WArr.length,
-          };
+        if (WArr.length >= 20 && finiteTCount >= 10) {
           const title = String(rows[0]?.[0] ?? '');
           const m = title.match(/Ramp\s+([\d.,]+)\s*°?C\/min/i);
-          if (m) meta.rate = toNum(m[1]);
+          found.push({
+            sheetName: sName,
+            rate: m ? toNum(m[1]) : null,
+            raw: {
+              t: Float64Array.from(tArr),
+              T: Float64Array.from(TArr),
+              HF: Float64Array.from(HFArr),
+              W: Float64Array.from(WArr),
+              length: WArr.length,
+            },
+          });
         }
         break;
       }
     }
   }
 
-  if (!data) {
+  if (!found.length) {
     throw new Error("Could not find a sheet with 'Temperature' and 'Weight' columns.");
   }
 
-  // Parse TRIOS 'Details' sheet (key / value pairs)
-  for (const [sName, rows] of Object.entries(sheets)) {
-    if (!String(sName).toLowerCase().startsWith('detail')) continue;
-    for (const row of rows) {
-      if (!row || row.length < 2) continue;
-      const k = String(row[0] ?? '').trim().toLowerCase();
-      const v = row[1];
-      const vStr = typeof v === 'string' ? v.trim() : String(v ?? '').trim();
-      if (k === 'sample name' && meta.sample === null && vStr) meta.sample = vStr;
-      if (k === 'sample mass' && vStr && meta.mass_mg === null) {
-        const m = vStr.match(/([\d.,]+)\s*mg/i);
-        if (m) meta.mass_mg = toNum(m[1]);
-      }
-      if (k === 'gas 1' && meta.gas === null && vStr) meta.gas = vStr;
-      if (k === 'proceduresegments' && vStr && meta.rate === null) {
-        const m = vStr.match(/Ramp\s+([\d.,]+)\s*°?C\/min/i);
-        if (m) meta.rate = toNum(m[1]);
-      }
-    }
-  }
+  const isMultiSheet = found.length > 1;
+  return found.map((entry) => ({
+    raw: entry.raw,
+    meta: {
+      file: filename,
+      sheet: isMultiSheet ? entry.sheetName : null,
+      sample: isMultiSheet ? entry.sheetName : detailsMeta.sample,
+      mass_mg: isMultiSheet ? null : detailsMeta.mass_mg,
+      gas: detailsMeta.gas,
+      rate: entry.rate ?? detailsMeta.rate,
+    },
+  }));
+}
 
-  return { raw: data, meta };
+// Backwards-compatible single-sample reader (1-to-1 port of load_data(path))
+export async function readTgaFile(buffer, filename) {
+  const all = await readTgaFileAll(buffer, filename);
+  return all[0];
 }
 
 // Realistic synthetic hydrated cement paste TGA curve (40-1000 °C) for instant demonstration
