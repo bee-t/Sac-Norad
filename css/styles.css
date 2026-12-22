@@ -1251,6 +1251,254 @@ img, canvas, svg {
 .hero {
   padding: 88px 0 36px;
   text-align: center;
+  transition: padding 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Auto-collapsible Hero Intro (first-visit reveal → compact workspace bar) */
+.hero-intro {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0px);
+  transform-origin: top center;
+  transition:
+    grid-template-rows 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.44s ease;
+}
+
+.hero-intro-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.hero-intro-dismiss-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.hero-intro-chip {
+  position: relative;
+  overflow: hidden;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, transform 0.16s ease;
+}
+
+.hero-intro-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.hero-progress-track {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 99px;
+  background: rgba(128, 128, 140, 0.16);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.hero-intro-chip.is-counting .hero-progress-track {
+  opacity: 1;
+}
+
+@keyframes heroProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.hero-intro-chip.is-counting .hero-progress-bar {
+  animation: heroProgressFill 5.5s linear forwards;
+}
+
+.hero-intro-chip.is-paused .hero-progress-bar {
+  animation-play-state: paused;
+}
+
+.hero-progress-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+[dir="rtl"] .hero-progress-bar {
+  transform-origin: right center;
+}
+
+.hero-compact-bar {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-10px) scale(0.96);
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-compact-bar-inner {
+  overflow: hidden;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  padding: 2px 0;
+}
+
+.hero-compact-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 7px 14px 7px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.008em;
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.18s var(--ease-apple), box-shadow 0.2s ease;
+}
+
+.hero-compact-pill:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.hero-compact-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  flex-shrink: 0;
+}
+
+.hero-compact-eyebrow {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-compact-sep {
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+
+.hero-compact-meta {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hero-compact-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+html[data-hero-collapsed="1"] .hero {
+  padding-top: 22px;
+  padding-bottom: 18px;
+}
+
+html[data-hero-collapsed="1"] .hero-intro {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-16px) scale(0.98);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+html[data-hero-collapsed="1"] .hero-compact-bar {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  transition-delay: 0.14s, 0.18s, 0.16s;
+}
+
+html[data-hero-collapsed="1"] .universal-drop {
+  margin-top: 14px;
+}
+
+/* Prevent initial flash transition when returning users load already collapsed */
+html[data-hero-no-anim="1"] .hero,
+html[data-hero-no-anim="1"] .hero-intro,
+html[data-hero-no-anim="1"] .hero-compact-bar,
+html[data-hero-no-anim="1"] .universal-drop {
+  transition: none !important;
+}
+
+@media (max-width: 640px) {
+  html[data-hero-collapsed="1"] .hero {
+    padding-top: 16px;
+    padding-bottom: 14px;
+  }
+  .hero-compact-sep,
+  .hero-compact-meta {
+    display: none;
+  }
+  .hero-compact-pill {
+    font-size: 12px;
+    padding: 6px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .hero-intro,
+  .hero-compact-bar,
+  .universal-drop {
+    transition: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
 }
 
 .hero-eyebrow {
@@ -3272,6 +3520,7 @@ input[type="checkbox"]:disabled {
 .universal-drop {
   max-width: 720px;
   margin: 34px auto 0;
+  transition: margin-top 0.68s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease;
   padding: 16px 22px;
   border-radius: var(--radius-xl);
   border: 1.5px dashed var(--border-strong);
@@ -9608,7 +9857,7 @@ html[data-surface="glass"] :is(
 }
 
 /* Strip-level translucent bands */
-html[data-surface="glass"] :is(.principles-section, .site-footer) {
+html[data-surface="glass"] :is(.principles-section, .site-footer, .hero-compact-pill, .hero-intro-chip) {
   background: var(--glass-bg);
   border-color: var(--glass-border);
   backdrop-filter: saturate(165%) blur(16px);
@@ -9834,6 +10083,8 @@ html[data-surface^="liquid-"] .nav-inner::before {
 html[data-surface^="liquid-"] :is(
   .bento-filter,
   .hero-eyebrow,
+  .hero-compact-pill,
+  .hero-intro-chip,
   .rail-mobile-btn,
   .toast,
   .wb-pill,
@@ -9954,6 +10205,8 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
     .rail-mobile-btn,
     .bento-filter,
     .hero-eyebrow,
+    .hero-compact-pill,
+    .hero-intro-chip,
     .toast,
     .wb-pill,
     .wb-tool-dock,

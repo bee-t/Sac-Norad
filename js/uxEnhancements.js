@@ -8,6 +8,8 @@ import { showToast, ensurePdfLib, trackEvent } from './utils.js';
 
 const STORAGE_PINS = 'sac-norad-pinned-v1';
 const STORAGE_LAST_TABS = 'sac-norad-last-tabs-v1';
+const STORAGE_HERO_SEEN = 'sac-norad-hero-seen';
+const HERO_AUTO_HIDE_MS = 5500;
 
 export const SUBTAB_MAPS = {
   'pdf-studio': {
@@ -895,7 +897,144 @@ function initOverviewRecipes(navigate) {
   whatsNew.parentElement?.insertBefore(bar, whatsNew.nextSibling);
 }
 
+// ============================================================================
+// 7. Auto-Collapsible Overview Hero Intro (First-visit reveal → workspace bar)
+// ============================================================================
+function initHeroAutoCollapse() {
+  const root = document.documentElement;
+  const intro = document.getElementById('hero-intro');
+  const compactBar = document.getElementById('hero-compact-bar');
+  const hideBtn = document.getElementById('hero-hide-btn');
+  const expandBtn = document.getElementById('hero-expand-btn');
+  if (!intro || !compactBar || !hideBtn || !expandBtn) return;
+
+  // Release initial no-anim guard after first painted frame so manual toggles animate smoothly
+  if (root.hasAttribute('data-hero-no-anim')) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => root.removeAttribute('data-hero-no-anim'));
+    });
+  }
+
+  let timerId = null;
+  let remaining = HERO_AUTO_HIDE_MS;
+  let startedAt = null;
+  let timerActive = false;
+
+  function stopTimer() {
+    timerActive = false;
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+    startedAt = null;
+    hideBtn.classList.remove('is-counting', 'is-paused');
+  }
+
+  function syncAria(collapsed) {
+    intro.setAttribute('aria-hidden', collapsed ? 'true' : 'false');
+    compactBar.setAttribute('aria-hidden', collapsed ? 'false' : 'true');
+    hideBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    expandBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+
+  function setCollapsed(collapsed, remember = true) {
+    stopTimer();
+    if (collapsed) {
+      root.setAttribute('data-hero-collapsed', '1');
+      if (remember && !isTestSandbox()) {
+        try {
+          localStorage.setItem(STORAGE_HERO_SEEN, '1');
+        } catch {}
+      }
+    } else {
+      root.removeAttribute('data-hero-collapsed');
+    }
+    syncAria(collapsed);
+  }
+
+  function scheduleTimer() {
+    if (!timerActive || timerId !== null) return;
+    startedAt = Date.now();
+    hideBtn.classList.remove('is-paused');
+    timerId = setTimeout(() => {
+      timerId = null;
+      if (!timerActive) return;
+      const overviewActive = document.getElementById('view-overview')?.classList.contains('active');
+      const nearTop = (window.scrollY || document.documentElement.scrollTop || 0) <= 40;
+      if (!overviewActive || !nearTop) {
+        // Don't yank layout if user already navigated away or scrolled down to read
+        stopTimer();
+        return;
+      }
+      setCollapsed(true, true);
+      trackEvent('hero_intro_hide', { source: 'auto_timer' });
+    }, Math.max(50, remaining));
+  }
+
+  function pauseTimer() {
+    if (!timerActive) return;
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+      if (startedAt !== null) {
+        remaining = Math.max(150, remaining - (Date.now() - startedAt));
+      }
+      startedAt = null;
+    }
+    hideBtn.classList.add('is-paused');
+  }
+
+  function resumeTimer() {
+    if (!timerActive || document.hidden) return;
+    scheduleTimer();
+  }
+
+  hideBtn.addEventListener('click', () => {
+    setCollapsed(true, true);
+    trackEvent('hero_intro_hide', { source: 'manual' });
+  });
+
+  expandBtn.addEventListener('click', () => {
+    setCollapsed(false, false);
+    trackEvent('hero_intro_expand', {});
+  });
+
+  // Pause auto-hide while pointer hovers, keyboard focuses inside intro, or tab is hidden
+  intro.addEventListener('mouseenter', pauseTimer);
+  intro.addEventListener('mouseleave', resumeTimer);
+  intro.addEventListener('focusin', pauseTimer);
+  intro.addEventListener('focusout', (e) => {
+    if (!intro.contains(e.relatedTarget)) resumeTimer();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseTimer();
+    else resumeTimer();
+  });
+
+  let alreadySeen = false;
+  try {
+    alreadySeen = localStorage.getItem(STORAGE_HERO_SEEN) === '1';
+  } catch {}
+
+  if (alreadySeen && !isTestSandbox()) {
+    root.setAttribute('data-hero-collapsed', '1');
+    syncAria(true);
+    return;
+  }
+
+  syncAria(false);
+
+  // Skip auto-countdown in automated test runs so layout assertions remain deterministic
+  if (isTestSandbox()) return;
+
+  // Start smooth 5.5s first-visit countdown
+  timerActive = true;
+  hideBtn.classList.add('is-counting');
+  scheduleTimer();
+}
+
 export function initUxEnhancements(navigate) {
+  initHeroAutoCollapse();
   initDeepLinkSubTabs();
   initPinnedAndCopyLink();
   initSampleDemos();

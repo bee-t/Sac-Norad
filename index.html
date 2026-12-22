@@ -39,10 +39,14 @@
         if (s === 'glass' || s === 'liquid-tinted' || s === 'liquid-clear') {
           document.documentElement.setAttribute('data-surface', s);
         }
+        if (localStorage.getItem('sac-norad-hero-seen') === '1' && !location.search.includes('testRun=')) {
+          document.documentElement.setAttribute('data-hero-collapsed', '1');
+          document.documentElement.setAttribute('data-hero-no-anim', '1');
+        }
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./css/styles.css?v=116" />
+  <link rel="stylesheet" href="./css/styles.css?v=117" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -100,7 +104,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=116"></script>
+  <script type="module" src="./js/app.js?v=117"></script>
 </head>
 <body>
   <!-- Optical Edge-Lensing SVG Filter (Activated only in Liquid Glass modes) -->
@@ -347,34 +351,61 @@
          ==================================================================== -->
     <section id="view-overview" class="view active">
       <div class="container">
-        <div class="hero">
-          <div class="hero-eyebrow" data-i18n="hero_eyebrow">Private by Design · Zero Uploads</div>
-          <h1 class="hero-title"><span data-i18n="hero_title_1">Your files.</span><br /><span data-i18n="hero_title_2">Processed right here.</span></h1>
-          <p class="hero-subtitle" data-i18n="hero_sub">
-            500+ tools consolidated into 17 browser-native studios — 3D map prints, infinite whiteboard, PDFs, searchable OCR, business docs, screen &amp; webcam, redaction, AES-256 vault, image studio, audio FX &amp; GIF, barcodes, calculators, LaTeX &amp; dev utilities.
-            Fast, offline-ready, free forever — your files never leave your device.
-          </p>
-          <div class="hero-cta">
-            <button type="button" class="btn btn-primary" data-route="images-to-pdf" data-i18n="hero_cta_primary">Start with Images to PDF</button>
-            <button type="button" id="hero-explore-spotlight" class="btn btn-secondary" data-i18n="hero_cta_secondary">Explore all 500+ tools</button>
+        <div class="hero" id="overview-hero">
+          <div id="hero-intro" class="hero-intro">
+            <div class="hero-intro-inner">
+              <div class="hero-eyebrow" data-i18n="hero_eyebrow">Private by Design · Zero Uploads</div>
+              <h1 class="hero-title"><span data-i18n="hero_title_1">Your files.</span><br /><span data-i18n="hero_title_2">Processed right here.</span></h1>
+              <p class="hero-subtitle" data-i18n="hero_sub">
+                500+ tools consolidated into 17 browser-native studios — 3D map prints, infinite whiteboard, PDFs, searchable OCR, business docs, screen &amp; webcam, redaction, AES-256 vault, image studio, audio FX &amp; GIF, barcodes, calculators, LaTeX &amp; dev utilities.
+                Fast, offline-ready, free forever — your files never leave your device.
+              </p>
+              <div class="hero-cta">
+                <button type="button" class="btn btn-primary" data-route="images-to-pdf" data-i18n="hero_cta_primary">Start with Images to PDF</button>
+                <button type="button" id="hero-explore-spotlight" class="btn btn-secondary" data-i18n="hero_cta_secondary">Explore all 500+ tools</button>
+              </div>
+
+              <div class="hero-metrics" aria-label="Sac-Norad capabilities">
+                <div class="hero-metric">
+                  <div class="hero-metric-val">500+</div>
+                  <div class="hero-metric-lbl">Tools in 17 Studios</div>
+                </div>
+                <div class="hero-metric">
+                  <div class="hero-metric-val">0 B</div>
+                  <div class="hero-metric-lbl">Uploaded to Servers</div>
+                </div>
+                <div class="hero-metric">
+                  <div class="hero-metric-val">100%</div>
+                  <div class="hero-metric-lbl">Offline PWA · SRI</div>
+                </div>
+                <div class="hero-metric">
+                  <div class="hero-metric-val">10</div>
+                  <div class="hero-metric-lbl">Languages · RTL Ready</div>
+                </div>
+              </div>
+
+              <div class="hero-intro-dismiss-row">
+                <button type="button" id="hero-hide-btn" class="hero-intro-chip" aria-expanded="true" aria-controls="hero-intro" title="Collapse intro to bring tools to the top">
+                  <span id="hero-hide-label">Hide intro</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>
+                  <span class="hero-progress-track" aria-hidden="true"><span id="hero-progress-bar" class="hero-progress-bar"></span></span>
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div class="hero-metrics" aria-label="Sac-Norad capabilities">
-            <div class="hero-metric">
-              <div class="hero-metric-val">500+</div>
-              <div class="hero-metric-lbl">Tools in 17 Studios</div>
-            </div>
-            <div class="hero-metric">
-              <div class="hero-metric-val">0 B</div>
-              <div class="hero-metric-lbl">Uploaded to Servers</div>
-            </div>
-            <div class="hero-metric">
-              <div class="hero-metric-val">100%</div>
-              <div class="hero-metric-lbl">Offline PWA · SRI</div>
-            </div>
-            <div class="hero-metric">
-              <div class="hero-metric-val">10</div>
-              <div class="hero-metric-lbl">Languages · RTL Ready</div>
+          <div id="hero-compact-bar" class="hero-compact-bar" aria-hidden="true">
+            <div class="hero-compact-bar-inner">
+              <button type="button" id="hero-expand-btn" class="hero-compact-pill" aria-expanded="false" aria-controls="hero-intro" title="Show Sac-Norad overview intro">
+                <span class="hero-compact-dot" aria-hidden="true"></span>
+                <span class="hero-compact-eyebrow" data-i18n="hero_eyebrow">Private by Design · Zero Uploads</span>
+                <span class="hero-compact-sep" aria-hidden="true">·</span>
+                <span class="hero-compact-meta">500+ tools · 17 studios</span>
+                <span class="hero-compact-action">
+                  <span>About</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </span>
+              </button>
             </div>
           </div>
 
