@@ -5,7 +5,7 @@ Repository: **[github.com/bee-t/Sac-Norad](https://github.com/bee-t/Sac-Norad)**
 
 A clean, Apple-inspired, privacy-first **offline-capable PWA** for everyday file tasks. Everything runs **100% locally in your browser** — installable to desktop or phone, works even with Wi-Fi off, zero uploads, zero accounts, and zero watermarks.
 
-## Included Studios (16 Studios · 500+ Local Tools)
+## Included Studios (17 Studios · 500+ Local Tools)
 1. **Images to PDF** — Attach multiple images (including **iPhone HEIC/HEIF**), drag to reorder, rotate, pick page size (`A4`, `US Letter`, or `Fit to Image`), margins, and quality, then download or chain straight into Sign/Compress.
 2. **PDF Studio & 9-Mode Office Converter** — Merge, split, scrub metadata, Bates stamp, booklet, fill forms, plus **9 browser-local converters**: Excel ↔ PDF, Word `.docx` ↔ PDF/MD/TXT, Markdown → Word/PDF/EPUB, CSV/JSON → styled `.xlsx`, EPUB ↔ PDF/MD/TXT, Email `.eml` → PDF, Contacts `.vcf` → Excel/CSV, HTML → PDF, and SVG → 1×/2×/4× PNG/JPG/WebP.
 3. **Compress Studio** — Shrink PDFs with Lossless, Balanced, Compact, Custom DPI/Quality, or an exact **Target Max Size (MB/KB)** solver, build Level 9 lossless ZIP archives, or inspect and unzip archives locally.
@@ -22,5 +22,6 @@ A clean, Apple-inspired, privacy-first **offline-capable PWA** for everyday file
 14. **Data Studio & Offline LaTeX IDE** — Format/validate **JSON & YAML**, convert **CSV ↔ JSON ↔ Markdown**, run Diffs, render Mermaid-style **Diagrams**, and compile **LaTeX** (KaTeX, TikZ SVG, BibTeX, Word/PDF → LaTeX).
 15. **Dev Studio** — 130+ developer utilities including **Offline JWT Inspector**, **Regex Tester**, **SHA-256/SHA-512**, UUID, Cron explainer, visual CSS/SVG generators, and binary inspector.
 16. **Infinite Whiteboard & Live Traffic Simulator** — Apple Freeform + draw.io infinite canvas with 8 architecture/UML/flowchart shapes, straight/elbow/curved connectors, hover connection ports, marquee multi-select, visual SVG Template Gallery & Playbook, live RPS traffic & failover simulation, **60fps MP4 video export**, Vector SVG, 2× PNG, and native **`.drawio` XML export**.
+17. **3D Map Print Studio** — Select any city block or mountain region on a live map (or upload an offline grayscale heightmap) to build slicer-ready watertight **`.STL`**, **`.OBJ`**, and **4-layer Multi-Color AMS/MMU `.ZIP`** packs with terrain elevation, 3D buildings, streets, and carved water.
 
 Plus **Spotlight Command Launcher** (`⌘K` / `Ctrl+K`), **Universal Drop**, **Clipboard Paste**, and **One-Click Tool Chaining**.

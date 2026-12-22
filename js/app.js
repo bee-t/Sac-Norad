@@ -1,5 +1,5 @@
 import { showToast, trackEvent, flushPendingEvents, preloadForRoute } from './utils.js';
-import { initI18n, getLocalizedTitle, t } from './i18n.js';
+import { initI18n, getLocalizedTitle, t } from './i18n.js?v=118';
 import { initStudioRail } from './studioRail.js';
 import { registerRouter } from './handoff.js';
 import { checkIncomingDeviceHandoff } from './deviceHandoff.js';
@@ -11,7 +11,7 @@ import {
   resolveSubTabButton,
   getSavedSubTab,
   SUBTAB_MAPS,
-} from './uxEnhancements.js?v=117';
+} from './uxEnhancements.js?v=118';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';

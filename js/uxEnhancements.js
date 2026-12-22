@@ -5,6 +5,7 @@
 // 4. Expanded 1-Click Studio Chaining (OCR → LaTeX IDE / Markdown Studio)
 
 import { showToast, ensurePdfLib, trackEvent } from './utils.js';
+import { t } from './i18n.js?v=118';
 
 const STORAGE_PINS = 'sac-norad-pinned-v1';
 const STORAGE_LAST_TABS = 'sac-norad-last-tabs-v1';
@@ -860,7 +861,7 @@ function initOverviewRecipes(navigate) {
       id: 'diagram-latex',
       icon: '◈',
       title: 'Diagram → LaTeX Figure',
-      sub: 'Flowchart / Sequence → SVG / .tex',
+      sub: 'Flowchart → SVG / .tex',
       run: () => {
         navigate('data-studio', true, 'diagram');
         showToast('Recipe: 1) Pick a diagram template → 2) Click "→ Insert in LaTeX IDE"');
@@ -868,11 +869,15 @@ function initOverviewRecipes(navigate) {
     },
   ];
 
+  const shelf = document.getElementById('overview-shelf');
   const bar = document.createElement('section');
   bar.id = 'overview-recipes';
-  bar.className = 'overview-recipes';
+  bar.className = shelf ? 'overview-recipes shelf-pane' : 'overview-recipes';
+  bar.setAttribute('role', shelf ? 'tabpanel' : 'region');
   bar.setAttribute('aria-label', '1-Click Privacy Workflow Recipes');
-  bar.innerHTML = `
+  bar.innerHTML = shelf
+    ? '<div class="overview-recipes-row"></div>'
+    : `
     <div class="overview-recipes-head">
       <span class="whats-new-pill">Workflow Recipes</span>
       <span class="whats-new-sub">Chain studios locally in 1 click</span>
@@ -894,7 +899,30 @@ function initOverviewRecipes(navigate) {
     row.appendChild(btn);
   });
 
-  whatsNew.parentElement?.insertBefore(bar, whatsNew.nextSibling);
+  if (shelf) {
+    shelf.appendChild(bar);
+    const tabs = Array.from(shelf.querySelectorAll('.overview-shelf-tab[data-shelf-tab]'));
+    const subEl = document.getElementById('overview-shelf-sub');
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.shelfTab;
+        tabs.forEach((btn) => {
+          const on = btn === tab;
+          btn.classList.toggle('active', on);
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        whatsNew.classList.toggle('active', target === 'whats-new');
+        bar.classList.toggle('active', target === 'recipes');
+        if (subEl) {
+          const key = target === 'recipes' ? 'shelf_recipes_sub' : 'whats_new_sub';
+          subEl.setAttribute('data-i18n', key);
+          subEl.textContent = t(key);
+        }
+      });
+    });
+  } else {
+    whatsNew.parentElement?.insertBefore(bar, whatsNew.nextSibling);
+  }
 }
 
 // ============================================================================
