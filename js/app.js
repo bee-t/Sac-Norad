@@ -11,7 +11,7 @@ import {
   resolveSubTabButton,
   getSavedSubTab,
   SUBTAB_MAPS,
-} from './uxEnhancements.js?v=118';
+} from './uxEnhancements.js?v=119';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';

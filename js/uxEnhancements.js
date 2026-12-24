@@ -239,7 +239,7 @@ function initPinnedAndCopyLink() {
       if (pins.length) {
         const head = document.createElement('div');
         head.className = 'overview-pinned-head';
-        head.innerHTML = '<span class="overview-pinned-label">★ Pinned Studios</span>';
+        head.innerHTML = '<span class="overview-pinned-label">★ Pinned</span>';
 
         const chips = document.createElement('div');
         chips.className = 'overview-pinned-list';

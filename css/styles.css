@@ -1355,36 +1355,17 @@ img, canvas, svg {
 }
 
 .hero-compact-bar {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transform: translateY(-10px) scale(0.96);
-  pointer-events: none;
-  transition:
-    grid-template-rows 0.56s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.hero-compact-bar-inner {
-  overflow: hidden;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 2px 2px 4px;
-}
-
-.hero-compact-status {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: -0.008em;
-  color: var(--text-secondary);
+  opacity: 0;
+  max-width: 0;
+  overflow: hidden;
+  transform: translateY(-4px) scale(0.95);
+  pointer-events: none;
+  transition:
+    opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .hero-compact-toggle {
@@ -1401,6 +1382,7 @@ img, canvas, svg {
   font-weight: 600;
   letter-spacing: -0.005em;
   cursor: pointer;
+  white-space: nowrap;
   flex-shrink: 0;
   transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.16s var(--ease-apple);
 }
@@ -1412,36 +1394,8 @@ img, canvas, svg {
   transform: translateY(-1px);
 }
 
-.hero-compact-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-  flex-shrink: 0;
-}
-
-.hero-compact-eyebrow {
-  color: var(--accent);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hero-compact-sep {
-  opacity: 0.45;
-  flex-shrink: 0;
-}
-
-.hero-compact-meta {
-  color: var(--text-secondary);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
 html[data-hero-collapsed="1"] .hero {
-  padding-top: 20px;
+  padding-top: 22px;
   padding-bottom: 18px;
 }
 
@@ -1454,16 +1408,16 @@ html[data-hero-collapsed="1"] .hero-intro {
 }
 
 html[data-hero-collapsed="1"] .hero-compact-bar {
-  grid-template-rows: 1fr;
   opacity: 1;
+  max-width: 180px;
   transform: translateY(0) scale(1);
   pointer-events: auto;
-  transition-delay: 0.14s, 0.18s, 0.16s;
+  transition-delay: 0.14s, 0.16s, 0.1s;
 }
 
 html[data-hero-collapsed="1"] .universal-drop {
   max-width: 100%;
-  margin-top: 10px;
+  margin-top: 0;
   padding: 14px 20px;
 }
 
@@ -1478,14 +1432,7 @@ html[data-hero-no-anim="1"] .universal-drop {
 @media (max-width: 640px) {
   html[data-hero-collapsed="1"] .hero {
     padding-top: 14px;
-    padding-bottom: 14px;
-  }
-  .hero-compact-sep,
-  .hero-compact-meta {
-    display: none;
-  }
-  .hero-compact-status {
-    font-size: 12px;
+    padding-bottom: 12px;
   }
 }
 
@@ -1642,9 +1589,11 @@ html[data-hero-no-anim="1"] .universal-drop {
 }
 
 /* What's New Strip */
-/* Unified Overview Spotlight Shelf (What's New + Workflow Recipes) */
+/* Unified Overview Spotlight Shelf (What's New + Workflow Recipes — secondary discovery below Studios) */
 .overview-shelf {
-  margin: 0 0 22px;
+  margin: 0 0 64px;
+  padding-top: 32px;
+  border-top: 1px solid var(--border-hairline);
 }
 
 .overview-shelf-bar {
@@ -1848,15 +1797,22 @@ html[data-hero-no-anim="1"] .universal-drop {
 
 /* Bento Grid */
 .bento-section {
-  padding: 16px 0 88px;
+  padding: 12px 0 44px;
 }
 
 .section-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
   margin-bottom: 24px;
+}
+
+.section-heading-aside {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .section-heading h2 {
@@ -6248,15 +6204,17 @@ input[type="color"].input::-webkit-color-swatch {
 /* Overview Pinned Studios Strip */
 .overview-pinned {
   max-width: 100%;
-  margin: 0 0 22px;
-  padding: 10px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--shadow-sm);
+  margin: -4px 0 14px;
+  padding: 2px 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 8px 10px;
+}
   gap: 10px 14px;
 }
 
@@ -9876,7 +9834,6 @@ html[data-surface="glass"][dir="rtl"] .studio-rail {
 html[data-surface="glass"] :is(
   .hero-metrics,
   .bento-filter,
-  .overview-pinned,
   .bento-card,
   .whats-new-card,
   .origin-lore-card,
@@ -9987,7 +9944,6 @@ html[data-surface="glass"] :is(
     .studio-rail,
     .hero-metrics,
     .bento-filter,
-    .overview-pinned,
     .bento-card,
     .whats-new-card,
     .origin-lore-card,
