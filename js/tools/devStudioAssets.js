@@ -3,9 +3,10 @@ import {
   PLAYGROUND_LANGUAGES,
   getLangConfig,
   buildUiSandboxDoc,
+  bundleWebScript,
   runLocalLanguage,
-} from './playgroundEngines.js?v=122';
-import { mountMonacoEditor, monacoLangFor } from './playgroundEditor.js?v=123';
+} from './playgroundEngines.js?v=124';
+import { mountMonacoEditor, monacoLangFor, monacoLangForFilename } from './playgroundEditor.js?v=124';
 
 function canvasToBlob(canvas, mime = 'image/png') {
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime));
@@ -113,32 +114,124 @@ export function initDevStudioAssets() {
     js: playJs?.value || '',
   };
   const langDrafts = new Map();
+  const langExtraFiles = new Map(); // langId -> Array<{ id: string, name: string, content: string }>
   let activeLang = 'web';
-  let activeFileKey = 'html'; // 'html' | 'css' | 'js' | 'code' | 'style'
+  let activeFileKey = 'html'; // 'html' | 'css' | 'js' | 'code' | 'style' | 'extra:<id>'
+  let extraFileSeq = 1;
+  let inlineEditorMode = null; // null | { type: 'add' } | { type: 'rename', fileId: string }
   let monacoCtl = null;
   let monacoBooting = false;
   let consoleLines = [];
   let runSeq = 0;
 
+  function getExtraFiles(langId = activeLang) {
+    if (!langExtraFiles.has(langId)) langExtraFiles.set(langId, []);
+    return langExtraFiles.get(langId);
+  }
+
+  function sanitizeFilename(raw, fallbackExt = 'txt') {
+    let name = String(raw || '')
+      .trim()
+      .replace(/[\\/:*?"<>|\r\n]+/g, '')
+      .replace(/^\.+/, '');
+    if (!name) return '';
+    if (!name.includes('.')) name = `${name}.${fallbackExt}`;
+    return name.slice(0, 48);
+  }
+
+  function suggestNextFilename(langId) {
+    const defaults = {
+      web: ['helpers', 'js'],
+      react: ['Card', 'jsx'],
+      vue: ['helpers', 'js'],
+      typescript: ['utils', 'ts'],
+      python: ['helpers', 'py'],
+      cpp: ['math_utils', 'h'],
+      sql: ['seed', 'sql'],
+      lua: ['utils', 'lua'],
+      scheme: ['helpers', 'scm'],
+      ruby: ['helper', 'rb'],
+    };
+    const [base, ext] = defaults[langId] || ['file', 'txt'];
+    const used = new Set(getFileTabsFor(langId).map((t) => t.label.toLowerCase()));
+    let candidate = `${base}.${ext}`;
+    let n = 2;
+    while (used.has(candidate.toLowerCase())) {
+      candidate = `${base}${n++}.${ext}`;
+    }
+    return candidate;
+  }
+
+  function starterContentForFile(filename, langId) {
+    const lower = filename.toLowerCase();
+    const stem = filename.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_]/g, '_') || 'helper';
+    if (lower.endsWith('.ts') || lower.endsWith('.tsx')) {
+      return `// Import in main.ts with: import { greet } from './${filename.replace(/\.(ts|tsx)$/i, '')}';\nexport function greet(name: string): string {\n  return \`Hello, \${name}!\`;\n}\n`;
+    }
+    if (lower.endsWith('.jsx')) {
+      const comp = stem.charAt(0).toUpperCase() + stem.slice(1);
+      return `// Import in App.jsx with: import { ${comp} } from './${filename.replace(/\.jsx$/i, '')}';\nexport function ${comp}({ title = '${comp}' }) {\n  return <div style={{ marginTop: 10, fontWeight: 600 }}>{title}</div>;\n}\n`;
+    }
+    if (lower.endsWith('.js') || lower.endsWith('.mjs')) {
+      return `// Import with: import { greet } from './${filename.replace(/\.(js|mjs)$/i, '')}';\nexport function greet(name) {\n  return 'Hello, ' + name + '!';\n}\n`;
+    }
+    if (lower.endsWith('.css')) {
+      return `/* Additional styles (${filename}) — automatically applied to preview */\n`;
+    }
+    if (lower.endsWith('.json')) {
+      return `{\n  "name": "sac-norad-local",\n  "items": ["fast", "private", "offline"]\n}\n`;
+    }
+    if (lower.endsWith('.py')) {
+      return `# Import in main.py with: from ${stem} import greet\ndef greet(name: str) -> str:\n    return f"Hello from ${filename}, {name}!"\n`;
+    }
+    if (lower.endsWith('.h') || lower.endsWith('.hpp')) {
+      return `// Include in main.cpp with: #include "${filename}"\nint add_numbers(int a, int b) {\n  return a + b;\n}\n`;
+    }
+    if (lower.endsWith('.sql')) {
+      return `-- Executed before main.sql automatically\n-- CREATE TABLE ...;\n`;
+    }
+    if (lower.endsWith('.lua')) {
+      return `-- Load in main.lua with: local ${stem} = require("${stem}")\nlocal M = {}\nfunction M.greet(name)\n  return "Hello, " .. tostring(name) .. "!"\nend\nreturn M\n`;
+    }
+    if (lower.endsWith('.scm') || lower.endsWith('.ss')) {
+      return `; Loaded automatically before main.scm\n(define (cube x) (* x x x))\n`;
+    }
+    if (lower.endsWith('.rb')) {
+      return `# Load in main.rb with: require_relative '${stem}'\ndef greet(name)\n  "Hello from ${filename}, #{name}!"\nend\n`;
+    }
+    return `// ${filename} (${langId})\n`;
+  }
+
   function getFileTabsFor(langId) {
+    const tabs = [];
     if (langId === 'web') {
-      return [
-        { key: 'html', label: 'index.html', lang: 'html' },
-        { key: 'css', label: 'styles.css', lang: 'css' },
-        { key: 'js', label: 'script.js', lang: 'javascript' },
-      ];
+      tabs.push(
+        { key: 'html', label: 'index.html', lang: 'html', builtin: true },
+        { key: 'css', label: 'styles.css', lang: 'css', builtin: true },
+        { key: 'js', label: 'script.js', lang: 'javascript', builtin: true }
+      );
+    } else {
+      const cfg = getLangConfig(langId);
+      const mainName =
+        langId === 'react'
+          ? 'App.jsx'
+          : langId === 'vue'
+            ? 'App.js'
+            : `main.${cfg.ext}`;
+      tabs.push({ key: 'code', label: mainName, lang: monacoLangFor(langId, 'code'), builtin: true });
+      if (cfg.hasStyle) {
+        tabs.push({ key: 'style', label: 'styles.css', lang: 'css', builtin: true });
+      }
     }
-    const cfg = getLangConfig(langId);
-    const mainName =
-      langId === 'react'
-        ? 'App.jsx'
-        : langId === 'vue'
-          ? 'App.js'
-          : `main.${cfg.ext}`;
-    const tabs = [{ key: 'code', label: mainName, lang: monacoLangFor(langId, 'code') }];
-    if (cfg.hasStyle) {
-      tabs.push({ key: 'style', label: 'styles.css', lang: 'css' });
-    }
+    getExtraFiles(langId).forEach((f) => {
+      tabs.push({
+        key: `extra:${f.id}`,
+        fileId: f.id,
+        label: f.name,
+        lang: monacoLangForFilename(f.name, monacoLangFor(langId, 'code')),
+        builtin: false,
+      });
+    });
     return tabs;
   }
 
@@ -147,7 +240,44 @@ export function initDevStudioAssets() {
     if (key === 'css') return playCss;
     if (key === 'js') return playJs;
     if (key === 'style') return playStyle;
-    return playCode;
+    if (key === 'code') return playCode;
+    return null;
+  }
+
+  function getFileContent(key) {
+    const ta = getTextareaForKey(key);
+    if (ta) return ta.value || '';
+    if (String(key).startsWith('extra:')) {
+      const id = key.slice(6);
+      const hit = getExtraFiles(activeLang).find((f) => f.id === id);
+      return hit ? hit.content : '';
+    }
+    return '';
+  }
+
+  function setFileContent(key, val) {
+    const ta = getTextareaForKey(key);
+    if (ta) {
+      ta.value = val;
+      return;
+    }
+    if (String(key).startsWith('extra:')) {
+      const id = key.slice(6);
+      const hit = getExtraFiles(activeLang).find((f) => f.id === id);
+      if (hit) hit.content = val;
+    }
+  }
+
+  function updateDownloadButtonLabel() {
+    if (!playDlBtn) return;
+    const cfg = getLangConfig(activeLang);
+    const extras = getExtraFiles(activeLang);
+    if (extras.length > 0) {
+      const total = getFileTabsFor(activeLang).length;
+      playDlBtn.textContent = `Download .zip (${total})`;
+    } else {
+      playDlBtn.textContent = `Download .${cfg.ext}`;
+    }
   }
 
   function syncMonacoToActiveFile() {
@@ -155,10 +285,145 @@ export function initDevStudioAssets() {
     const tabs = getFileTabsFor(activeLang);
     const tab = tabs.find((t) => t.key === activeFileKey) || tabs[0];
     activeFileKey = tab.key;
-    const ta = getTextareaForKey(tab.key);
-    const modelFile = `${activeLang}_${tab.label}`;
-    monacoCtl.setModelValue(ta?.value || '', tab.lang, modelFile);
+    // Sync all sibling files into Monaco background models so cross-file TS/JS imports resolve with IntelliSense
+    monacoCtl.syncBackgroundModels(
+      tabs
+        .filter((t) => t.key !== tab.key)
+        .map((t) => ({ val: getFileContent(t.key), lang: t.lang, fname: `${activeLang}/${t.label}` }))
+    );
+    const modelFile = `${activeLang}/${tab.label}`;
+    monacoCtl.setModelValue(getFileContent(tab.key), tab.lang, modelFile);
     monacoCtl.layout();
+  }
+
+  function addNewFile(rawName) {
+    const cfg = getLangConfig(activeLang);
+    const defaultExt = activeLang === 'web' ? 'js' : cfg.ext;
+    const name = sanitizeFilename(rawName, defaultExt);
+    if (!name) return false;
+    const existing = getFileTabsFor(activeLang).find((t) => t.label.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      activeFileKey = existing.key;
+      inlineEditorMode = null;
+      renderFileTabs();
+      syncMonacoToActiveFile();
+      showToast(`${name} already exists — switched to it`);
+      return true;
+    }
+    const id = `f${extraFileSeq++}`;
+    const content = starterContentForFile(name, activeLang);
+    getExtraFiles(activeLang).push({ id, name, content });
+    activeFileKey = `extra:${id}`;
+    inlineEditorMode = null;
+    updateDownloadButtonLabel();
+    renderFileTabs();
+    syncMonacoToActiveFile();
+    monacoCtl?.editor?.focus();
+    trackEvent('dev_play_add_file', { lang: activeLang });
+    return true;
+  }
+
+  function renameExtraFile(fileId, rawName) {
+    const extras = getExtraFiles(activeLang);
+    const file = extras.find((f) => f.id === fileId);
+    if (!file) return false;
+    const cfg = getLangConfig(activeLang);
+    const name = sanitizeFilename(rawName, cfg.ext);
+    if (!name || name === file.name) {
+      inlineEditorMode = null;
+      renderFileTabs();
+      return false;
+    }
+    const conflict = getFileTabsFor(activeLang).some(
+      (t) => t.fileId !== fileId && t.label.toLowerCase() === name.toLowerCase()
+    );
+    if (conflict) {
+      showToast(`A file named "${name}" already exists`);
+      return false;
+    }
+    const oldModelPath = `${activeLang}/${file.name}`;
+    file.name = name;
+    inlineEditorMode = null;
+    renderFileTabs();
+    syncMonacoToActiveFile();
+    monacoCtl?.disposeModel(oldModelPath);
+    return true;
+  }
+
+  function deleteExtraFile(fileId) {
+    const extras = getExtraFiles(activeLang);
+    const idx = extras.findIndex((f) => f.id === fileId);
+    if (idx === -1) return;
+    const [removed] = extras.splice(idx, 1);
+    const tabs = getFileTabsFor(activeLang);
+    if (activeFileKey === `extra:${fileId}`) {
+      activeFileKey = tabs[Math.max(0, tabs.length - 1)]?.key || tabs[0].key;
+    }
+    inlineEditorMode = null;
+    updateDownloadButtonLabel();
+    renderFileTabs();
+    syncMonacoToActiveFile();
+    monacoCtl?.disposeModel(`${activeLang}/${removed.name}`);
+  }
+
+  function createInlineFileInput(initialValue, onCommit, onCancel) {
+    const wrap = document.createElement('span');
+    wrap.className = 'dev-play-tab-input-wrap';
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'dev-play-tab-input';
+    input.value = initialValue;
+    input.setAttribute('aria-label', 'File name');
+    input.spellcheck = false;
+
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'dev-play-tab-confirm';
+    okBtn.textContent = '✓';
+    okBtn.title = 'Save file name (Enter)';
+
+    let settled = false;
+    const commit = () => {
+      if (settled) return;
+      settled = true;
+      onCommit(input.value);
+    };
+    const cancel = () => {
+      if (settled) return;
+      settled = true;
+      onCancel();
+    };
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        commit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        cancel();
+      }
+    });
+    okBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      commit();
+    });
+    input.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (!settled) cancel();
+      }, 120);
+    });
+
+    wrap.appendChild(input);
+    wrap.appendChild(okBtn);
+    requestAnimationFrame(() => {
+      input.focus();
+      const dot = input.value.lastIndexOf('.');
+      input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
+    });
+    return wrap;
   }
 
   function renderFileTabs() {
@@ -166,20 +431,87 @@ export function initDevStudioAssets() {
     const tabs = getFileTabsFor(activeLang);
     if (!tabs.some((t) => t.key === activeFileKey)) activeFileKey = tabs[0].key;
     playFileTabs.innerHTML = '';
+
     tabs.forEach((tab) => {
+      if (inlineEditorMode?.type === 'rename' && inlineEditorMode.fileId === tab.fileId) {
+        playFileTabs.appendChild(
+          createInlineFileInput(
+            tab.label,
+            (val) => renameExtraFile(tab.fileId, val),
+            () => {
+              inlineEditorMode = null;
+              renderFileTabs();
+            }
+          )
+        );
+        return;
+      }
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'dev-play-file-tab' + (tab.key === activeFileKey ? ' active' : '');
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-selected', tab.key === activeFileKey ? 'true' : 'false');
-      btn.textContent = tab.label;
+      if (!tab.builtin) btn.title = 'Double-click to rename';
+
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = tab.label;
+      btn.appendChild(nameSpan);
+
+      if (!tab.builtin) {
+        const closeBtn = document.createElement('span');
+        closeBtn.className = 'dev-play-tab-close';
+        closeBtn.textContent = '×';
+        closeBtn.title = `Remove ${tab.label}`;
+        closeBtn.setAttribute('role', 'button');
+        closeBtn.setAttribute('aria-label', `Remove ${tab.label}`);
+        closeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteExtraFile(tab.fileId);
+        });
+        btn.appendChild(closeBtn);
+
+        btn.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          inlineEditorMode = { type: 'rename', fileId: tab.fileId };
+          renderFileTabs();
+        });
+      }
+
       btn.addEventListener('click', () => {
         activeFileKey = tab.key;
+        inlineEditorMode = null;
         renderFileTabs();
         syncMonacoToActiveFile();
       });
       playFileTabs.appendChild(btn);
     });
+
+    if (inlineEditorMode?.type === 'add') {
+      playFileTabs.appendChild(
+        createInlineFileInput(
+          suggestNextFilename(activeLang),
+          (val) => addNewFile(val),
+          () => {
+            inlineEditorMode = null;
+            renderFileTabs();
+          }
+        )
+      );
+    } else {
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.id = 'dev-play-add-file';
+      addBtn.className = 'dev-play-add-btn';
+      addBtn.textContent = '+';
+      addBtn.title = 'Add new file to workspace';
+      addBtn.setAttribute('aria-label', 'Add new file');
+      addBtn.addEventListener('click', () => {
+        inlineEditorMode = { type: 'add' };
+        renderFileTabs();
+      });
+      playFileTabs.appendChild(addBtn);
+    }
   }
 
   async function ensureMonacoMounted() {
@@ -188,18 +520,16 @@ export function initDevStudioAssets() {
     try {
       const tabs = getFileTabsFor(activeLang);
       const tab = tabs.find((t) => t.key === activeFileKey) || tabs[0];
-      const ta = getTextareaForKey(tab.key);
       playIdeWrap?.classList.remove('hidden');
       playFallbackWrap?.classList.add('hidden');
       renderFileTabs();
       monacoCtl = await mountMonacoEditor({
         host: playMonacoHost,
-        initialValue: ta?.value || '',
+        initialValue: getFileContent(tab.key),
         language: tab.lang,
-        filename: `${activeLang}_${tab.label}`,
+        filename: `${activeLang}/${tab.label}`,
         onChange: (val) => {
-          const curTa = getTextareaForKey(activeFileKey);
-          if (curTa) curTa.value = val;
+          setFileContent(activeFileKey, val);
         },
         onRun: () => runPlayground(),
         onCursor: (ln, col) => {
@@ -251,6 +581,7 @@ export function initDevStudioAssets() {
   playFsBtn?.addEventListener('click', () => setPlaygroundFullscreen());
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && playPane?.classList.contains('play-fullscreen')) {
+      if (inlineEditorMode) return;
       setPlaygroundFullscreen(false);
     }
   });
@@ -311,6 +642,7 @@ export function initDevStudioAssets() {
     }
 
     activeFileKey = isWeb ? 'html' : 'code';
+    inlineEditorMode = null;
     renderFileTabs();
     syncMonacoToActiveFile();
 
@@ -322,7 +654,7 @@ export function initDevStudioAssets() {
       playConsoleLabel.textContent = cfg.hasPreview ? 'Console Output' : 'Terminal Output (100% Local)';
     }
     playConsole?.classList.toggle('dev-play-console-tall', !cfg.hasPreview);
-    if (playDlBtn) playDlBtn.textContent = `Download .${cfg.ext}`;
+    updateDownloadButtonLabel();
     playPdfBtn?.classList.toggle('hidden', cfg.mode !== 'web' && cfg.mode !== 'ui');
     if (playRunBtn) playRunBtn.textContent = cfg.hasPreview ? 'Run Preview' : `Run ${cfg.label.split(' ')[0]}`;
     if (playConsole) playConsole.textContent = `Ready (${cfg.label}) — click Run or press Ctrl+Enter.`;
@@ -338,10 +670,15 @@ export function initDevStudioAssets() {
     playConsole.textContent = consoleLines.slice(-80).join('\n');
   });
 
-  function buildWebDoc(withHook = true) {
+  async function buildWebDoc(withHook = true) {
     const html = playHtml?.value || '';
-    const css = playCss?.value || '';
-    const js = playJs?.value || '';
+    const extras = getExtraFiles('web');
+    const extraCss = extras
+      .filter((f) => /\.css$/i.test(f.name))
+      .map((f) => `/* ${f.name} */\n${f.content || ''}`)
+      .join('\n\n');
+    const css = [playCss?.value || '', extraCss].filter(Boolean).join('\n\n');
+    const js = await bundleWebScript(playJs?.value || '', extras);
     const hook = withHook
       ? `<script>
 (function(){
@@ -354,7 +691,7 @@ export function initDevStudioAssets() {
   });
   window.onerror = function(msg){ send('error', [msg]); };
 })();
-</script>`
+<\/script>`
       : '';
     return `<!DOCTYPE html>
 <html lang="en">
@@ -366,7 +703,7 @@ ${hook}
 </head>
 <body>
 ${html}
-<script>${js}<\/script>
+<script>${js.replace(/<\/script>/gi, '<\\/script>')}<\/script>
 </body>
 </html>`;
   }
@@ -375,12 +712,19 @@ ${html}
     if (!playFrame) return;
     const seq = ++runSeq;
     const cfg = getLangConfig(activeLang);
+    const extras = getExtraFiles(activeLang);
     consoleLines = [];
 
     if (activeLang === 'web') {
       if (playConsole) playConsole.textContent = 'Running…';
-      playFrame.srcdoc = buildWebDoc(true);
-      trackEvent('dev_play_run', { lang: 'web' });
+      try {
+        const doc = await buildWebDoc(true);
+        if (seq !== runSeq) return;
+        playFrame.srcdoc = doc;
+        trackEvent('dev_play_run', { lang: 'web', files: 3 + extras.length });
+      } catch (err) {
+        if (seq === runSeq && playConsole) playConsole.textContent = `[error] ${err?.message || err}`;
+      }
       return;
     }
 
@@ -392,11 +736,11 @@ ${html}
     try {
       if (activeLang === 'react' || activeLang === 'vue') {
         if (playConsole) playConsole.textContent = `Compiling ${cfg.label} locally…`;
-        const doc = await buildUiSandboxDoc(activeLang, code, css, PLAY_CHANNEL, true);
+        const doc = await buildUiSandboxDoc(activeLang, code, css, PLAY_CHANNEL, true, extras);
         if (seq !== runSeq) return;
         if (playConsole) playConsole.textContent = 'Preview updated.';
         playFrame.srcdoc = doc;
-        trackEvent('dev_play_run', { lang: activeLang });
+        trackEvent('dev_play_run', { lang: activeLang, files: 1 + extras.length });
         return;
       }
 
@@ -406,6 +750,7 @@ ${html}
         langId: activeLang,
         code,
         stdin,
+        extraFiles: extras,
         dark,
         onStatus: (msg) => {
           if (seq === runSeq && playConsole) playConsole.textContent = msg;
@@ -459,26 +804,49 @@ ${html}
   if (playRunBtn) playRunBtn.addEventListener('click', runPlayground);
   if (playResetBtn) {
     playResetBtn.addEventListener('click', () => {
+      const oldExtras = getExtraFiles(activeLang).slice();
+      langExtraFiles.set(activeLang, []);
+      inlineEditorMode = null;
       if (activeLang === 'web') {
         if (playHtml) playHtml.value = defaultWeb.html;
         if (playCss) playCss.value = defaultWeb.css;
         if (playJs) playJs.value = defaultWeb.js;
+        activeFileKey = 'html';
+        updateDownloadButtonLabel();
+        renderFileTabs();
         syncMonacoToActiveFile();
       } else {
         langDrafts.delete(activeLang);
         selectLanguage(activeLang);
       }
+      oldExtras.forEach((f) => monacoCtl?.disposeModel(`${activeLang}/${f.name}`));
       showToast('Starter template restored');
     });
   }
   if (playDlBtn) {
     playDlBtn.addEventListener('click', async () => {
       const cfg = getLangConfig(activeLang);
+      const extras = getExtraFiles(activeLang);
+      if (extras.length > 0) {
+        try {
+          const JSZip = await ensureJsZip();
+          const zip = new JSZip();
+          getFileTabsFor(activeLang).forEach((tab) => {
+            zip.file(tab.label, getFileContent(tab.key));
+          });
+          const blob = await zip.generateAsync({ type: 'blob' });
+          downloadBlob(blob, `sac-norad-${activeLang}-project.zip`);
+          trackEvent('dev_play_download', { lang: activeLang, zip: true });
+        } catch (err) {
+          showToast(`ZIP export failed: ${err?.message || err}`);
+        }
+        return;
+      }
       if (activeLang === 'web') {
-        downloadBlob(new Blob([buildWebDoc(false)], { type: 'text/html;charset=utf-8' }), 'sac-norad-playground.html');
+        downloadBlob(new Blob([await buildWebDoc(false)], { type: 'text/html;charset=utf-8' }), 'sac-norad-playground.html');
       } else if (cfg.mode === 'ui') {
         try {
-          const doc = await buildUiSandboxDoc(activeLang, playCode?.value || '', playStyle?.value || '', PLAY_CHANNEL, false);
+          const doc = await buildUiSandboxDoc(activeLang, playCode?.value || '', playStyle?.value || '', PLAY_CHANNEL, false, extras);
           downloadBlob(new Blob([doc], { type: 'text/html;charset=utf-8' }), `sac-norad-${activeLang}.html`);
         } catch (err) {
           showToast(`Export failed: ${err?.message || err}`);
@@ -497,10 +865,11 @@ ${html}
         showToast('Allow pop-ups to print HTML to PDF');
         return;
       }
+      const extras = getExtraFiles(activeLang);
       const htmlDoc =
         activeLang === 'web'
-          ? buildWebDoc(false)
-          : await buildUiSandboxDoc(activeLang, playCode?.value || '', playStyle?.value || '', PLAY_CHANNEL, false);
+          ? await buildWebDoc(false)
+          : await buildUiSandboxDoc(activeLang, playCode?.value || '', playStyle?.value || '', PLAY_CHANNEL, false, extras);
       w.document.open();
       w.document.write(htmlDoc);
       w.document.close();

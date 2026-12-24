@@ -429,17 +429,110 @@ function makeConsoleHookScript(channel) {
 <\/script>`;
 }
 
-export async function buildUiSandboxDoc(langId, code, css, channel, withHook = true) {
-  const hook = withHook ? makeConsoleHookScript(channel) : '';
-  if (langId === 'react') {
+// Normalize virtual module path for multi-file JS/TS/JSX bundling
+function normModPath(name) {
+  return String(name || '')
+    .replace(/\\/g, '/')
+    .replace(/^\.?\//, '');
+}
+
+function makeModuleRuntimeCode(entryName, compiledEntries, jsonFiles) {
+  const modDefs = compiledEntries
+    .map(
+      ({ name, code }) =>
+        `${JSON.stringify(name)}: function(require, module, exports) {\n${code}\n}`
+    )
+    .join(',\n');
+  const jsonDefs = jsonFiles
+    .map(({ name, content }) => {
+      let parsed = 'null';
+      try {
+        parsed = JSON.stringify(JSON.parse(content));
+      } catch {
+        parsed = JSON.stringify(content);
+      }
+      return `${JSON.stringify(name)}: ${parsed}`;
+    })
+    .join(',\n');
+
+  return `(function(){
+  var __mods = {\n${modDefs}\n  };
+  var __json = {\n${jsonDefs}\n  };
+  var __cache = {};
+  function __resolve(req) {
+    var clean = String(req || '').replace(/\\\\/g, '/').replace(/^\\.\\//, '').replace(/^\\//, '');
+    if (__mods[clean]) return { type: 'js', key: clean };
+    if (Object.prototype.hasOwnProperty.call(__json, clean)) return { type: 'json', key: clean };
+    var exts = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.json'];
+    for (var i = 0; i < exts.length; i++) {
+      var k = clean + exts[i];
+      if (__mods[k]) return { type: 'js', key: k };
+      if (Object.prototype.hasOwnProperty.call(__json, k)) return { type: 'json', key: k };
+    }
+    return null;
+  }
+  function __require(id) {
+    if (id === 'react') return typeof React !== 'undefined' ? React : {};
+    if (id === 'react-dom' || id === 'react-dom/client') return typeof ReactDOM !== 'undefined' ? ReactDOM : {};
+    if (id === 'vue') return typeof Vue !== 'undefined' ? Vue : {};
+    var hit = __resolve(id);
+    if (!hit) throw new Error('Cannot find local file: ' + id);
+    if (hit.type === 'json') return __json[hit.key];
+    if (__cache[hit.key]) return __cache[hit.key].exports;
+    var mod = { exports: {} };
+    __cache[hit.key] = mod;
+    __mods[hit.key](__require, mod, mod.exports);
+    return mod.exports;
+  }
+  __require(${JSON.stringify(entryName)});
+})();`;
+}
+
+async function bundleJsModules(entryName, entryCode, extraFiles = [], transforms = ['typescript', 'jsx']) {
+  const extras = Array.isArray(extraFiles) ? extraFiles : [];
+  const codeExtras = extras.filter((f) => /\.(ts|tsx|js|jsx|mjs)$/i.test(f.name));
+  const jsonExtras = extras.filter((f) => /\.json$/i.test(f.name)).map((f) => ({ name: normModPath(f.name), content: f.content || '' }));
+  const usesImports = /\b(import|export)\b/.test(entryCode) || codeExtras.length > 0 || jsonExtras.length > 0;
+
+  if (!usesImports) {
+    if (!transforms.length) return entryCode;
     const { transform } = await ensureSucrase();
-    const compiled = transform(code, { transforms: ['jsx', 'typescript'] }).code;
+    return transform(entryCode, { transforms }).code;
+  }
+
+  const { transform } = await ensureSucrase();
+  const tx = [...new Set([...transforms, 'imports'])];
+  const entries = [
+    { name: normModPath(entryName), code: transform(entryCode, { transforms: tx }).code },
+    ...codeExtras.map((f) => ({
+      name: normModPath(f.name),
+      code: transform(f.content || '', { transforms: tx }).code,
+    })),
+  ];
+  return makeModuleRuntimeCode(normModPath(entryName), entries, jsonExtras);
+}
+
+export async function bundleWebScript(entryCode, extraFiles = []) {
+  return bundleJsModules('script.js', entryCode, extraFiles, ['jsx']);
+}
+
+export async function buildUiSandboxDoc(langId, code, css, channel, withHook = true, extraFiles = []) {
+  const hook = withHook ? makeConsoleHookScript(channel) : '';
+  const extras = Array.isArray(extraFiles) ? extraFiles : [];
+  const extraCss = extras
+    .filter((f) => /\.css$/i.test(f.name))
+    .map((f) => `/* ${f.name} */\n${f.content || ''}`)
+    .join('\n\n');
+  const combinedCss = [css || '', extraCss].filter(Boolean).join('\n\n');
+
+  if (langId === 'react') {
+    const compiled = await bundleJsModules('App.jsx', code, extras, ['jsx', 'typescript']);
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-<style>${css || ''}</style>
+<style>${combinedCss}</style>
 ${hook}
 <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"><\/script>
 <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"><\/script>
@@ -459,12 +552,13 @@ ${compiled.replace(/<\/script>/gi, '<\\/script>')}
   }
 
   if (langId === 'vue') {
+    const compiled = await bundleJsModules('App.js', code, extras, ['typescript']);
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-<style>${css || ''}</style>
+<style>${combinedCss}</style>
 ${hook}
 <script crossorigin src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"><\/script>
 </head>
@@ -472,7 +566,7 @@ ${hook}
 <div id="root"></div>
 <script>
 try {
-${code.replace(/<\/script>/gi, '<\\/script>')}
+${compiled.replace(/<\/script>/gi, '<\\/script>')}
 } catch (err) {
   console.error(err);
   document.getElementById('root').innerHTML = '<pre style="color:#dc2626;font-family:monospace;white-space:pre-wrap;">' + String(err.stack || err) + '</pre>';
@@ -483,8 +577,7 @@ ${code.replace(/<\/script>/gi, '<\\/script>')}
   }
 
   if (langId === 'typescript') {
-    const { transform } = await ensureSucrase();
-    const compiled = transform(code, { transforms: ['typescript'] }).code;
+    const compiled = await bundleJsModules('main.ts', code, extras, ['typescript']);
     return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8" />${hook}</head>
@@ -548,13 +641,37 @@ export function buildSqlResultsHtml(resultSets, dark = false) {
   </style></head><body>${blocks}</body></html>`;
 }
 
-export async function runLocalLanguage({ langId, code, stdin = '', onStatus, dark = false }) {
+function expandCppIncludes(code, extraFiles = []) {
+  const extras = Array.isArray(extraFiles) ? extraFiles : [];
+  if (!extras.length) return code;
+  const map = new Map();
+  extras.forEach((f) => map.set(normModPath(f.name), f.content || ''));
+  const included = new Set();
+
+  function resolveSource(src, stack) {
+    return src.replace(/^\s*#include\s+"([^"]+)"\s*$/gm, (match, inc) => {
+      const key = normModPath(inc);
+      if (!map.has(key)) return match;
+      if (stack.has(key) || included.has(key)) return `// (already included ${key})`;
+      included.add(key);
+      const nextStack = new Set(stack);
+      nextStack.add(key);
+      return `// --- ${key} ---\n${resolveSource(map.get(key), nextStack)}\n// --- end ${key} ---`;
+    });
+  }
+
+  const expandedMain = resolveSource(code, new Set());
+  // Also prepend any un-included extra .h/.hpp headers automatically if user forgot #include
+  return expandedMain;
+}
+
+export async function runLocalLanguage({ langId, code, stdin = '', extraFiles = [], onStatus, dark = false }) {
   const t0 = performance.now();
+  const extras = Array.isArray(extraFiles) ? extraFiles : [];
 
   if (langId === 'typescript') {
     onStatus?.('Transpiling TypeScript locally (Sucrase)…');
-    const { transform } = await ensureSucrase();
-    const compiled = transform(code, { transforms: ['typescript'] }).code;
+    const compiled = await bundleJsModules('main.ts', code, extras, ['typescript']);
     return await new Promise((resolve) => {
       const out = [];
       const err = [];
@@ -618,6 +735,19 @@ self.postMessage({ level: 'done' });
     py.setStdin({
       stdin: () => (stdinIdx < stdinLines.length ? stdinLines[stdinIdx++] : undefined),
     });
+    // Sync extra files to Pyodide virtual filesystem and clear stale module cache
+    if (extras.length) {
+      const modNames = [];
+      extras.forEach((f) => {
+        const fname = normModPath(f.name).split('/').pop();
+        if (!fname) return;
+        py.FS.writeFile(fname, f.content || '', { encoding: 'utf8' });
+        if (fname.endsWith('.py')) modNames.push(fname.slice(0, -3));
+      });
+      await py.runPythonAsync(
+        `import sys, importlib\nif '.' not in sys.path: sys.path.insert(0, '.')\nfor _m in ${JSON.stringify(modNames)}: sys.modules.pop(_m, None)\nimportlib.invalidate_caches()`
+      );
+    }
     try {
       const result = await py.runPythonAsync(code);
       if (result !== undefined && result !== null && !out.length) {
@@ -638,8 +768,9 @@ self.postMessage({ level: 'done' });
     const JSCPP = await ensureJscpp(onStatus);
     let out = '';
     let exitCode = 0;
+    const mergedCpp = expandCppIncludes(code, extras);
     try {
-      exitCode = JSCPP.run(code, String(stdin || ''), {
+      exitCode = JSCPP.run(mergedCpp, String(stdin || ''), {
         stdio: {
           write: (s) => {
             out += s;
@@ -666,7 +797,12 @@ self.postMessage({ level: 'done' });
     const SQL = await ensureSqlJs(onStatus);
     const db = new SQL.Database();
     try {
-      const res = db.exec(code);
+      const extraSql = extras
+        .filter((f) => /\.sql$/i.test(f.name))
+        .map((f) => f.content || '')
+        .filter((s) => s.trim());
+      const combinedSql = [...extraSql, code].join(';\n');
+      const res = db.exec(combinedSql);
       const totalRows = res.reduce((s, r) => s + r.values.length, 0);
       return {
         stdout: `Executed ${res.length} result set${res.length === 1 ? '' : 's'} (${totalRows} total rows).`,
@@ -706,7 +842,18 @@ self.postMessage({ level: 'done' });
     });
     lua.lua_setglobal(L, to_luastring('print'));
 
-    const loadStatus = lauxlib.luaL_loadstring(L, to_luastring(code));
+    // Preload extra .lua files into package.preload so require("utils") works natively
+    let preloadScript = '';
+    extras
+      .filter((f) => /\.lua$/i.test(f.name))
+      .forEach((f) => {
+        const modName = normModPath(f.name).replace(/\.lua$/i, '');
+        const eq = '='.repeat(4);
+        preloadScript += `package.preload[${JSON.stringify(modName)}] = function() local fn, err = load([${eq}[\n${f.content || ''}\n]${eq}], ${JSON.stringify(f.name)}); if not fn then error(err) end; return fn() end\n`;
+      });
+
+    const fullLua = preloadScript ? `${preloadScript}\n${code}` : code;
+    const loadStatus = lauxlib.luaL_loadstring(L, to_luastring(fullLua));
     if (loadStatus !== lua.LUA_OK) {
       const msg = to_jsstring(lua.lua_tostring(L, -1));
       return { stdout: out.join('\n'), stderr: `Syntax error: ${msg}`, ms: Math.round(performance.now() - t0) };
@@ -727,8 +874,9 @@ self.postMessage({ level: 'done' });
     BiwaScheme.Port.current_output = new BiwaScheme.Port.CustomOutput((str) => out.push(str));
     try {
       const intp = new BiwaScheme.Interpreter((e) => errs.push(String(e?.message || e)));
+      const combinedScheme = [...extras.map((f) => f.content || ''), code].join('\n\n');
       const val = await new Promise((resolve) => {
-        intp.evaluate(code, (res) => resolve(res));
+        intp.evaluate(combinedScheme, (res) => resolve(res));
       });
       if (!out.length && val !== undefined && val !== BiwaScheme.undef) {
         out.push(BiwaScheme.to_write(val));
@@ -748,10 +896,33 @@ self.postMessage({ level: 'done' });
   if (langId === 'ruby') {
     const vm = await ensureRuby(onStatus);
     try {
-      // Pass user code via single-quoted heredoc so Ruby never pre-interpolates #{...}
+      // Pass user code + extra files via unique single-quoted heredocs so Ruby never pre-interpolates #{...}
       const delim = `__SAC_NORAD_RB_${Math.random().toString(36).slice(2, 10).toUpperCase()}__`;
+      const extraRubyLines = extras
+        .map((f, idx) => {
+          const d = `${delim}_F${idx}`;
+          const key = normModPath(f.name);
+          return `__SAC_FILES[${JSON.stringify(key)}] = <<'${d}'\n${f.content || ''}\n${d}`;
+        })
+        .join('\n');
       const wrapped = `
 require 'stringio'
+__SAC_FILES = {}
+__SAC_LOADED = {}
+${extraRubyLines}
+module Kernel
+  def require_relative(path)
+    key = path.to_s.sub(%r{\\A\\./}, '')
+    hit = __SAC_FILES.key?(key) ? key : (__SAC_FILES.key?(key + '.rb') ? key + '.rb' : nil)
+    if hit
+      return false if __SAC_LOADED[hit]
+      __SAC_LOADED[hit] = true
+      eval(__SAC_FILES[hit], TOPLEVEL_BINDING, hit, 1)
+      return true
+    end
+    super
+  end
+end
 __code = <<'${delim}'
 ${code}
 ${delim}

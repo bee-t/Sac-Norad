@@ -242,6 +242,40 @@ function setupMonacoIntelliSense(monaco) {
   });
 }
 
+export function monacoLangForFilename(filename, fallbackLang = 'plaintext') {
+  const ext = String(filename || '').toLowerCase().split('.').pop();
+  const map = {
+    html: 'html',
+    htm: 'html',
+    css: 'css',
+    scss: 'scss',
+    js: 'javascript',
+    mjs: 'javascript',
+    cjs: 'javascript',
+    jsx: 'typescript', // enables JSX + React IntelliSense in Monaco
+    ts: 'typescript',
+    tsx: 'typescript',
+    json: 'json',
+    py: 'python',
+    c: 'cpp',
+    h: 'cpp',
+    cpp: 'cpp',
+    cc: 'cpp',
+    hpp: 'cpp',
+    sql: 'sql',
+    lua: 'lua',
+    scm: 'scheme',
+    ss: 'scheme',
+    rb: 'ruby',
+    md: 'markdown',
+    xml: 'xml',
+    yaml: 'yaml',
+    yml: 'yaml',
+    txt: 'plaintext',
+  };
+  return map[ext] || fallbackLang;
+}
+
 export function monacoLangFor(langId, subFile = 'code') {
   if (subFile === 'html') return 'html';
   if (subFile === 'css') return 'css';
@@ -264,11 +298,20 @@ export async function mountMonacoEditor({ host, initialValue, language, filename
   const monaco = await loadMonaco();
   const getTheme = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'vs-dark' : 'vs');
 
-  function getOrCreateModel(val, lang, fname) {
-    const safeName = String(fname || 'main.txt').replace(/[^a-zA-Z0-9._-]/g, '_');
+  function normalizeModelUri(fname) {
+    const clean = String(fname || 'main.txt')
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '')
+      .split('/')
+      .map((seg) => seg.replace(/[^a-zA-Z0-9._-]/g, '_'))
+      .join('/');
     // Use .tsx URI for React JSX so Monaco's TS worker parses JSX tags cleanly without false errors
-    const modelName = safeName.endsWith('.jsx') ? safeName.replace(/\.jsx$/i, '.tsx') : safeName;
-    const uri = monaco.Uri.parse(`file:///${modelName}`);
+    const modelPath = clean.endsWith('.jsx') ? clean.replace(/\.jsx$/i, '.tsx') : clean;
+    return monaco.Uri.parse(`file:///${modelPath}`);
+  }
+
+  function getOrCreateModel(val, lang, fname) {
+    const uri = normalizeModelUri(fname);
     let model = monaco.editor.getModel(uri);
     if (!model) {
       model = monaco.editor.createModel(val || '', lang || 'plaintext', uri);
@@ -345,6 +388,20 @@ export async function mountMonacoEditor({ host, initialValue, language, filename
         editor.setValue(val || '');
       }
       suppress = false;
+    },
+    syncBackgroundModels(items = []) {
+      suppress = true;
+      items.forEach(({ val, lang, fname }) => {
+        getOrCreateModel(val, lang, fname);
+      });
+      suppress = false;
+    },
+    disposeModel(fname) {
+      const uri = normalizeModelUri(fname);
+      const model = monaco.editor.getModel(uri);
+      if (model && editor.getModel() !== model) {
+        model.dispose();
+      }
     },
     getValue() {
       return editor.getValue();
