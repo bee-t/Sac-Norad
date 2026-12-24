@@ -4078,7 +4078,7 @@ input[type="checkbox"]:disabled {
 .bento-filter-wrap {
   display: flex;
   justify-content: center;
-  margin: -18px auto 28px;
+  margin: 0 auto 28px;
 }
 
 .bento-filter {
