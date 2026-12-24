@@ -1,4 +1,10 @@
 import { downloadBlob, ensureJsZip, normalizeImageFile, showToast, trackEvent } from '../utils.js';
+import {
+  PLAYGROUND_LANGUAGES,
+  getLangConfig,
+  buildUiSandboxDoc,
+  runLocalLanguage,
+} from './playgroundEngines.js';
 
 function canvasToBlob(canvas, mime = 'image/png') {
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime));
@@ -62,27 +68,122 @@ function buildIcoFromPngs(entries) {
 
 export function initDevStudioAssets() {
   // =========================================================================
-  // TAB 11: Live Sandboxed HTML / CSS / JS Playground & HTML -> Print PDF
+  // TAB 11: Multi-Language Local Sandboxed Playground (10 Languages)
   // =========================================================================
+  const playLangsBar = document.getElementById('dev-play-langs');
+  const playBadge = document.getElementById('dev-play-badge');
+  const playWebEditors = document.getElementById('dev-play-web-editors');
+  const playSingleWrap = document.getElementById('dev-play-single-wrap');
+  const playCodeLabel = document.getElementById('dev-play-code-label');
+  const playCode = document.getElementById('dev-play-code');
+  const playStyleWrap = document.getElementById('dev-play-style-wrap');
+  const playStyle = document.getElementById('dev-play-style');
+  const playStdinWrap = document.getElementById('dev-play-stdin-wrap');
+  const playStdin = document.getElementById('dev-play-stdin');
+  const playPreviewWrap = document.getElementById('dev-play-preview-wrap');
+  const playPreviewLabel = document.getElementById('dev-play-preview-label');
+  const playConsoleLabel = document.getElementById('dev-play-console-label');
   const playHtml = document.getElementById('dev-play-html');
   const playCss = document.getElementById('dev-play-css');
   const playJs = document.getElementById('dev-play-js');
   const playFrame = document.getElementById('dev-play-frame');
   const playConsole = document.getElementById('dev-play-console');
   const playRunBtn = document.getElementById('dev-play-run');
+  const playResetBtn = document.getElementById('dev-play-reset');
   const playDlBtn = document.getElementById('dev-play-dl');
   const playPdfBtn = document.getElementById('dev-play-pdf');
+  const playCopyBtn = document.getElementById('dev-play-copy');
+  const playClearBtn = document.getElementById('dev-play-clear');
 
   const PLAY_CHANNEL = 'sac-norad-playground-log';
+  const defaultWeb = {
+    html: playHtml?.value || '',
+    css: playCss?.value || '',
+    js: playJs?.value || '',
+  };
+  const langDrafts = new Map();
+  let activeLang = 'web';
   let consoleLines = [];
+  let runSeq = 0;
+
+  function saveCurrentDraft() {
+    if (activeLang === 'web') return;
+    langDrafts.set(activeLang, {
+      code: playCode?.value || '',
+      style: playStyle?.value || '',
+      stdin: playStdin?.value || '',
+    });
+  }
+
+  function renderLangPills() {
+    if (!playLangsBar) return;
+    playLangsBar.innerHTML = '';
+    PLAYGROUND_LANGUAGES.forEach((lang) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dev-play-lang-btn' + (lang.id === activeLang ? ' active' : '');
+      btn.dataset.lang = lang.id;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', lang.id === activeLang ? 'true' : 'false');
+      btn.textContent = lang.label;
+      btn.addEventListener('click', () => selectLanguage(lang.id));
+      playLangsBar.appendChild(btn);
+    });
+  }
+
+  function selectLanguage(langId) {
+    saveCurrentDraft();
+    activeLang = langId;
+    const cfg = getLangConfig(langId);
+
+    if (playLangsBar) {
+      playLangsBar.querySelectorAll('.dev-play-lang-btn').forEach((b) => {
+        const on = b.dataset.lang === langId;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    if (playBadge) playBadge.textContent = cfg.badge;
+
+    const isWeb = langId === 'web';
+    playWebEditors?.classList.toggle('hidden', !isWeb);
+    playSingleWrap?.classList.toggle('hidden', isWeb);
+
+    if (!isWeb) {
+      const draft = langDrafts.get(langId);
+      if (playCodeLabel) playCodeLabel.textContent = `${cfg.label} Code`;
+      if (playCode) playCode.value = draft ? draft.code : (cfg.template || '');
+      playStyleWrap?.classList.toggle('hidden', !cfg.hasStyle);
+      if (playStyle && cfg.hasStyle) playStyle.value = draft ? draft.style : (cfg.style || '');
+      playStdinWrap?.classList.toggle('hidden', !cfg.hasStdin);
+      if (playStdin && cfg.hasStdin) playStdin.value = draft ? draft.stdin : (cfg.stdin || '');
+    }
+
+    playPreviewWrap?.classList.toggle('hidden', !cfg.hasPreview);
+    if (playPreviewLabel) {
+      playPreviewLabel.textContent = langId === 'sql' ? 'SQL Query Results' : 'Live Preview (Sandboxed)';
+    }
+    if (playConsoleLabel) {
+      playConsoleLabel.textContent = cfg.hasPreview ? 'Console Output' : 'Terminal Output (100% Local)';
+    }
+    playConsole?.classList.toggle('dev-play-console-tall', !cfg.hasPreview);
+    if (playDlBtn) playDlBtn.textContent = `Download .${cfg.ext}`;
+    playPdfBtn?.classList.toggle('hidden', cfg.mode !== 'web' && cfg.mode !== 'ui');
+    if (playRunBtn) playRunBtn.textContent = cfg.hasPreview ? 'Run Preview' : `Run ${cfg.label.split(' ')[0]}`;
+    if (playConsole) playConsole.textContent = `Ready (${cfg.label}) — click Run or press Ctrl+Enter.`;
+  }
 
   window.addEventListener('message', (e) => {
     if (!e.data || e.data.channel !== PLAY_CHANNEL || !playConsole) return;
+    if (e.data.level === 'done') {
+      if (!consoleLines.length) playConsole.textContent = '(No console output)';
+      return;
+    }
     consoleLines.push(`[${e.data.level}] ${e.data.text}`);
-    playConsole.textContent = consoleLines.slice(-40).join('\n');
+    playConsole.textContent = consoleLines.slice(-80).join('\n');
   });
 
-  function buildPlaygroundDoc(withHook = true) {
+  function buildWebDoc(withHook = true) {
     const html = playHtml?.value || '';
     const css = playCss?.value || '';
     const js = playJs?.value || '';
@@ -115,33 +216,156 @@ ${html}
 </html>`;
   }
 
-  function runPlayground() {
+  async function runPlayground() {
     if (!playFrame) return;
+    const seq = ++runSeq;
+    const cfg = getLangConfig(activeLang);
     consoleLines = [];
-    if (playConsole) playConsole.textContent = 'Running…';
-    playFrame.srcdoc = buildPlaygroundDoc(true);
+
+    if (activeLang === 'web') {
+      if (playConsole) playConsole.textContent = 'Running…';
+      playFrame.srcdoc = buildWebDoc(true);
+      trackEvent('dev_play_run', { lang: 'web' });
+      return;
+    }
+
+    const code = playCode?.value || '';
+    const css = playStyle?.value || '';
+    const stdin = playStdin?.value || '';
+    if (playRunBtn) playRunBtn.disabled = true;
+
+    try {
+      if (activeLang === 'react' || activeLang === 'vue') {
+        if (playConsole) playConsole.textContent = `Compiling ${cfg.label} locally…`;
+        const doc = await buildUiSandboxDoc(activeLang, code, css, PLAY_CHANNEL, true);
+        if (seq !== runSeq) return;
+        if (playConsole) playConsole.textContent = 'Preview updated.';
+        playFrame.srcdoc = doc;
+        trackEvent('dev_play_run', { lang: activeLang });
+        return;
+      }
+
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (playConsole) playConsole.textContent = `Running ${cfg.label} locally…`;
+      const res = await runLocalLanguage({
+        langId: activeLang,
+        code,
+        stdin,
+        dark,
+        onStatus: (msg) => {
+          if (seq === runSeq && playConsole) playConsole.textContent = msg;
+        },
+      });
+      if (seq !== runSeq) return;
+
+      if (res.htmlPreview && playFrame) {
+        playFrame.srcdoc = res.htmlPreview;
+      }
+
+      const parts = [];
+      if (res.stdout) parts.push(res.stdout);
+      if (res.stderr) parts.push(`[error]\n${res.stderr}`);
+      if (!parts.length) parts.push('(Program finished with no output)');
+      const footer = `— Finished in ${res.ms} ms${res.meta ? ` (${res.meta})` : ''} · 100% local`;
+      parts.push(`\n${footer}`);
+      if (playConsole) playConsole.textContent = parts.join('\n');
+      trackEvent('dev_play_run', { lang: activeLang });
+    } catch (err) {
+      if (seq === runSeq && playConsole) {
+        playConsole.textContent = `[error] ${err?.message || err}`;
+      }
+    } finally {
+      if (seq === runSeq && playRunBtn) playRunBtn.disabled = false;
+    }
   }
 
+  // Ergonomic code-editor keys: Tab inserts 2 spaces, Ctrl+Enter runs immediately
+  [playHtml, playCss, playJs, playCode, playStyle].forEach((ta) => {
+    if (!ta) return;
+    ta.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runPlayground();
+        return;
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const s = ta.selectionStart;
+        const end = ta.selectionEnd;
+        ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(end);
+        ta.selectionStart = ta.selectionEnd = s + 2;
+      }
+    });
+  });
+
+  renderLangPills();
+  selectLanguage('web');
+
   if (playRunBtn) playRunBtn.addEventListener('click', runPlayground);
+  if (playResetBtn) {
+    playResetBtn.addEventListener('click', () => {
+      if (activeLang === 'web') {
+        if (playHtml) playHtml.value = defaultWeb.html;
+        if (playCss) playCss.value = defaultWeb.css;
+        if (playJs) playJs.value = defaultWeb.js;
+      } else {
+        langDrafts.delete(activeLang);
+        selectLanguage(activeLang);
+      }
+      showToast('Starter template restored');
+    });
+  }
   if (playDlBtn) {
-    playDlBtn.addEventListener('click', () => {
-      const blob = new Blob([buildPlaygroundDoc(false)], { type: 'text/html;charset=utf-8' });
-      downloadBlob(blob, 'sac-norad-playground.html');
-      trackEvent('dev_play_download');
+    playDlBtn.addEventListener('click', async () => {
+      const cfg = getLangConfig(activeLang);
+      if (activeLang === 'web') {
+        downloadBlob(new Blob([buildWebDoc(false)], { type: 'text/html;charset=utf-8' }), 'sac-norad-playground.html');
+      } else if (cfg.mode === 'ui') {
+        try {
+          const doc = await buildUiSandboxDoc(activeLang, playCode?.value || '', playStyle?.value || '', PLAY_CHANNEL, false);
+          downloadBlob(new Blob([doc], { type: 'text/html;charset=utf-8' }), `sac-norad-${activeLang}.html`);
+        } catch (err) {
+          showToast(`Export failed: ${err?.message || err}`);
+          return;
+        }
+      } else {
+        downloadBlob(new Blob([playCode?.value || ''], { type: 'text/plain;charset=utf-8' }), `sac-norad-playground.${cfg.ext}`);
+      }
+      trackEvent('dev_play_download', { lang: activeLang });
     });
   }
   if (playPdfBtn) {
-    playPdfBtn.addEventListener('click', () => {
+    playPdfBtn.addEventListener('click', async () => {
       const w = window.open('', '_blank', 'width=900,height=700');
       if (!w) {
         showToast('Allow pop-ups to print HTML to PDF');
         return;
       }
+      const htmlDoc =
+        activeLang === 'web'
+          ? buildWebDoc(false)
+          : await buildUiSandboxDoc(activeLang, playCode?.value || '', playStyle?.value || '', PLAY_CHANNEL, false);
       w.document.open();
-      w.document.write(buildPlaygroundDoc(false));
+      w.document.write(htmlDoc);
       w.document.close();
       w.focus();
-      setTimeout(() => w.print(), 250);
+      setTimeout(() => w.print(), 350);
+    });
+  }
+  if (playCopyBtn) {
+    playCopyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(playConsole?.textContent || '');
+        showToast('Console output copied');
+      } catch {
+        showToast('Clipboard copy unavailable');
+      }
+    });
+  }
+  if (playClearBtn) {
+    playClearBtn.addEventListener('click', () => {
+      consoleLines = [];
+      if (playConsole) playConsole.textContent = '';
     });
   }
 
