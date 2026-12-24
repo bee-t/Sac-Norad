@@ -691,7 +691,14 @@ export function initMap3dStudio() {
           mctx.strokeRect(px, py, 256, 256);
           if (!cached && !isTest) {
             const img = new Image();
+            img.referrerPolicy = 'strict-origin-when-cross-origin';
             img.onload = () => drawSlippyMap();
+            img.onerror = () => {
+              if (!img.dataset.fallback && state.mapLayer === 'street') {
+                img.dataset.fallback = '1';
+                img.src = `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${wrapX}/${ty}.png`;
+              }
+            };
             img.src = getTileUrl(z, wrapX, ty);
             if (tileCache.size > 180) tileCache.clear();
             tileCache.set(key, img);
