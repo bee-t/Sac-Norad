@@ -4,7 +4,8 @@ import {
   getLangConfig,
   buildUiSandboxDoc,
   runLocalLanguage,
-} from './playgroundEngines.js';
+} from './playgroundEngines.js?v=122';
+import { mountMonacoEditor, monacoLangFor } from './playgroundEditor.js?v=122';
 
 function canvasToBlob(canvas, mime = 'image/png') {
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime));
@@ -72,6 +73,14 @@ export function initDevStudioAssets() {
   // =========================================================================
   const playLangsBar = document.getElementById('dev-play-langs');
   const playBadge = document.getElementById('dev-play-badge');
+  const playIdeWrap = document.getElementById('dev-play-ide-wrap');
+  const playFallbackWrap = document.getElementById('dev-play-fallback-wrap');
+  const playFileTabs = document.getElementById('dev-play-file-tabs');
+  const playMonacoHost = document.getElementById('dev-play-monaco-host');
+  const playCursorEl = document.getElementById('dev-play-cursor');
+  const playSuggestBtn = document.getElementById('dev-play-suggest');
+  const playFormatBtn = document.getElementById('dev-play-format');
+  const playWrapBtn = document.getElementById('dev-play-wrap');
   const playWebEditors = document.getElementById('dev-play-web-editors');
   const playSingleWrap = document.getElementById('dev-play-single-wrap');
   const playCodeLabel = document.getElementById('dev-play-code-label');
@@ -103,8 +112,124 @@ export function initDevStudioAssets() {
   };
   const langDrafts = new Map();
   let activeLang = 'web';
+  let activeFileKey = 'html'; // 'html' | 'css' | 'js' | 'code' | 'style'
+  let monacoCtl = null;
+  let monacoBooting = false;
   let consoleLines = [];
   let runSeq = 0;
+
+  function getFileTabsFor(langId) {
+    if (langId === 'web') {
+      return [
+        { key: 'html', label: 'index.html', lang: 'html' },
+        { key: 'css', label: 'styles.css', lang: 'css' },
+        { key: 'js', label: 'script.js', lang: 'javascript' },
+      ];
+    }
+    const cfg = getLangConfig(langId);
+    const mainName =
+      langId === 'react'
+        ? 'App.jsx'
+        : langId === 'vue'
+          ? 'App.js'
+          : `main.${cfg.ext}`;
+    const tabs = [{ key: 'code', label: mainName, lang: monacoLangFor(langId, 'code') }];
+    if (cfg.hasStyle) {
+      tabs.push({ key: 'style', label: 'styles.css', lang: 'css' });
+    }
+    return tabs;
+  }
+
+  function getTextareaForKey(key) {
+    if (key === 'html') return playHtml;
+    if (key === 'css') return playCss;
+    if (key === 'js') return playJs;
+    if (key === 'style') return playStyle;
+    return playCode;
+  }
+
+  function syncMonacoToActiveFile() {
+    if (!monacoCtl) return;
+    const tabs = getFileTabsFor(activeLang);
+    const tab = tabs.find((t) => t.key === activeFileKey) || tabs[0];
+    activeFileKey = tab.key;
+    const ta = getTextareaForKey(tab.key);
+    monacoCtl.setModelValue(ta?.value || '', tab.lang);
+    monacoCtl.layout();
+  }
+
+  function renderFileTabs() {
+    if (!playFileTabs) return;
+    const tabs = getFileTabsFor(activeLang);
+    if (!tabs.some((t) => t.key === activeFileKey)) activeFileKey = tabs[0].key;
+    playFileTabs.innerHTML = '';
+    tabs.forEach((tab) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dev-play-file-tab' + (tab.key === activeFileKey ? ' active' : '');
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', tab.key === activeFileKey ? 'true' : 'false');
+      btn.textContent = tab.label;
+      btn.addEventListener('click', () => {
+        activeFileKey = tab.key;
+        renderFileTabs();
+        syncMonacoToActiveFile();
+      });
+      playFileTabs.appendChild(btn);
+    });
+  }
+
+  async function ensureMonacoMounted() {
+    if (monacoCtl || monacoBooting || !playMonacoHost || window.location.search.includes('testRun=')) return;
+    monacoBooting = true;
+    try {
+      const tabs = getFileTabsFor(activeLang);
+      const tab = tabs.find((t) => t.key === activeFileKey) || tabs[0];
+      const ta = getTextareaForKey(tab.key);
+      playIdeWrap?.classList.remove('hidden');
+      playFallbackWrap?.classList.add('hidden');
+      renderFileTabs();
+      monacoCtl = await mountMonacoEditor({
+        host: playMonacoHost,
+        initialValue: ta?.value || '',
+        language: tab.lang,
+        onChange: (val) => {
+          const curTa = getTextareaForKey(activeFileKey);
+          if (curTa) curTa.value = val;
+        },
+        onRun: () => runPlayground(),
+        onCursor: (ln, col) => {
+          if (playCursorEl) playCursorEl.textContent = `Ln ${ln}, Col ${col}`;
+        },
+      });
+      syncMonacoToActiveFile();
+    } catch {
+      // Graceful offline fallback: keep textarea editors visible
+      playIdeWrap?.classList.add('hidden');
+      playFallbackWrap?.classList.remove('hidden');
+    } finally {
+      monacoBooting = false;
+    }
+  }
+
+  // Lazy-boot Monaco ONLY when the user clicks the Playground tab (or opens #dev-studio/play)
+  document.getElementById('dev-tab-play')?.addEventListener('click', () => {
+    setTimeout(() => {
+      ensureMonacoMounted();
+      monacoCtl?.layout();
+    }, 30);
+  });
+  if (document.getElementById('dev-pane-play') && !document.getElementById('dev-pane-play').classList.contains('hidden')) {
+    ensureMonacoMounted();
+  }
+
+  playSuggestBtn?.addEventListener('click', () => monacoCtl?.triggerSuggest());
+  playFormatBtn?.addEventListener('click', () => monacoCtl?.formatDocument());
+  playWrapBtn?.addEventListener('click', () => {
+    if (!monacoCtl) return;
+    const on = monacoCtl.toggleWordWrap();
+    playWrapBtn.classList.toggle('active', on);
+  });
 
   function saveCurrentDraft() {
     if (activeLang === 'web') return;
@@ -157,7 +282,13 @@ export function initDevStudioAssets() {
       if (playStyle && cfg.hasStyle) playStyle.value = draft ? draft.style : (cfg.style || '');
       playStdinWrap?.classList.toggle('hidden', !cfg.hasStdin);
       if (playStdin && cfg.hasStdin) playStdin.value = draft ? draft.stdin : (cfg.stdin || '');
+    } else {
+      playStdinWrap?.classList.add('hidden');
     }
+
+    activeFileKey = isWeb ? 'html' : 'code';
+    renderFileTabs();
+    syncMonacoToActiveFile();
 
     playPreviewWrap?.classList.toggle('hidden', !cfg.hasPreview);
     if (playPreviewLabel) {
@@ -308,6 +439,7 @@ ${html}
         if (playHtml) playHtml.value = defaultWeb.html;
         if (playCss) playCss.value = defaultWeb.css;
         if (playJs) playJs.value = defaultWeb.js;
+        syncMonacoToActiveFile();
       } else {
         langDrafts.delete(activeLang);
         selectLanguage(activeLang);

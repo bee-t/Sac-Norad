@@ -2,29 +2,44 @@
 // Every runtime is lazy-loaded on demand from pinned jsDelivr CDN URLs (zero uploads, zero server).
 
 const loadedScripts = new Map();
+let umdLoadChain = Promise.resolve();
 
 function loadExternalScript(url) {
   if (loadedScripts.has(url)) return loadedScripts.get(url);
-  const p = new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src="${url}"]`);
-    if (existing && existing.dataset.loaded === '1') {
-      resolve();
-      return;
-    }
-    const s = document.createElement('script');
-    s.src = url;
-    s.async = true;
-    s.crossOrigin = 'anonymous';
-    s.onload = () => {
-      s.dataset.loaded = '1';
-      resolve();
-    };
-    s.onerror = () => {
-      loadedScripts.delete(url);
-      reject(new Error(`Failed to load runtime (${url}). Check internet connection on first run.`));
-    };
-    document.head.appendChild(s);
-  });
+  const p = umdLoadChain.then(
+    () =>
+      new Promise((resolve, reject) => {
+        const existing = document.querySelector(`script[src="${url}"]`);
+        if (existing && existing.dataset.loaded === '1') {
+          resolve();
+          return;
+        }
+        // Temporarily mask Monaco's AMD define while UMD runtime executes so it attaches cleanly to window
+        const hadDefine = 'define' in window;
+        const prevDefine = window.define;
+        if (prevDefine && prevDefine.amd) window.define = undefined;
+        const restore = () => {
+          if (hadDefine) window.define = prevDefine;
+        };
+
+        const s = document.createElement('script');
+        s.src = url;
+        s.async = true;
+        s.crossOrigin = 'anonymous';
+        s.onload = () => {
+          restore();
+          s.dataset.loaded = '1';
+          resolve();
+        };
+        s.onerror = () => {
+          restore();
+          loadedScripts.delete(url);
+          reject(new Error(`Failed to load runtime (${url}). Check internet connection on first run.`));
+        };
+        document.head.appendChild(s);
+      })
+  );
+  umdLoadChain = p.catch(() => {});
   loadedScripts.set(url, p);
   return p;
 }

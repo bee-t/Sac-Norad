@@ -47,7 +47,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./css/styles.css?v=121" />
+  <link rel="stylesheet" href="./css/styles.css?v=122" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -105,7 +105,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=121"></script>
+  <script type="module" src="./js/app.js?v=122"></script>
 </head>
 <body>
   <!-- Optical Edge-Lensing SVG Filter (Activated only in Liquid Glass modes) -->
@@ -3587,46 +3587,67 @@ Upload local photos via \textbf{↑ Up} and include them with \verb|\includegrap
 
           <div class="dev-play-grid">
             <div class="dev-stack">
-              <div id="dev-play-web-editors" class="dev-stack">
-                <div>
-                  <label class="field-label" for="dev-play-html">HTML</label>
-                  <textarea id="dev-play-html" class="code-area" style="min-height:92px;" spellcheck="false">&lt;div class="card"&gt;
+              <!-- Monaco VS Code IDE Shell (auto-mounts when Playground opens; falls back to textareas offline) -->
+              <div id="dev-play-ide-wrap" class="dev-play-ide-wrap hidden">
+                <div class="dev-play-ide-bar">
+                  <div id="dev-play-file-tabs" class="dev-play-file-tabs" role="tablist" aria-label="Editor files"></div>
+                  <div class="dev-play-ide-actions">
+                    <button type="button" id="dev-play-suggest" class="dev-play-mini-btn" title="Trigger code completions (Ctrl+Space)">IntelliSense</button>
+                    <button type="button" id="dev-play-format" class="dev-play-mini-btn" title="Format code (Shift+Alt+F)">Format</button>
+                    <button type="button" id="dev-play-wrap" class="dev-play-mini-btn active" title="Toggle word wrap">Wrap</button>
+                  </div>
+                </div>
+                <div id="dev-play-monaco-host" class="dev-play-monaco-host"></div>
+                <div class="dev-play-ide-status">
+                  <span id="dev-play-cursor">Ln 1, Col 1</span>
+                  <span>Ctrl+Space completions · Ctrl+F find · Ctrl+Enter run</span>
+                </div>
+              </div>
+
+              <!-- Offline / Fallback Textarea Editors (always kept in sync for tests & offline first-load) -->
+              <div id="dev-play-fallback-wrap" class="dev-stack">
+                <div id="dev-play-web-editors" class="dev-stack">
+                  <div>
+                    <label class="field-label" for="dev-play-html">HTML</label>
+                    <textarea id="dev-play-html" class="code-area" style="min-height:92px;" spellcheck="false">&lt;div class="card"&gt;
   &lt;h2&gt;Hello from Sac-Norad&lt;/h2&gt;
   &lt;button id="btn"&gt;Click count: 0&lt;/button&gt;
 &lt;/div&gt;</textarea>
-                </div>
-                <div>
-                  <label class="field-label" for="dev-play-css">CSS</label>
-                  <textarea id="dev-play-css" class="code-area" style="min-height:84px;" spellcheck="false">body { font-family: -apple-system, sans-serif; padding: 24px; color: #1d1d1f; }
+                  </div>
+                  <div>
+                    <label class="field-label" for="dev-play-css">CSS</label>
+                    <textarea id="dev-play-css" class="code-area" style="min-height:84px;" spellcheck="false">body { font-family: -apple-system, sans-serif; padding: 24px; color: #1d1d1f; }
 .card { border: 1px solid #e5e5ea; border-radius: 14px; padding: 18px; }
 button { background: #0071e3; color: #fff; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; }</textarea>
-                </div>
-                <div>
-                  <label class="field-label" for="dev-play-js">JavaScript</label>
-                  <textarea id="dev-play-js" class="code-area" style="min-height:84px;" spellcheck="false">let n = 0;
+                  </div>
+                  <div>
+                    <label class="field-label" for="dev-play-js">JavaScript</label>
+                    <textarea id="dev-play-js" class="code-area" style="min-height:84px;" spellcheck="false">let n = 0;
 document.getElementById('btn').onclick = (e) => {
   e.target.textContent = 'Click count: ' + (++n);
   console.log('Clicked', n);
 };</textarea>
+                  </div>
+                </div>
+
+                <div id="dev-play-single-wrap" class="dev-stack hidden">
+                  <div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                      <label id="dev-play-code-label" class="field-label" for="dev-play-code" style="margin:0;">Code</label>
+                      <span class="dev-play-hint">Ctrl+Enter to run · Tab inserts spaces</span>
+                    </div>
+                    <textarea id="dev-play-code" class="code-area dev-play-code-main" spellcheck="false"></textarea>
+                  </div>
+                  <div id="dev-play-style-wrap" class="hidden">
+                    <label class="field-label" for="dev-play-style">CSS (Optional)</label>
+                    <textarea id="dev-play-style" class="code-area" style="min-height:86px;" spellcheck="false"></textarea>
+                  </div>
                 </div>
               </div>
 
-              <div id="dev-play-single-wrap" class="dev-stack hidden">
-                <div>
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                    <label id="dev-play-code-label" class="field-label" for="dev-play-code" style="margin:0;">Code</label>
-                    <span class="dev-play-hint">Ctrl+Enter to run · Tab inserts spaces</span>
-                  </div>
-                  <textarea id="dev-play-code" class="code-area dev-play-code-main" spellcheck="false"></textarea>
-                </div>
-                <div id="dev-play-style-wrap" class="hidden">
-                  <label class="field-label" for="dev-play-style">CSS (Optional)</label>
-                  <textarea id="dev-play-style" class="code-area" style="min-height:86px;" spellcheck="false"></textarea>
-                </div>
-                <div id="dev-play-stdin-wrap" class="hidden">
-                  <label class="field-label" for="dev-play-stdin">Standard Input (stdin — one value per line)</label>
-                  <textarea id="dev-play-stdin" class="code-area" style="min-height:54px;" spellcheck="false" placeholder="Optional input read by input() or cin >>"></textarea>
-                </div>
+              <div id="dev-play-stdin-wrap" class="hidden">
+                <label class="field-label" for="dev-play-stdin">Standard Input (stdin — one value per line)</label>
+                <textarea id="dev-play-stdin" class="code-area" style="min-height:54px;" spellcheck="false" placeholder="Optional input read by input() or cin >>"></textarea>
               </div>
             </div>
 

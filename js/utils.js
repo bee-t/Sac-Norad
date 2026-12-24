@@ -50,24 +50,44 @@ export const CDN_LIBS = {
   },
 };
 
+let umdScriptChain = Promise.resolve();
+
 function loadScriptVerified(lib) {
   if (lib.ready()) return Promise.resolve();
   if (scriptPromises.has(lib.url)) return scriptPromises.get(lib.url);
 
-  const promise = new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = lib.url;
-    s.integrity = lib.integrity;
-    s.crossOrigin = 'anonymous';
-    s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => {
-      scriptPromises.delete(lib.url);
-      reject(new Error(`Failed to load ${lib.url}`));
-    };
-    document.head.appendChild(s);
-  });
+  const promise = umdScriptChain.then(
+    () =>
+      new Promise((resolve, reject) => {
+        if (lib.ready()) {
+          resolve();
+          return;
+        }
+        const hadDefine = 'define' in window;
+        const prevDefine = window.define;
+        if (prevDefine && prevDefine.amd) window.define = undefined;
+        const restore = () => {
+          if (hadDefine) window.define = prevDefine;
+        };
+        const s = document.createElement('script');
+        s.src = lib.url;
+        s.integrity = lib.integrity;
+        s.crossOrigin = 'anonymous';
+        s.async = true;
+        s.onload = () => {
+          restore();
+          resolve();
+        };
+        s.onerror = () => {
+          restore();
+          scriptPromises.delete(lib.url);
+          reject(new Error(`Failed to load ${lib.url}`));
+        };
+        document.head.appendChild(s);
+      })
+  );
 
+  umdScriptChain = promise.catch(() => {});
   scriptPromises.set(lib.url, promise);
   return promise;
 }
