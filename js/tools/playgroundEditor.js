@@ -179,7 +179,16 @@ function setupMonacoIntelliSense(monaco) {
     };
     ts.typescriptDefaults.setCompilerOptions(compilerOpts);
     ts.javascriptDefaults.setCompilerOptions(compilerOpts);
-    ts.typescriptDefaults.setDiagnosticsOptions({ noSemanticValidation: false, noSyntaxValidation: false });
+    ts.typescriptDefaults.setDiagnosticsOptions({
+      noSemanticValidation: false,
+      noSyntaxValidation: false,
+      diagnosticCodesToIgnore: [1375, 2300, 2393, 2451],
+    });
+    ts.javascriptDefaults.setDiagnosticsOptions({
+      noSemanticValidation: false,
+      noSyntaxValidation: false,
+      diagnosticCodesToIgnore: [1375, 2300, 2393, 2451],
+    });
 
     const reactVueGlobals = `
       declare const React: {
@@ -251,13 +260,32 @@ export function monacoLangFor(langId, subFile = 'code') {
   return map[langId] || 'plaintext';
 }
 
-export async function mountMonacoEditor({ host, initialValue, language, onChange, onRun, onCursor }) {
+export async function mountMonacoEditor({ host, initialValue, language, filename, onChange, onRun, onCursor }) {
   const monaco = await loadMonaco();
   const getTheme = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'vs-dark' : 'vs');
 
+  function getOrCreateModel(val, lang, fname) {
+    const safeName = String(fname || 'main.txt').replace(/[^a-zA-Z0-9._-]/g, '_');
+    // Use .tsx URI for React JSX so Monaco's TS worker parses JSX tags cleanly without false errors
+    const modelName = safeName.endsWith('.jsx') ? safeName.replace(/\.jsx$/i, '.tsx') : safeName;
+    const uri = monaco.Uri.parse(`file:///${modelName}`);
+    let model = monaco.editor.getModel(uri);
+    if (!model) {
+      model = monaco.editor.createModel(val || '', lang || 'plaintext', uri);
+    } else {
+      if (lang && model.getLanguageId() !== lang) {
+        monaco.editor.setModelLanguage(model, lang);
+      }
+      if (model.getValue() !== (val || '')) {
+        model.setValue(val || '');
+      }
+    }
+    return model;
+  }
+
+  const initialModel = getOrCreateModel(initialValue, language, filename);
   const editor = monaco.editor.create(host, {
-    value: initialValue || '',
-    language: language || 'javascript',
+    model: initialModel,
     theme: getTheme(),
     automaticLayout: true,
     fontSize: 13,
@@ -308,17 +336,15 @@ export async function mountMonacoEditor({ host, initialValue, language, onChange
   return {
     monaco,
     editor,
-    setModelValue(val, lang) {
-      const model = editor.getModel();
-      if (!model) return;
-      if (lang && model.getLanguageId() !== lang) {
-        monaco.editor.setModelLanguage(model, lang);
-      }
-      if (editor.getValue() !== val) {
-        suppress = true;
+    setModelValue(val, lang, fname) {
+      suppress = true;
+      const model = getOrCreateModel(val, lang, fname);
+      if (editor.getModel() !== model) {
+        editor.setModel(model);
+      } else if (editor.getValue() !== (val || '')) {
         editor.setValue(val || '');
-        suppress = false;
       }
+      suppress = false;
     },
     getValue() {
       return editor.getValue();

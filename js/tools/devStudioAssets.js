@@ -5,7 +5,7 @@ import {
   buildUiSandboxDoc,
   runLocalLanguage,
 } from './playgroundEngines.js?v=122';
-import { mountMonacoEditor, monacoLangFor } from './playgroundEditor.js?v=122';
+import { mountMonacoEditor, monacoLangFor } from './playgroundEditor.js?v=123';
 
 function canvasToBlob(canvas, mime = 'image/png') {
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime));
@@ -71,6 +71,7 @@ export function initDevStudioAssets() {
   // =========================================================================
   // TAB 11: Multi-Language Local Sandboxed Playground (10 Languages)
   // =========================================================================
+  const playPane = document.getElementById('dev-pane-play');
   const playLangsBar = document.getElementById('dev-play-langs');
   const playBadge = document.getElementById('dev-play-badge');
   const playIdeWrap = document.getElementById('dev-play-ide-wrap');
@@ -81,6 +82,7 @@ export function initDevStudioAssets() {
   const playSuggestBtn = document.getElementById('dev-play-suggest');
   const playFormatBtn = document.getElementById('dev-play-format');
   const playWrapBtn = document.getElementById('dev-play-wrap');
+  const playFsBtn = document.getElementById('dev-play-fs');
   const playWebEditors = document.getElementById('dev-play-web-editors');
   const playSingleWrap = document.getElementById('dev-play-single-wrap');
   const playCodeLabel = document.getElementById('dev-play-code-label');
@@ -154,7 +156,8 @@ export function initDevStudioAssets() {
     const tab = tabs.find((t) => t.key === activeFileKey) || tabs[0];
     activeFileKey = tab.key;
     const ta = getTextareaForKey(tab.key);
-    monacoCtl.setModelValue(ta?.value || '', tab.lang);
+    const modelFile = `${activeLang}_${tab.label}`;
+    monacoCtl.setModelValue(ta?.value || '', tab.lang, modelFile);
     monacoCtl.layout();
   }
 
@@ -193,6 +196,7 @@ export function initDevStudioAssets() {
         host: playMonacoHost,
         initialValue: ta?.value || '',
         language: tab.lang,
+        filename: `${activeLang}_${tab.label}`,
         onChange: (val) => {
           const curTa = getTextareaForKey(activeFileKey);
           if (curTa) curTa.value = val;
@@ -229,6 +233,26 @@ export function initDevStudioAssets() {
     if (!monacoCtl) return;
     const on = monacoCtl.toggleWordWrap();
     playWrapBtn.classList.toggle('active', on);
+  });
+
+  // Fullscreen IDE Mode (matches Whiteboard fullscreen behavior; Esc exits)
+  function setPlaygroundFullscreen(active) {
+    if (!playPane) return;
+    const next = typeof active === 'boolean' ? active : !playPane.classList.contains('play-fullscreen');
+    playPane.classList.toggle('play-fullscreen', next);
+    document.body.classList.toggle('play-fs-lock', next);
+    if (playFsBtn) {
+      playFsBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+      playFsBtn.textContent = next ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+    }
+    requestAnimationFrame(() => monacoCtl?.layout());
+    setTimeout(() => monacoCtl?.layout(), 80);
+  }
+  playFsBtn?.addEventListener('click', () => setPlaygroundFullscreen());
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && playPane?.classList.contains('play-fullscreen')) {
+      setPlaygroundFullscreen(false);
+    }
   });
 
   function saveCurrentDraft() {

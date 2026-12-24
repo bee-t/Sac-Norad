@@ -19,7 +19,7 @@ import { initCompressStudio } from './tools/compressStudio.js';
 import { initRedactStudio } from './tools/redactStudio.js';
 import { initFileVault } from './tools/fileVault.js';
 import { initDataStudio } from './tools/dataStudio.js';
-import { initDevStudio } from './tools/devStudio.js?v=122';
+import { initDevStudio } from './tools/devStudio.js?v=123';
 import { initWhiteboardStudio } from './tools/whiteboardStudio.js';
 import { initMap3dStudio } from './tools/map3dStudio.js';
 import { initPdfReader } from './tools/pdfReader.js';
