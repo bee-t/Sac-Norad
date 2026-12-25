@@ -569,6 +569,12 @@ img, canvas, svg {
 .icon-btn {
   width: 34px;
   height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  line-height: 1;
   border-radius: 50%;
   border: 1px solid var(--border-hairline);
   background: var(--bg-elevated);
@@ -6475,6 +6481,8 @@ input[type="color"].input::-webkit-color-swatch {
   .install-app-btn {
     width: 30px;
     height: 30px;
+    min-width: 30px;
+    min-height: 30px;
   }
 
   .spotlight-trigger {
@@ -10713,6 +10721,12 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
   gap: 10px;
   padding: 14px 16px 10px;
   border-bottom: 1px solid var(--border-hairline);
+}
+
+.sn-clip-head > div,
+.sn-handoff-head > div {
+  min-width: 0;
+  flex: 1;
 }
 
 .sn-clip-title-row {
