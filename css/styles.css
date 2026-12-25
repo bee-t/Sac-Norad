@@ -11017,3 +11017,127 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
   font-family: var(--font-mono);
   color: var(--text-tertiary);
 }
+
+/* ==========================================================================
+   3D Map Print Studio — Architectural Diorama Looks, Caption & Span Chips
+   ========================================================================== */
+.m3d-span-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.m3d-span-chip {
+  appearance: none;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.m3d-span-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.m3d-span-chip.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+
+.m3d-diorama-caption {
+  position: absolute;
+  left: 14px;
+  bottom: 48px;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.45);
+}
+
+#m3d-gl-stage .m3d-gl-hint {
+  display: none;
+}
+
+.m3d-diorama-caption strong {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--m3d-cap-fg, var(--text-primary));
+  line-height: 1.1;
+}
+
+.m3d-diorama-caption span {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--m3d-cap-sub, var(--text-secondary));
+}
+
+.m3d-look-bar {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] .m3d-look-bar {
+  background: rgba(24, 24, 28, 0.84);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.m3d-look-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #3a3a3c;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+[data-theme="dark"] .m3d-look-btn {
+  color: #d1d1d6;
+}
+
+.m3d-look-btn.active {
+  background: #1d1d1f;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .m3d-look-btn.active {
+  background: #f5f5f7;
+  color: #111113;
+}
+
+.m3d-look-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}

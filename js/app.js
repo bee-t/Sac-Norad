@@ -22,7 +22,7 @@ import { initFileVault } from './tools/fileVault.js';
 import { initDataStudio } from './tools/dataStudio.js';
 import { initDevStudio } from './tools/devStudio.js?v=125';
 import { initWhiteboardStudio } from './tools/whiteboardStudio.js';
-import { initMap3dStudio } from './tools/map3dStudio.js';
+import { initMap3dStudio } from './tools/map3dStudio.js?v=127';
 import { initPdfReader } from './tools/pdfReader.js';
 import { initImageOptimizer } from './tools/imageOptimizer.js';
 import { initAudioStudio } from './tools/audioStudio.js';

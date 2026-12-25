@@ -16,10 +16,11 @@ export const OVERPASS_ENDPOINTS = [
 ];
 
 export const MAP_PRESETS = [
-  { id: 'munich', name: 'Munich Old Town', lat: 48.1372, lon: 11.5756, spanM: 900, zoom: 15, hint: 'Dense historic buildings + Isar/plazas' },
-  { id: 'manhattan', name: 'Manhattan Midtown', lat: 40.7549, lon: -73.9840, spanM: 1100, zoom: 15, hint: 'Skyscrapers + avenue grid' },
+  { id: 'munich', name: 'Munich Old Town', lat: 48.1372, lon: 11.5756, spanM: 600, zoom: 16, hint: 'Dense historic buildings + plazas' },
+  { id: 'paderborn', name: 'Paderborn', lat: 51.70541, lon: 8.78455, spanM: 300, zoom: 17, hint: 'Intimate European gabled neighborhood block' },
+  { id: 'manhattan', name: 'Manhattan Midtown', lat: 40.7549, lon: -73.9840, spanM: 1000, zoom: 15, hint: 'Skyscrapers + avenue grid' },
   { id: 'matterhorn', name: 'Matterhorn Alps', lat: 45.9766, lon: 7.6586, spanM: 7500, zoom: 12, hint: 'Dramatic alpine peak elevation' },
-  { id: 'sf', name: 'San Francisco Bay', lat: 37.8024, lon: -122.4058, spanM: 1400, zoom: 14, hint: 'Hills + Coit Tower + waterfront' },
+  { id: 'sf', name: 'San Francisco Bay', lat: 37.8024, lon: -122.4058, spanM: 1200, zoom: 15, hint: 'Hills + Coit Tower + waterfront' },
   { id: 'grandcanyon', name: 'Grand Canyon', lat: 36.0998, lon: -112.1125, spanM: 12000, zoom: 11, hint: 'Deep carved canyon terrain' },
 ];
 
@@ -247,15 +248,26 @@ function parseBuildingHeightMeters(tags = {}) {
   return 11.5;
 }
 
-function parseRoofSpec(tags = {}, totalHeightM = 11.5) {
+function parseRoofSpec(tags = {}, totalHeightM = 11.5, spanMeters = 1000) {
   const rs = String(tags['roof:shape'] || '').toLowerCase();
   const btype = String(tags.building || '').toLowerCase();
   let shape = 'flat';
-  if (/pyramidal|cone|spire/.test(rs) || (!rs && /church|cathedral|tower|chapel/.test(btype))) {
+  if (rs === 'flat') {
+    shape = 'flat';
+  } else if (/pyramidal|cone|spire/.test(rs) || (!rs && /church|cathedral|tower|chapel/.test(btype))) {
     shape = 'pyramidal';
   } else if (/dome|onion|round/.test(rs)) {
     shape = 'dome';
-  } else if (/gabled|hipped|pitched|saltbox/.test(rs)) {
+  } else if (/gabled|hipped|pitched|saltbox|half-hipped/.test(rs)) {
+    shape = 'gabled';
+  } else if (
+    !rs &&
+    spanMeters <= 1800 &&
+    totalHeightM >= 5.5 &&
+    totalHeightM <= 18 &&
+    !/industrial|warehouse|retail|supermarket|garage|shed|kiosk|roof|skyscraper|commercial|office/.test(btype)
+  ) {
+    // Architectural diorama auto-gable for low/mid-rise residential & historic buildings
     shape = 'gabled';
   }
   const rawRh = parseFloat(String(tags['roof:height'] || '').replace(',', '.'));
@@ -263,7 +275,7 @@ function parseRoofSpec(tags = {}, totalHeightM = 11.5) {
     ? clamp(rawRh, 0.8, totalHeightM * 0.55)
     : shape === 'pyramidal' ? clamp(totalHeightM * 0.34, 2.2, 16)
     : shape === 'dome' ? clamp(totalHeightM * 0.28, 2.0, 12)
-    : shape === 'gabled' ? clamp(totalHeightM * 0.24, 1.8, 7)
+    : shape === 'gabled' ? clamp(totalHeightM * 0.30, 2.2, 6.5)
     : 0;
   return { roofShape: shape, roofHeightM: roofH };
 }
@@ -347,6 +359,11 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
       clauses.push(`way["waterway"~"^(river|canal|riverbank)$"](${bbox});`);
       clauses.push(`way["landuse"="reservoir"](${bbox});`);
     }
+    if (bounds.spanMeters <= 2500) {
+      clauses.push(`way["leisure"~"^(park|garden|playground|pitch|common)$"](${bbox});`);
+      clauses.push(`way["landuse"~"^(grass|meadow|forest|recreation_ground|village_green|cemetery)$"](${bbox});`);
+      clauses.push(`way["natural"~"^(wood|grassland)$"](${bbox});`);
+    }
 
     const query = `[out:json][timeout:14];(${clauses.join('')});out body geom;`;
     for (const endpoint of OVERPASS_ENDPOINTS) {
@@ -381,6 +398,8 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
       roads: [],
       waterPolys: [],
       waterLines: [],
+      parkPolys: [],
+      trees: [],
       skippedBuildingsForScale: includeBuildings && !allowBuildings,
       warning: lastErr ? 'OSM servers busy — generated terrain-only model (try again in a moment)' : '',
     };
@@ -388,21 +407,29 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
 
   // Index node coordinates if response came from official OSM /api/0.6/map.json
   const nodeMap = new Map();
-  for (const el of json.elements) {
-    if (el.type === 'node' && typeof el.lat === 'number' && typeof el.lon === 'number') {
-      nodeMap.set(el.id, el);
-    }
-  }
-
   const toNorm = (pt) => [
     (pt.lon - bounds.west) / (bounds.east - bounds.west),
     (bounds.north - pt.lat) / (bounds.north - bounds.south),
   ];
 
+  const trees = [];
+  for (const el of json.elements) {
+    if (el.type === 'node' && typeof el.lat === 'number' && typeof el.lon === 'number') {
+      nodeMap.set(el.id, el);
+      if (el.tags && el.tags.natural === 'tree') {
+        const [u, v] = toNorm(el);
+        if (u > 0.02 && u < 0.98 && v > 0.02 && v < 0.98) {
+          trees.push([u, v]);
+        }
+      }
+    }
+  }
+
   const buildings = [];
   const roads = [];
   const waterPolys = [];
   const waterLines = [];
+  const parkPolys = [];
 
   for (const el of json.elements) {
     if (el.type !== 'way') continue;
@@ -437,7 +464,7 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
         }
         if (maxX > 0.002 && minX < 0.998 && maxY > 0.002 && minY < 0.998) {
           const heightM = parseBuildingHeightMeters(tags);
-          const { roofShape, roofHeightM } = parseRoofSpec(tags, heightM);
+          const { roofShape, roofHeightM } = parseRoofSpec(tags, heightM, bounds.spanMeters);
           buildings.push({ ring, heightM, roofShape, roofHeightM });
         }
       }
@@ -454,6 +481,16 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
       continue;
     }
 
+    if (
+      pts.length >= 4 &&
+      (/^(park|garden|playground|pitch|common)$/.test(tags.leisure || '') ||
+        /^(grass|meadow|forest|recreation_ground|village_green|cemetery)$/.test(tags.landuse || '') ||
+        /^(wood|grassland)$/.test(tags.natural || ''))
+    ) {
+      parkPolys.push(pts);
+      continue;
+    }
+
     if (includeRoads) {
       const rw = classifyRoadWidthMeters(tags, bounds.spanMeters);
       if (rw > 0) {
@@ -467,6 +504,8 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
     roads: roads.slice(0, 1400),
     waterPolys: waterPolys.slice(0, 300),
     waterLines: waterLines.slice(0, 300),
+    parkPolys: parkPolys.slice(0, 350),
+    trees: trees.slice(0, 260),
     skippedBuildingsForScale: includeBuildings && !allowBuildings,
     warning: '',
   };
@@ -502,10 +541,19 @@ export function buildDemoMapData(gridSize = 96) {
   const waterPolys = [
     [[0.12, 0.72], [0.35, 0.70], [0.38, 0.86], [0.14, 0.88]],
   ];
+  const parkPolys = [
+    [[0.14, 0.14], [0.36, 0.14], [0.38, 0.34], [0.16, 0.36]],
+    [[0.74, 0.72], [0.90, 0.72], [0.90, 0.88], [0.74, 0.88]],
+  ];
+  const trees = [
+    [0.20, 0.20], [0.27, 0.24], [0.32, 0.19], [0.23, 0.30],
+    [0.79, 0.78], [0.85, 0.82], [0.82, 0.75],
+    [0.40, 0.50], [0.60, 0.58], [0.70, 0.45],
+  ];
   return {
-    bounds: boundsFromCenter(48.1372, 11.5756, 900),
+    bounds: boundsFromCenter(51.70541, 8.78455, 350),
     terrain: { gridSize, heights, minElev, maxElev, tilesLoaded: 1, zoomUsed: 14 },
-    osm: { buildings, roads, waterPolys, waterLines: [], skippedBuildingsForScale: false, warning: '' },
+    osm: { buildings, roads, waterPolys, waterLines: [], parkPolys, trees, skippedBuildingsForScale: false, warning: '' },
   };
 }
 
@@ -704,13 +752,36 @@ function pointInConvexPoly(px, py, poly) {
   return true;
 }
 
-// Rasterize roads & water polygons onto exact N x N masks aligned with terrain grid
+// Rasterize roads, water & park polygons onto exact N x N masks aligned with terrain grid
 function buildSurfaceFeatureMasks(gridSize, spanMeters, osm, { includeRoads, includeWater }) {
   const roadMask = new Uint8Array(gridSize * gridSize);
   const waterMask = new Uint8Array(gridSize * gridSize);
-  if (!osm || (!includeRoads && !includeWater)) return { roadMask, waterMask };
+  const parkMask = new Uint8Array(gridSize * gridSize);
+  if (!osm) return { roadMask, waterMask, parkMask };
 
   const pxPerMeter = gridSize / Math.max(100, spanMeters);
+
+  if (osm.parkPolys?.length) {
+    const pc = document.createElement('canvas');
+    pc.width = gridSize;
+    pc.height = gridSize;
+    const pg = pc.getContext('2d', { willReadFrequently: true });
+    pg.fillStyle = '#000';
+    pg.fillRect(0, 0, gridSize, gridSize);
+    pg.fillStyle = '#fff';
+    for (const poly of osm.parkPolys) {
+      if (poly.length < 3) continue;
+      pg.beginPath();
+      pg.moveTo(poly[0][0] * (gridSize - 1), poly[0][1] * (gridSize - 1));
+      for (let i = 1; i < poly.length; i++) {
+        pg.lineTo(poly[i][0] * (gridSize - 1), poly[i][1] * (gridSize - 1));
+      }
+      pg.closePath();
+      pg.fill();
+    }
+    const pData = pg.getImageData(0, 0, gridSize, gridSize).data;
+    for (let i = 0; i < gridSize * gridSize; i++) parkMask[i] = pData[i * 4];
+  }
 
   if (includeWater && (osm.waterPolys?.length || osm.waterLines?.length)) {
     const wc = document.createElement('canvas');
@@ -773,7 +844,7 @@ function buildSurfaceFeatureMasks(gridSize, spanMeters, osm, { includeRoads, inc
     for (let i = 0; i < gridSize * gridSize; i++) roadMask[i] = rData[i * 4];
   }
 
-  return { roadMask, waterMask };
+  return { roadMask, waterMask, parkMask };
 }
 
 // =========================================================================
@@ -788,6 +859,7 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
   const terrainExag = clamp(Number(options.terrainExag) || 1.6, 0, 6);
   const buildingScale = clamp(Number(options.buildingScale) || 1.25, 0.3, 4);
   const includeBuildings = options.includeBuildings !== false;
+  const includeTrees = Boolean(options.includeTrees);
   const roadMode = options.roadMode || 'raised'; // 'raised' | 'engraved' | 'off'
   const includeWater = options.includeWater !== false;
   const museumFrame = Boolean(options.museumFrame);
@@ -795,7 +867,7 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
   const spanMeters = Math.max(100, bounds?.spanMeters || 1000);
   const mmPerMeter = printSizeMm / spanMeters;
 
-  const { roadMask, waterMask } = buildSurfaceFeatureMasks(N, spanMeters, osm, {
+  const { roadMask, waterMask, parkMask } = buildSurfaceFeatureMasks(N, spanMeters, osm, {
     includeRoads: roadMode !== 'off',
     includeWater,
   });
@@ -928,12 +1000,16 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
 
   const terrainBuf = makeLayerBuilder();
   const buildingBuf = makeLayerBuilder();
+  const treeBuf = makeLayerBuilder();
   const waterLayerBuf = makeLayerBuilder();
   const roadLayerBuf = makeLayerBuilder();
 
+  const isUrbanDiorama = spanMeters <= 2500 && buildingPrisms.length > 0;
   const tintAtNorm = (u, v, zVal) => {
-    if (sampleMask(waterMask, u, v) > 40) return [0.22, 0.56, 0.88];
-    if (sampleMask(roadMask, u, v) > 50 && roadMode !== 'off') return [0.76, 0.77, 0.80];
+    if (sampleMask(waterMask, u, v) > 40) return [0.30, 0.62, 0.88];
+    if (sampleMask(roadMask, u, v) > 50 && roadMode !== 'off') return isUrbanDiorama ? [0.68, 0.68, 0.72] : [0.76, 0.77, 0.80];
+    if (sampleMask(parkMask, u, v) > 40) return [0.49, 0.68, 0.36];
+    if (isUrbanDiorama) return [0.85, 0.83, 0.79];
     const hNorm = clamp((zVal - baseLiftMm) / Math.max(1, maxZ - baseLiftMm), 0, 1);
     return [0.34 + hNorm * 0.52, 0.56 + hNorm * 0.34, 0.38 + hNorm * 0.48];
   };
@@ -962,27 +1038,30 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
         terrainBuf.pushTri(x0, y0, 0, x1, y0, 0, x1, y1, 0, 0.48, 0.50, 0.54);
       }
     }
-    // Four vertical walls
+    // Four vertical walls (clean architectural limestone plinth rim)
+    const sr = isUrbanDiorama ? 0.86 : 0.56;
+    const sg = isUrbanDiorama ? 0.83 : 0.58;
+    const sb = isUrbanDiorama ? 0.78 : 0.62;
     for (let c = 0; c < N - 1; c++) {
       const x0 = xAt(c), x1 = xAt(c + 1);
       // North (+Y)
-      terrainBuf.pushTri(x0, printSizeMm, zGrid[c], x1, printSizeMm, zGrid[c + 1], x1, printSizeMm, 0, 0.52, 0.54, 0.58);
-      terrainBuf.pushTri(x0, printSizeMm, zGrid[c], x1, printSizeMm, 0, x0, printSizeMm, 0, 0.52, 0.54, 0.58);
+      terrainBuf.pushTri(x0, printSizeMm, zGrid[c], x1, printSizeMm, zGrid[c + 1], x1, printSizeMm, 0, sr, sg, sb);
+      terrainBuf.pushTri(x0, printSizeMm, zGrid[c], x1, printSizeMm, 0, x0, printSizeMm, 0, sr, sg, sb);
       // South (-Y)
       const s0 = zGrid[(N - 1) * N + c], s1 = zGrid[(N - 1) * N + c + 1];
-      terrainBuf.pushTri(x0, 0, s0, x1, 0, 0, x1, 0, s1, 0.52, 0.54, 0.58);
-      terrainBuf.pushTri(x0, 0, s0, x0, 0, 0, x1, 0, 0, 0.52, 0.54, 0.58);
+      terrainBuf.pushTri(x0, 0, s0, x1, 0, 0, x1, 0, s1, sr, sg, sb);
+      terrainBuf.pushTri(x0, 0, s0, x0, 0, 0, x1, 0, 0, sr, sg, sb);
     }
     for (let r = 0; r < N - 1; r++) {
       const y0 = yAt(r), y1 = yAt(r + 1);
       // West (-X)
       const w0 = zGrid[r * N], w1 = zGrid[(r + 1) * N];
-      terrainBuf.pushTri(0, y0, w0, 0, y1, 0, 0, y1, w1, 0.50, 0.52, 0.56);
-      terrainBuf.pushTri(0, y0, w0, 0, y0, 0, 0, y1, 0, 0.50, 0.52, 0.56);
+      terrainBuf.pushTri(0, y0, w0, 0, y1, 0, 0, y1, w1, sr * 0.96, sg * 0.96, sb * 0.96);
+      terrainBuf.pushTri(0, y0, w0, 0, y0, 0, 0, y1, 0, sr * 0.96, sg * 0.96, sb * 0.96);
       // East (+X)
       const e0 = zGrid[r * N + (N - 1)], e1 = zGrid[(r + 1) * N + (N - 1)];
-      terrainBuf.pushTri(printSizeMm, y0, e0, printSizeMm, y1, e1, printSizeMm, y1, 0, 0.50, 0.52, 0.56);
-      terrainBuf.pushTri(printSizeMm, y0, e0, printSizeMm, y1, 0, printSizeMm, y0, 0, 0.50, 0.52, 0.56);
+      terrainBuf.pushTri(printSizeMm, y0, e0, printSizeMm, y1, e1, printSizeMm, y1, 0, sr * 0.96, sg * 0.96, sb * 0.96);
+      terrainBuf.pushTri(printSizeMm, y0, e0, printSizeMm, y1, 0, printSizeMm, y0, 0, sr * 0.96, sg * 0.96, sb * 0.96);
     }
   } else {
     // Polar Radial Watertight Manifold for smooth Circle Coaster or razor-sharp 6-corner Hexagon!
@@ -1048,31 +1127,40 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
   }
 
   // =========================================================================
-  // 2. Watertight Extruded 3D Vector Buildings + Iconic Roofs (Flush Clipped!)
+  // 2. Watertight Extruded 3D Vector Buildings + Oriented Gabled/Iconic Roofs
   // =========================================================================
-  for (const bp of buildingPrisms) {
+  for (let bIdx = 0; bIdx < buildingPrisms.length; bIdx++) {
+    const bp = buildingPrisms[bIdx];
     const { pts, indices, bottomZ, eaveZ, topZ, roofShape, cx, cy } = bp;
-    const br = 0.92, bg = 0.89, bb = 0.84;
+    // Subtle architectural facade & terracotta roof palette variation
+    const vTint = ((bIdx * 37) % 11) * 0.006 - 0.03;
+    const wr = clamp(0.93 + vTint, 0.84, 0.98);
+    const wg = clamp(0.89 + vTint, 0.80, 0.95);
+    const wb = clamp(0.82 + vTint, 0.74, 0.90);
+    // Warm architectural terracotta roof color for pitched/pyramidal/dome roofs
+    const rr = clamp(0.82 + vTint * 1.4, 0.72, 0.90);
+    const rg = clamp(0.47 + vTint, 0.38, 0.56);
+    const rb = clamp(0.35 + vTint, 0.27, 0.44);
 
     // Bottom cap (-Z)
     for (let i = 0; i < indices.length; i += 3) {
       const a = pts[indices[i]], b = pts[indices[i + 1]], c = pts[indices[i + 2]];
-      buildingBuf.pushTri(a[0], a[1], bottomZ, c[0], c[1], bottomZ, b[0], b[1], bottomZ, br * 0.85, bg * 0.85, bb * 0.85);
+      buildingBuf.pushTri(a[0], a[1], bottomZ, c[0], c[1], bottomZ, b[0], b[1], bottomZ, wr * 0.82, wg * 0.82, wb * 0.82);
     }
     // Vertical walls up to eaveZ (CCW ring -> outward normal)
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i];
       const b = pts[(i + 1) % pts.length];
-      buildingBuf.pushTri(a[0], a[1], bottomZ, b[0], b[1], bottomZ, b[0], b[1], eaveZ, br * 0.94, bg * 0.94, bb * 0.94);
-      buildingBuf.pushTri(a[0], a[1], bottomZ, b[0], b[1], eaveZ, a[0], a[1], eaveZ, br * 0.94, bg * 0.94, bb * 0.94);
+      buildingBuf.pushTri(a[0], a[1], bottomZ, b[0], b[1], bottomZ, b[0], b[1], eaveZ, wr, wg, wb);
+      buildingBuf.pushTri(a[0], a[1], bottomZ, b[0], b[1], eaveZ, a[0], a[1], eaveZ, wr, wg, wb);
     }
 
-    // Iconic Roof Cap (Pyramidal / Dome / Gabled / Flat — all closed & watertight!)
+    // Iconic Roof Cap (Pyramidal / Dome / Oriented Gabled / Flat — all closed & watertight!)
     const canPeak = topZ > eaveZ + 0.15 && pts.length <= 16;
     if (canPeak && roofShape === 'pyramidal') {
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i], b = pts[(i + 1) % pts.length];
-        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, cx, cy, topZ, br * 0.98, bg * 0.94, bb * 0.88);
+        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, cx, cy, topZ, rr, rg, rb);
       }
     } else if (canPeak && roofShape === 'dome') {
       const midZ = eaveZ + (topZ - eaveZ) * 0.62;
@@ -1080,34 +1168,120 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
       for (let i = 0; i < pts.length; i++) {
         const j = (i + 1) % pts.length;
         const a = pts[i], b = pts[j], ma = midPts[i], mb = midPts[j];
-        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, mb[0], mb[1], midZ, br * 0.96, bg * 0.92, bb * 0.86);
-        buildingBuf.pushTri(a[0], a[1], eaveZ, mb[0], mb[1], midZ, ma[0], ma[1], midZ, br * 0.96, bg * 0.92, bb * 0.86);
-        buildingBuf.pushTri(ma[0], ma[1], midZ, mb[0], mb[1], midZ, cx, cy, topZ, br, bg * 0.96, bb * 0.90);
+        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, mb[0], mb[1], midZ, rr * 0.96, rg * 0.96, rb * 0.96);
+        buildingBuf.pushTri(a[0], a[1], eaveZ, mb[0], mb[1], midZ, ma[0], ma[1], midZ, rr * 0.96, rg * 0.96, rb * 0.96);
+        buildingBuf.pushTri(ma[0], ma[1], midZ, mb[0], mb[1], midZ, cx, cy, topZ, rr, rg * 1.04, rb * 1.04);
       }
     } else if (canPeak && roofShape === 'gabled') {
-      // Subtle inset hipped/gabled ridge ring along building footprint
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      for (const [px, py] of pts) {
-        if (px < minX) minX = px; if (px > maxX) maxX = px;
-        if (py < minY) minY = py; if (py > maxY) maxY = py;
+      // Align ridge along building's true longest edge direction (true oriented hipped/gabled roof!)
+      let bestLen = -1;
+      let ax = 1, ay = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const p0 = pts[i], p1 = pts[(i + 1) % pts.length];
+        const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+        const d = Math.hypot(dx, dy);
+        if (d > bestLen) { bestLen = d; ax = dx / (d || 1); ay = dy / (d || 1); }
       }
-      const wideX = (maxX - minX) >= (maxY - minY);
-      const ridgePts = pts.map(([px, py]) => (
-        wideX ? [cx + (px - cx) * 0.68, cy] : [cx, cy + (py - cy) * 0.68]
-      ));
+      const ridgePts = pts.map(([px, py]) => {
+        const proj = ((px - cx) * ax + (py - cy) * ay) * 0.64;
+        return [cx + ax * proj, cy + ay * proj];
+      });
       for (let i = 0; i < pts.length; i++) {
         const j = (i + 1) % pts.length;
-        const a = pts[i], b = pts[j], ra = ridgePts[i], rb = ridgePts[j];
-        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, rb[0], rb[1], topZ, br * 0.96, bg * 0.91, bb * 0.85);
-        buildingBuf.pushTri(a[0], a[1], eaveZ, rb[0], rb[1], topZ, ra[0], ra[1], topZ, br * 0.96, bg * 0.91, bb * 0.85);
+        const a = pts[i], b = pts[j], ra = ridgePts[i], rbPt = ridgePts[j];
+        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, rbPt[0], rbPt[1], topZ, rr, rg, rb);
+        buildingBuf.pushTri(a[0], a[1], eaveZ, rbPt[0], rbPt[1], topZ, ra[0], ra[1], topZ, rr, rg, rb);
       }
     } else {
       // Standard ear-clipped flat roof (+Z)
       for (let i = 0; i < indices.length; i += 3) {
         const a = pts[indices[i]], b = pts[indices[i + 1]], c = pts[indices[i + 2]];
-        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, c[0], c[1], eaveZ, br, bg, bb);
+        buildingBuf.pushTri(a[0], a[1], eaveZ, b[0], b[1], eaveZ, c[0], c[1], eaveZ, wr * 0.96, wg * 0.96, wb * 0.96);
       }
     }
+  }
+
+  // =========================================================================
+  // 2b. Optional Watertight Printable Low-Poly Trees (OSM nodes + park scatter)
+  // =========================================================================
+  let treeCount = 0;
+  if (includeTrees && spanMeters <= 2500) {
+    const treePts = [];
+    const seenCells = new Set();
+    const minSepMm = clamp(printSizeMm / 36, 2.2, 4.2);
+
+    const tryAddTree = (u, v) => {
+      if (treePts.length >= 160) return;
+      const px = u * printSizeMm;
+      const py = (1 - v) * printSizeMm;
+      if (!pointInConvexPoly(px, py, tileClipPoly)) return;
+      if (sampleMask(waterMask, u, v) > 40 || sampleMask(roadMask, u, v) > 40) return;
+      const gx = Math.floor(px / minSepMm);
+      const gy = Math.floor(py / minSepMm);
+      const cellKey = `${gx},${gy}`;
+      if (seenCells.has(cellKey)) return;
+      // Avoid placing trees inside building footprints
+      for (let k = 0; k < buildingPrisms.length; k++) {
+        const bp = buildingPrisms[k];
+        if (Math.hypot(bp.cx - px, bp.cy - py) < 2.1) return;
+      }
+      seenCells.add(cellKey);
+      treePts.push([px, py, sampleZ(u, v)]);
+    };
+
+    for (const [u, v] of osm?.trees || []) tryAddTree(u, v);
+
+    // Deterministic park & courtyard green scatter when OSM has sparse tree nodes
+    if (treePts.length < 48) {
+      let seed = 1337;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let attempt = 0; attempt < 550 && treePts.length < 56; attempt++) {
+        const u = 0.04 + rand() * 0.92;
+        const v = 0.04 + rand() * 0.92;
+        if (sampleMask(parkMask, u, v) > 40 || (attempt < 240 && treePts.length < 34)) {
+          tryAddTree(u, v);
+        }
+      }
+    }
+
+    // Build chunky, slicer-safe manifold low-poly tree (hexagonal trunk + hexagonal bipyramid canopy)
+    const addPrintableTree = (cx, cy, zGround, idx) => {
+      const s = clamp(mmPerMeter * 3.6, 1.05, 2.35) * (0.85 + ((idx * 17) % 5) * 0.08);
+      const trunkR = Math.max(0.42, s * 0.28);
+      const canopyR = Math.max(0.95, s * 0.82);
+      const zBot = Math.max(0.4, zGround - 0.6);
+      const zTrunkTop = zGround + s * 0.85;
+      const zCanopyMid = zTrunkTop + s * 0.65;
+      const zTip = zCanopyMid + s * 1.15;
+      const sides = 6;
+      const trR = 0.44, trG = 0.30, trB = 0.19;
+      const lfShift = ((idx * 29) % 7) * 0.018 - 0.05;
+      const lfR = clamp(0.24 + lfShift, 0.16, 0.34);
+      const lfG = clamp(0.50 + lfShift, 0.38, 0.62);
+      const lfB = clamp(0.21 + lfShift * 0.5, 0.14, 0.30);
+
+      for (let i = 0; i < sides; i++) {
+        const a0 = (i / sides) * Math.PI * 2;
+        const a1 = ((i + 1) / sides) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        // Trunk bottom cap & side wall
+        treeBuf.pushTri(cx, cy, zBot, cx + trunkR * c1, cy + trunkR * s1, zBot, cx + trunkR * c0, cy + trunkR * s0, zBot, trR, trG, trB);
+        treeBuf.pushTri(cx + trunkR * c0, cy + trunkR * s0, zBot, cx + trunkR * c1, cy + trunkR * s1, zBot, cx + trunkR * c1, cy + trunkR * s1, zTrunkTop, trR, trG, trB);
+        treeBuf.pushTri(cx + trunkR * c0, cy + trunkR * s0, zBot, cx + trunkR * c1, cy + trunkR * s1, zTrunkTop, cx + trunkR * c0, cy + trunkR * s0, zTrunkTop, trR, trG, trB);
+        // Canopy lower bevel (trunk top -> canopy rim) & upper crown (canopy rim -> tip)
+        treeBuf.pushTri(cx + trunkR * c0, cy + trunkR * s0, zTrunkTop, cx + trunkR * c1, cy + trunkR * s1, zTrunkTop, cx + canopyR * c1, cy + canopyR * s1, zCanopyMid, lfR * 0.82, lfG * 0.82, lfB * 0.82);
+        treeBuf.pushTri(cx + trunkR * c0, cy + trunkR * s0, zTrunkTop, cx + canopyR * c1, cy + canopyR * s1, zCanopyMid, cx + canopyR * c0, cy + canopyR * s0, zCanopyMid, lfR * 0.82, lfG * 0.82, lfB * 0.82);
+        treeBuf.pushTri(cx + canopyR * c0, cy + canopyR * s0, zCanopyMid, cx + canopyR * c1, cy + canopyR * s1, zCanopyMid, cx, cy, zTip, lfR, lfG, lfB);
+      }
+      if (zTip > maxZ) maxZ = zTip;
+    };
+
+    treePts.forEach(([px, py, tz], idx) => addPrintableTree(px, py, tz, idx));
+    treeCount = treePts.length;
   }
 
   // =========================================================================
@@ -1191,18 +1365,28 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
     }
   }
 
-  // Pack unified single-color STL arrays (terrain + buildings) + keep separated AMS layer arrays
-  const totalFloats = terrainBuf.pos.length + buildingBuf.pos.length;
+  // Pack unified single-color STL arrays (terrain + buildings + optional trees) + keep separated AMS layer arrays
+  const totalFloats = terrainBuf.pos.length + buildingBuf.pos.length + treeBuf.pos.length;
   const positions = new Float32Array(totalFloats);
   const normals = new Float32Array(totalFloats);
   const colors = new Float32Array(totalFloats);
 
-  positions.set(terrainBuf.pos, 0);
-  positions.set(buildingBuf.pos, terrainBuf.pos.length);
-  normals.set(terrainBuf.norm, 0);
-  normals.set(buildingBuf.norm, terrainBuf.norm.length);
-  colors.set(terrainBuf.col, 0);
-  colors.set(buildingBuf.col, terrainBuf.col.length);
+  let off = 0;
+  positions.set(terrainBuf.pos, off);
+  normals.set(terrainBuf.norm, off);
+  colors.set(terrainBuf.col, off);
+  off += terrainBuf.pos.length;
+
+  positions.set(buildingBuf.pos, off);
+  normals.set(buildingBuf.norm, off);
+  colors.set(buildingBuf.col, off);
+  off += buildingBuf.pos.length;
+
+  if (treeBuf.pos.length) {
+    positions.set(treeBuf.pos, off);
+    normals.set(treeBuf.norm, off);
+    colors.set(treeBuf.col, off);
+  }
 
   const finalTris = totalFloats / 9;
 
@@ -1223,6 +1407,7 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
       buildings: { positions: new Float32Array(buildingBuf.pos), normals: new Float32Array(buildingBuf.norm) },
       water: { positions: new Float32Array(waterLayerBuf.pos), normals: new Float32Array(waterLayerBuf.norm) },
       roads: { positions: new Float32Array(roadLayerBuf.pos), normals: new Float32Array(roadLayerBuf.norm) },
+      trees: { positions: new Float32Array(treeBuf.pos), normals: new Float32Array(treeBuf.norm) },
     },
     zGrid,
     gridSize: N,
@@ -1237,6 +1422,7 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
       minElevM: Math.round(minElev),
       maxElevM: Math.round(maxElev),
       buildingCount: buildingPrisms.length,
+      treeCount,
       roadCount: roadMode === 'off' ? 0 : (osm?.roads?.length || 0),
       waterCount: includeWater ? ((osm?.waterPolys?.length || 0) + (osm?.waterLines?.length || 0)) : 0,
     },
@@ -1257,7 +1443,7 @@ export async function exportMultiColorZip(mesh, placeSlug, JSZipCtor) {
   if (layers.buildings?.positions?.length >= 9) {
     const b = exportBinaryStl(layers.buildings, `${placeSlug} - 02 Buildings`);
     zip.file(`${placeSlug}_02_buildings.stl`, b);
-    included.push(`- ${placeSlug}_02_buildings.stl (3D Extruded Buildings — e.g. Matte White PLA)`);
+    included.push(`- ${placeSlug}_02_buildings.stl (3D Extruded Buildings — e.g. Matte White / Terracotta PLA)`);
   }
   if (layers.water?.positions?.length >= 9) {
     const b = exportBinaryStl(layers.water, `${placeSlug} - 03 Water`);
@@ -1268,6 +1454,11 @@ export async function exportMultiColorZip(mesh, placeSlug, JSZipCtor) {
     const b = exportBinaryStl(layers.roads, `${placeSlug} - 04 Roads`);
     zip.file(`${placeSlug}_04_roads.stl`, b);
     included.push(`- ${placeSlug}_04_roads.stl (Streets & Highways — e.g. Charcoal / Matte Black PLA)`);
+  }
+  if (layers.trees?.positions?.length >= 9) {
+    const b = exportBinaryStl(layers.trees, `${placeSlug} - 05 Trees`);
+    zip.file(`${placeSlug}_05_trees.stl`, b);
+    included.push(`- ${placeSlug}_05_trees.stl (Low-Poly Printable Trees — e.g. Forest Green PLA)`);
   }
 
   const readme = [
@@ -1349,6 +1540,108 @@ export function exportWavefrontObj(mesh, label = 'sac_norad_map_3d') {
     lines.push(`f ${base} ${base + 1} ${base + 2}`);
   }
   return new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+}
+
+// Binary glTF 2.0 (.GLB) Exporter — Full vertex colors, Y-up centered (Blender, Bambu Studio, macOS Quick Look)
+export function exportBinaryGlb(mesh, label = 'sac_norad_city_3d') {
+  const srcPos = mesh.positions;
+  const srcNorm = mesh.normals;
+  const srcCol = mesh.colors;
+  const vertCount = Math.floor(srcPos.length / 3);
+  const half = (mesh.stats?.widthMm || 120) * 0.5;
+
+  // Convert Z-up mm -> Y-up meters (centered around X=0, Z=0, base on Y=0) & sRGB -> linear vertex color
+  const pos = new Float32Array(vertCount * 3);
+  const norm = new Float32Array(vertCount * 3);
+  const col = new Float32Array(vertCount * 3);
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  const toLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+
+  for (let i = 0; i < vertCount; i++) {
+    const o = i * 3;
+    const x = (srcPos[o] - half) * 0.001;
+    const y = srcPos[o + 2] * 0.001;
+    const z = -(srcPos[o + 1] - half) * 0.001;
+    pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+
+    norm[o] = srcNorm[o];
+    norm[o + 1] = srcNorm[o + 2];
+    norm[o + 2] = -srcNorm[o + 1];
+
+    col[o] = toLin(clamp(srcCol[o], 0, 1));
+    col[o + 1] = toLin(clamp(srcCol[o + 1], 0, 1));
+    col[o + 2] = toLin(clamp(srcCol[o + 2], 0, 1));
+  }
+
+  const posBytes = pos.byteLength;
+  const normBytes = norm.byteLength;
+  const colBytes = col.byteLength;
+  const rawBinLen = posBytes + normBytes + colBytes;
+  const binLen = (rawBinLen + 3) & ~3;
+
+  const gltf = {
+    asset: { version: '2.0', generator: 'Sac-Norad 3D Map Print Studio (sac-norad.net)' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0, name: label }],
+    materials: [{
+      name: 'DioramaMatte',
+      pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0.0, roughnessFactor: 0.86 },
+      doubleSided: false,
+    }],
+    meshes: [{
+      name: label,
+      primitives: [{
+        attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2 },
+        material: 0,
+        mode: 4,
+      }],
+    }],
+    buffers: [{ byteLength: binLen }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: posBytes, target: 34962 },
+      { buffer: 0, byteOffset: posBytes, byteLength: normBytes, target: 34962 },
+      { buffer: 0, byteOffset: posBytes + normBytes, byteLength: colBytes, target: 34962 },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: vertCount, type: 'VEC3', min: [minX, minY, minZ], max: [maxX, maxY, maxZ] },
+      { bufferView: 1, componentType: 5126, count: vertCount, type: 'VEC3' },
+      { bufferView: 2, componentType: 5126, count: vertCount, type: 'VEC3' },
+    ],
+  };
+
+  const jsonBytesRaw = new TextEncoder().encode(JSON.stringify(gltf));
+  const jsonLen = (jsonBytesRaw.length + 3) & ~3;
+  const totalLen = 12 + 8 + jsonLen + 8 + binLen;
+  const glb = new ArrayBuffer(totalLen);
+  const view = new DataView(glb);
+  const out = new Uint8Array(glb);
+
+  // GLB Header: magic 'glTF', version 2, totalLength
+  view.setUint32(0, 0x46546c67, true);
+  view.setUint32(4, 2, true);
+  view.setUint32(8, totalLen, true);
+
+  // Chunk 0: JSON
+  view.setUint32(12, jsonLen, true);
+  view.setUint32(16, 0x4e4f534a, true);
+  out.set(jsonBytesRaw, 20);
+  for (let i = jsonBytesRaw.length; i < jsonLen; i++) out[20 + i] = 0x20;
+
+  // Chunk 1: BIN
+  const binOff = 20 + jsonLen;
+  view.setUint32(binOff, binLen, true);
+  view.setUint32(binOff + 4, 0x004e4942, true);
+  const bStart = binOff + 8;
+  out.set(new Uint8Array(pos.buffer), bStart);
+  out.set(new Uint8Array(norm.buffer), bStart + posBytes);
+  out.set(new Uint8Array(col.buffer), bStart + posBytes + normBytes);
+
+  return new Blob([glb], { type: 'model/gltf-binary' });
 }
 
 // Export grayscale 16-bit-style Heightmap PNG

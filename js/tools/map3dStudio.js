@@ -8,6 +8,7 @@ import {
   buildDemoMapData,
   buildMap3dMesh,
   clamp,
+  exportBinaryGlb,
   exportBinaryStl,
   exportHeightmapPng,
   exportMultiColorZip,
@@ -17,13 +18,91 @@ import {
   heightmapFromImageFile,
   latLonToTileFloat,
   tileFloatToLatLon,
-} from './map3dEngine.js';
+} from './map3dEngine.js?v=127';
+
+const STUDIO_LOOKS = [
+  {
+    id: 'sunset',
+    label: 'Sunset',
+    dot: '#d98c64',
+    bgCss: 'radial-gradient(circle at 38% 32%, #fcead8 0%, #f3d6bc 62%, #e8c4a6 100%)',
+    clear: [0.95, 0.85, 0.75],
+    keyDir: [0.80, 0.36, 0.64],
+    keyCol: [1.18, 0.98, 0.80],
+    ambCol: [0.54, 0.45, 0.56],
+    rimCol: [0.34, 0.28, 0.38],
+    mode: 0,
+    textCol: '#2e1d36',
+    subCol: 'rgba(46, 29, 54, 0.68)',
+    shadowCol: [0.24, 0.14, 0.24],
+  },
+  {
+    id: 'day',
+    label: 'Day',
+    dot: '#60a5fa',
+    bgCss: 'radial-gradient(circle at 42% 30%, #ffffff 0%, #eef2f7 68%, #e2e8f0 100%)',
+    clear: [0.93, 0.95, 0.97],
+    keyDir: [0.58, 0.65, 0.85],
+    keyCol: [1.02, 1.01, 0.98],
+    ambCol: [0.44, 0.50, 0.58],
+    rimCol: [0.22, 0.25, 0.30],
+    mode: 0,
+    textCol: '#1d1d1f',
+    subCol: 'rgba(29, 29, 31, 0.62)',
+    shadowCol: [0.15, 0.19, 0.28],
+  },
+  {
+    id: 'snow',
+    label: 'Snow',
+    dot: '#cbd5e1',
+    bgCss: 'radial-gradient(circle at 40% 30%, #f8fafc 0%, #e7eef6 65%, #d6e2ee 100%)',
+    clear: [0.91, 0.94, 0.97],
+    keyDir: [0.62, 0.52, 0.82],
+    keyCol: [1.04, 1.06, 1.10],
+    ambCol: [0.50, 0.58, 0.70],
+    rimCol: [0.28, 0.34, 0.44],
+    mode: 1,
+    textCol: '#1e293b',
+    subCol: 'rgba(30, 41, 59, 0.62)',
+    shadowCol: [0.22, 0.30, 0.44],
+  },
+  {
+    id: 'night',
+    label: 'Night',
+    dot: '#1e293b',
+    bgCss: 'radial-gradient(circle at 45% 32%, #1a243d 0%, #0e1424 68%, #070b14 100%)',
+    clear: [0.06, 0.08, 0.14],
+    keyDir: [0.52, 0.62, 0.75],
+    keyCol: [0.62, 0.74, 1.02],
+    ambCol: [0.20, 0.24, 0.38],
+    rimCol: [0.78, 0.52, 0.22],
+    mode: 2,
+    textCol: '#f5f5f7',
+    subCol: 'rgba(245, 245, 247, 0.68)',
+    shadowCol: [0.02, 0.03, 0.07],
+  },
+  {
+    id: 'blueprint',
+    label: 'Blueprint',
+    dot: '#1d4ed8',
+    bgCss: 'radial-gradient(circle at 42% 32%, #174ea6 0%, #0d3677 68%, #082352 100%)',
+    clear: [0.05, 0.21, 0.47],
+    keyDir: [0.65, 0.55, 0.80],
+    keyCol: [0.96, 1.02, 1.12],
+    ambCol: [0.24, 0.46, 0.78],
+    rimCol: [0.35, 0.68, 0.98],
+    mode: 3,
+    textCol: '#eff6ff',
+    subCol: 'rgba(239, 246, 255, 0.72)',
+    shadowCol: [0.02, 0.09, 0.24],
+  },
+];
 
 const MATERIALS = [
-  { id: 'topo', label: 'Topo & City', swatch: 'linear-gradient(135deg,#38bdf8,#22c55e,#e2e8f0)', rgb: null },
+  { id: 'topo', label: 'Full Color Diorama', swatch: 'linear-gradient(135deg,#d97757,#6da34d,#38bdf8)', rgb: null },
   { id: 'pla-white', label: 'Matte White PLA', swatch: '#eef0f4', rgb: [0.92, 0.93, 0.95] },
-  { id: 'terracotta', label: 'Terracotta', swatch: '#d97757', rgb: [0.85, 0.47, 0.35] },
-  { id: 'slate', label: 'Space Gray', swatch: '#64748b', rgb: [0.44, 0.49, 0.56] },
+  { id: 'terracotta', label: 'Terracotta PLA', swatch: '#d97757', rgb: [0.85, 0.47, 0.35] },
+  { id: 'slate', label: 'Space Gray PLA', swatch: '#64748b', rgb: [0.44, 0.49, 0.56] },
   { id: 'mint', label: 'Mint Resin', swatch: '#34d399', rgb: [0.34, 0.78, 0.64] },
 ];
 
@@ -38,6 +117,10 @@ function buildStudioHtml() {
 
   const matHtml = MATERIALS.map((m, idx) => (
     `<button type="button" class="m3d-mat-swatch${idx === 0 ? ' active' : ''}" data-m3d-mat="${m.id}" title="${m.label}" style="background:${m.swatch};"></button>`
+  )).join('');
+
+  const lookHtml = STUDIO_LOOKS.map((l, idx) => (
+    `<button type="button" class="m3d-look-btn${idx === 0 ? ' active' : ''}" data-m3d-look="${l.id}" title="${l.label} studio lighting"><span class="m3d-look-dot" style="background:${l.dot};"></span>${l.label}</button>`
   )).join('');
 
   return `
@@ -79,11 +162,18 @@ function buildStudioHtml() {
     <div class="m3d-span-bar">
       <div class="m3d-slider-head">
         <label for="m3d-span-slider">Selected Map Area</label>
-        <strong id="m3d-span-val" class="tabular">900 m × 900 m</strong>
+        <div class="m3d-span-chips" aria-label="Quick city block sizes">
+          <button type="button" class="m3d-span-chip" data-m3d-span="250">250 m</button>
+          <button type="button" class="m3d-span-chip" data-m3d-span="400">400 m</button>
+          <button type="button" class="m3d-span-chip active" data-m3d-span="600">600 m</button>
+          <button type="button" class="m3d-span-chip" data-m3d-span="1000">1 km</button>
+          <button type="button" class="m3d-span-chip" data-m3d-span="1600">1.6 km</button>
+        </div>
+        <strong id="m3d-span-val" class="tabular">600 m × 600 m</strong>
       </div>
-      <input id="m3d-span-slider" class="range" type="range" min="300" max="16000" step="100" value="900" />
+      <input id="m3d-span-slider" class="range" type="range" min="200" max="16000" step="50" value="600" />
       <div class="m3d-span-foot">
-        <span id="m3d-layer-hint" class="m3d-hint">≤ 3.6 km includes exact 3D buildings + full streets + water. Wider areas focus on terrain + water + highways.</span>
+        <span id="m3d-layer-hint" class="m3d-hint">≤ 3.6 km includes pitched 3D buildings, parks, streets &amp; water. Wider areas focus on terrain + water + highways.</span>
         <button type="button" id="m3d-generate-btn" class="btn btn-primary btn-sm">Generate 3D Model</button>
       </div>
     </div>
@@ -126,6 +216,11 @@ function buildStudioHtml() {
           <button type="button" id="m3d-reset-cam" class="m3d-mini-btn" title="Reset 3D camera">↺</button>
         </div>
       </div>
+      <div id="m3d-diorama-caption" class="m3d-diorama-caption hidden">
+        <strong id="m3d-caption-title">Munich Old Town</strong>
+        <span id="m3d-caption-coords" class="tabular">48.1372° N, 11.5756° E</span>
+      </div>
+      <div id="m3d-look-bar" class="m3d-look-bar hidden" role="group" aria-label="Studio lighting look">${lookHtml}</div>
       <div id="m3d-gl-hint" class="m3d-gl-hint hidden">Drag to orbit · Scroll to zoom</div>
     </div>
 
@@ -192,6 +287,7 @@ function buildStudioHtml() {
       <div class="m3d-options-bar">
         <div class="m3d-chip-toggles">
           <label class="m3d-pill-toggle"><input id="m3d-opt-buildings" type="checkbox" checked /><span>3D Buildings</span></label>
+          <label class="m3d-pill-toggle"><input id="m3d-opt-trees" type="checkbox" checked /><span>Trees</span></label>
           <label class="m3d-pill-toggle"><input id="m3d-opt-water" type="checkbox" checked /><span>Carve Water</span></label>
           <label class="m3d-pill-toggle"><input id="m3d-opt-frame" type="checkbox" /><span>Museum Border</span></label>
         </div>
@@ -219,9 +315,11 @@ function buildStudioHtml() {
     <div class="m3d-export-bar">
       <div class="m3d-export-primary">
         <button type="button" id="m3d-dl-stl" class="btn btn-primary" disabled>Download .STL</button>
-        <button type="button" id="m3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Download aligned per-layer STLs (Terrain, Buildings, Water, Roads) in one ZIP for Bambu AMS / Prusa MMU multi-color printing">🎨 Multi-Color .ZIP</button>
+        <button type="button" id="m3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Download aligned per-layer STLs (Terrain, Buildings, Water, Roads, Trees) in one ZIP for Bambu AMS / Prusa MMU multi-color printing">🎨 Multi-Color .ZIP</button>
+        <button type="button" id="m3d-dl-glb" class="btn btn-secondary btn-sm" disabled title="Download full-color glTF 2.0 Binary .GLB for Blender, Bambu Studio &amp; 3D viewers">Download .GLB</button>
       </div>
       <div class="m3d-export-secondary">
+        <button type="button" id="m3d-dl-render" class="btn btn-ghost btn-sm" disabled title="Save high-resolution studio render card with city name &amp; coordinates">🖼 Save Render .PNG</button>
         <button type="button" id="m3d-dl-obj" class="btn btn-ghost btn-sm" disabled>.OBJ</button>
         <button type="button" id="m3d-dl-png" class="btn btn-ghost btn-sm" disabled>Heightmap .PNG</button>
       </div>
@@ -237,28 +335,32 @@ function buildStudioHtml() {
 // =========================================================================
 // Pure WebGL 1.0 Shaded 3D Orbit Viewer (with Canvas2D fallback for software/CI)
 // =========================================================================
-function createOrbitViewer(canvas) {
+function createOrbitViewer(canvas, stageEl) {
   let gl = null;
   try {
-    gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: false })
-      || canvas.getContext('experimental-webgl', { antialias: true });
+    gl = canvas.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true })
+      || canvas.getContext('experimental-webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true });
   } catch {
     gl = null;
   }
 
-  let yaw = -0.62;
-  let pitch = 0.72;
-  let distScale = 1.65;
+  let yaw = -0.68;
+  let pitch = 0.68;
+  let distScale = 1.62;
   let materialId = 'topo';
+  let lookId = 'sunset';
   let currentMesh = null;
 
   // WebGL resources
   let prog = null;
+  let shadowProg = null;
   let posBuf = null;
   let normBuf = null;
   let colBuf = null;
+  let shadowBuf = null;
   let vertCount = 0;
   let locs = {};
+  let sLocs = {};
 
   if (gl) {
     const vsSrc = `
@@ -269,9 +371,11 @@ function createOrbitViewer(canvas) {
       uniform mat3 uNormMat;
       varying vec3 vNorm;
       varying vec3 vCol;
+      varying vec3 vWorldPos;
       void main() {
         vNorm = normalize(uNormMat * aNorm);
         vCol = aCol;
+        vWorldPos = aPos;
         gl_Position = uMvp * vec4(aPos, 1.0);
       }
     `;
@@ -279,18 +383,64 @@ function createOrbitViewer(canvas) {
       precision mediump float;
       varying vec3 vNorm;
       varying vec3 vCol;
+      varying vec3 vWorldPos;
       uniform vec3 uFlatColor;
       uniform float uUseVertexColor;
+      uniform vec3 uKeyDir;
+      uniform vec3 uKeyCol;
+      uniform vec3 uAmbCol;
+      uniform vec3 uRimCol;
+      uniform float uLookMode;
+      uniform float uMaxH;
       void main() {
         vec3 n = normalize(vNorm);
         vec3 base = mix(uFlatColor, vCol, uUseVertexColor);
-        vec3 keyDir = normalize(vec3(0.55, 0.72, 0.85));
-        vec3 rimDir = normalize(vec3(-0.65, -0.40, 0.55));
-        float diff = max(dot(n, keyDir), 0.0);
-        float rim = max(dot(n, rimDir), 0.0) * 0.28;
-        float hemi = 0.24 + 0.16 * clamp(n.z * 0.5 + 0.5, 0.0, 1.0);
-        vec3 lit = base * (hemi + diff * 0.74 + rim);
+        float hFrac = clamp(vWorldPos.z / max(uMaxH, 1.0), 0.0, 1.0);
+
+        if (uLookMode > 0.5 && uLookMode < 1.5) {
+          float snowAmt = smoothstep(0.45, 0.88, n.z) * 0.72;
+          base = mix(base, vec3(0.95, 0.97, 1.0), snowAmt);
+        } else if (uLookMode > 2.5) {
+          float lum = dot(base, vec3(0.299, 0.587, 0.114));
+          base = mix(vec3(0.14, 0.42, 0.82), vec3(0.86, 0.95, 1.0), clamp(lum * 0.65 + hFrac * 0.42, 0.0, 1.0));
+        }
+
+        vec3 kDir = normalize(uKeyDir);
+        vec3 rDir = normalize(vec3(-kDir.x, -kDir.y, 0.55));
+        float diff = max(dot(n, kDir), 0.0);
+        float rim = max(dot(n, rDir), 0.0) * 0.30;
+        float ao = 0.78 + 0.22 * smoothstep(0.0, 0.35, hFrac);
+        float hemi = 0.55 + 0.45 * clamp(n.z * 0.5 + 0.5, 0.0, 1.0);
+
+        vec3 lit = base * (uAmbCol * hemi * ao + uKeyCol * diff * 0.84 + uRimCol * rim);
+        if (uLookMode > 1.5 && uLookMode < 2.5) {
+          float isWall = (1.0 - abs(n.z)) * smoothstep(0.14, 0.65, hFrac);
+          lit += vec3(0.28, 0.17, 0.06) * isWall;
+        }
         gl_FragColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
+      }
+    `;
+    const sVsSrc = `
+      attribute vec3 aPos;
+      attribute vec2 aUv;
+      uniform mat4 uMvp;
+      varying vec2 vUv;
+      void main() {
+        vUv = aUv;
+        gl_Position = uMvp * vec4(aPos, 1.0);
+      }
+    `;
+    const sFsSrc = `
+      precision mediump float;
+      varying vec2 vUv;
+      uniform vec3 uShadowCol;
+      void main() {
+        vec2 p = abs(vUv * 2.0 - 1.0);
+        float edge = max(p.x, p.y);
+        float rad = length(p);
+        float d = mix(edge, rad, 0.35);
+        float alpha = (1.0 - smoothstep(0.54, 1.0, d)) * 0.30;
+        gl_FragColor = vec4(uShadowCol, alpha);
       }
     `;
     const compile = (type, src) => {
@@ -301,6 +451,8 @@ function createOrbitViewer(canvas) {
     };
     const vs = compile(gl.VERTEX_SHADER, vsSrc);
     const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+    const svs = compile(gl.VERTEX_SHADER, sVsSrc);
+    const sfs = compile(gl.FRAGMENT_SHADER, sFsSrc);
     if (vs && fs) {
       prog = gl.createProgram();
       gl.attachShader(prog, vs);
@@ -318,12 +470,35 @@ function createOrbitViewer(canvas) {
           uNormMat: gl.getUniformLocation(prog, 'uNormMat'),
           uFlatColor: gl.getUniformLocation(prog, 'uFlatColor'),
           uUseVertexColor: gl.getUniformLocation(prog, 'uUseVertexColor'),
+          uKeyDir: gl.getUniformLocation(prog, 'uKeyDir'),
+          uKeyCol: gl.getUniformLocation(prog, 'uKeyCol'),
+          uAmbCol: gl.getUniformLocation(prog, 'uAmbCol'),
+          uRimCol: gl.getUniformLocation(prog, 'uRimCol'),
+          uLookMode: gl.getUniformLocation(prog, 'uLookMode'),
+          uMaxH: gl.getUniformLocation(prog, 'uMaxH'),
         };
       } else {
         gl = null;
       }
     } else {
       gl = null;
+    }
+    if (gl && svs && sfs) {
+      shadowProg = gl.createProgram();
+      gl.attachShader(shadowProg, svs);
+      gl.attachShader(shadowProg, sfs);
+      gl.linkProgram(shadowProg);
+      if (gl.getProgramParameter(shadowProg, gl.LINK_STATUS)) {
+        shadowBuf = gl.createBuffer();
+        sLocs = {
+          aPos: gl.getAttribLocation(shadowProg, 'aPos'),
+          aUv: gl.getAttribLocation(shadowProg, 'aUv'),
+          uMvp: gl.getUniformLocation(shadowProg, 'uMvp'),
+          uShadowCol: gl.getUniformLocation(shadowProg, 'uShadowCol'),
+        };
+      } else {
+        shadowProg = null;
+      }
     }
   }
 
@@ -437,8 +612,25 @@ function createOrbitViewer(canvas) {
     }
   }
 
+  function getLook() {
+    return STUDIO_LOOKS.find((l) => l.id === lookId) || STUDIO_LOOKS[0];
+  }
+
+  function applyStageBackdrop() {
+    if (!stageEl) return;
+    const look = getLook();
+    if (currentMesh) {
+      stageEl.style.background = look.bgCss;
+      stageEl.style.setProperty('--m3d-cap-fg', look.textCol);
+      stageEl.style.setProperty('--m3d-cap-sub', look.subCol);
+    } else {
+      stageEl.style.background = '';
+    }
+  }
+
   function render() {
     if (!currentMesh) return;
+    applyStageBackdrop();
     if (!gl || !prog) {
       renderFallback2d();
       return;
@@ -447,18 +639,15 @@ function createOrbitViewer(canvas) {
     const H = canvas.height;
     if (W < 4 || H < 4) return;
 
-    const dark = isDarkTheme();
+    const look = getLook();
     gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.BACK);
-    if (dark) gl.clearColor(0.055, 0.062, 0.088, 1);
-    else gl.clearColor(0.925, 0.942, 0.968, 1);
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     const s = currentMesh.stats.widthMm;
     const h = currentMesh.stats.heightMm;
-    const target = [s * 0.5, s * 0.5, h * 0.35];
+    const target = [s * 0.5, s * 0.5, h * 0.32];
     const radius = s * distScale;
     const eye = [
       target[0] + radius * Math.cos(pitch) * Math.sin(yaw),
@@ -466,13 +655,57 @@ function createOrbitViewer(canvas) {
       target[2] + radius * Math.sin(pitch),
     ];
 
-    const proj = perspective(38 * Math.PI / 180, W / H, s * 0.05, s * 14);
+    const proj = perspective(36 * Math.PI / 180, W / H, s * 0.05, s * 14);
     const view = lookAt(eye, target, [0, 0, 1]);
     const mvp = mul4(proj, view);
 
+    // 1. Soft directional tabletop shadow plane beneath the plinth (z = -0.15)
+    if (shadowProg && shadowBuf) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.CULL_FACE);
+      gl.depthMask(false);
+      const pad = s * 0.34;
+      const sxOff = -look.keyDir[0] * s * 0.14;
+      const syOff = -look.keyDir[1] * s * 0.14;
+      const x0 = -pad + sxOff, x1 = s + pad + sxOff;
+      const y0 = -pad + syOff, y1 = s + pad + syOff;
+      const sz = -0.15;
+      const quad = new Float32Array([
+        x0, y0, sz, 0, 0,
+        x1, y0, sz, 1, 0,
+        x1, y1, sz, 1, 1,
+        x0, y0, sz, 0, 0,
+        x1, y1, sz, 1, 1,
+        x0, y1, sz, 0, 1,
+      ]);
+      gl.useProgram(shadowProg);
+      gl.uniformMatrix4fv(sLocs.uMvp, false, mvp);
+      gl.uniform3fv(sLocs.uShadowCol, new Float32Array(look.shadowCol));
+      gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, quad, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(sLocs.aPos);
+      gl.vertexAttribPointer(sLocs.aPos, 3, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(sLocs.aUv);
+      gl.vertexAttribPointer(sLocs.aUv, 2, gl.FLOAT, false, 20, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.disableVertexAttribArray(sLocs.aUv);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+
+    // 2. Main watertight diorama mesh
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
     gl.useProgram(prog);
     gl.uniformMatrix4fv(locs.uMvp, false, mvp);
     gl.uniformMatrix3fv(locs.uNormMat, false, new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]));
+    gl.uniform3fv(locs.uKeyDir, new Float32Array(look.keyDir));
+    gl.uniform3fv(locs.uKeyCol, new Float32Array(look.keyCol));
+    gl.uniform3fv(locs.uAmbCol, new Float32Array(look.ambCol));
+    gl.uniform3fv(locs.uRimCol, new Float32Array(look.rimCol));
+    gl.uniform1f(locs.uLookMode, look.mode);
+    gl.uniform1f(locs.uMaxH, Math.max(h, 4));
 
     const mat = MATERIALS.find((m) => m.id === materialId) || MATERIALS[0];
     if (mat.rgb) {
@@ -526,12 +759,49 @@ function createOrbitViewer(canvas) {
     render();
   }, { passive: false });
 
+  function exportPosterPng(title, coords) {
+    render();
+    const outW = Math.max(1400, canvas.width);
+    const outH = Math.round(outW * (canvas.height / Math.max(1, canvas.width)));
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = outH;
+    const g = out.getContext('2d');
+    const look = getLook();
+
+    const bg = g.createRadialGradient(outW * 0.4, outH * 0.34, outW * 0.05, outW * 0.5, outH * 0.5, outW * 0.72);
+    const c = look.clear;
+    const rgb = (mul) => `rgb(${Math.round(clamp(c[0] * mul, 0, 1) * 255)},${Math.round(clamp(c[1] * mul, 0, 1) * 255)},${Math.round(clamp(c[2] * mul, 0, 1) * 255)})`;
+    bg.addColorStop(0, rgb(1.06));
+    bg.addColorStop(0.65, rgb(0.98));
+    bg.addColorStop(1, rgb(0.90));
+    g.fillStyle = bg;
+    g.fillRect(0, 0, outW, outH);
+
+    g.drawImage(canvas, 0, 0, outW, outH);
+
+    const padX = Math.round(outW * 0.045);
+    const padY = Math.round(outH * 0.055);
+    g.fillStyle = look.textCol;
+    g.font = `800 ${Math.round(outW * 0.042)}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
+    g.textBaseline = 'bottom';
+    g.fillText(title || 'City in 3D', padX, outH - padY - Math.round(outW * 0.024));
+
+    g.fillStyle = look.subCol;
+    g.font = `500 ${Math.round(outW * 0.015)}px ui-monospace, "SF Mono", Consolas, monospace`;
+    g.fillText(`${coords}  ·  sac-norad.net`, padX, outH - padY);
+
+    return new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+  }
+
   return {
     setMesh,
     resize,
     render,
+    exportPosterPng,
     setMaterial(id) { materialId = id; render(); },
-    resetCamera() { yaw = -0.62; pitch = 0.72; distScale = 1.65; render(); },
+    setLook(id) { lookId = id; render(); },
+    resetCamera() { yaw = -0.68; pitch = 0.68; distScale = 1.62; render(); },
   };
 }
 
@@ -547,8 +817,9 @@ export function initMap3dStudio() {
   const mapStage = document.getElementById('m3d-map-stage');
   const mapCanvas = document.getElementById('m3d-map-canvas');
   const mctx = mapCanvas.getContext('2d');
+  const glStage = document.getElementById('m3d-gl-stage');
   const glCanvas = document.getElementById('m3d-gl-canvas');
-  const viewer = createOrbitViewer(glCanvas);
+  const viewer = createOrbitViewer(glCanvas, glStage);
 
   const searchInput = document.getElementById('m3d-search-input');
   const searchBtn = document.getElementById('m3d-search-btn');
@@ -562,6 +833,10 @@ export function initMap3dStudio() {
   const emptyEl = document.getElementById('m3d-empty');
   const glTopEl = document.getElementById('m3d-gl-top');
   const glHintEl = document.getElementById('m3d-gl-hint');
+  const lookBarEl = document.getElementById('m3d-look-bar');
+  const captionEl = document.getElementById('m3d-diorama-caption');
+  const captionTitle = document.getElementById('m3d-caption-title');
+  const captionCoords = document.getElementById('m3d-caption-coords');
   const loaderEl = document.getElementById('m3d-loader');
   const loaderMsg = document.getElementById('m3d-loader-msg');
 
@@ -576,8 +851,14 @@ export function initMap3dStudio() {
     if (emptyEl) emptyEl.classList.toggle('hidden', ready || state.busy);
     if (glTopEl) glTopEl.classList.toggle('hidden', !ready);
     if (glHintEl) glHintEl.classList.toggle('hidden', !ready);
+    if (lookBarEl) lookBarEl.classList.toggle('hidden', !ready);
+    if (captionEl) captionEl.classList.toggle('hidden', !ready);
+    if (ready && captionTitle) captionTitle.textContent = state.placeLabel || 'City in 3D';
+    if (ready && captionCoords) captionCoords.textContent = coordsPill?.textContent || '';
     dlStlBtn.disabled = !ready;
     dlAmsBtn.disabled = !ready;
+    dlGlbBtn.disabled = !ready;
+    dlRenderBtn.disabled = !ready;
     dlObjBtn.disabled = !ready;
     dlPngBtn.disabled = !ready;
   }
@@ -592,6 +873,7 @@ export function initMap3dStudio() {
   const bldgScaleVal = document.getElementById('m3d-bldg-scale-val');
 
   const optBuildings = document.getElementById('m3d-opt-buildings');
+  const optTrees = document.getElementById('m3d-opt-trees');
   const optWater = document.getElementById('m3d-opt-water');
   const optFrame = document.getElementById('m3d-opt-frame');
   const roadModeSel = document.getElementById('m3d-road-mode');
@@ -604,6 +886,8 @@ export function initMap3dStudio() {
 
   const dlStlBtn = document.getElementById('m3d-dl-stl');
   const dlAmsBtn = document.getElementById('m3d-dl-ams');
+  const dlGlbBtn = document.getElementById('m3d-dl-glb');
+  const dlRenderBtn = document.getElementById('m3d-dl-render');
   const dlObjBtn = document.getElementById('m3d-dl-obj');
   const dlPngBtn = document.getElementById('m3d-dl-png');
 
@@ -928,6 +1212,18 @@ export function initMap3dStudio() {
     });
   });
 
+  // Quick city-block area buttons (250 m -> 1.6 km)
+  host.querySelectorAll('[data-m3d-span]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = Number(btn.dataset.m3dSpan) || 600;
+      spanSlider.value = String(m);
+      state.spanMeters = m;
+      host.querySelectorAll('[data-m3d-span]').forEach((b) => b.classList.toggle('active', b === btn));
+      updateSelectionReadout();
+      drawSlippyMap();
+    });
+  });
+
   // Rebuild 3D mesh instantaneously from current rawData + sliders (zero network calls!)
   function rebuildMeshFromCurrentData() {
     if (!state.rawData) return;
@@ -938,6 +1234,7 @@ export function initMap3dStudio() {
       terrainExag: Number(terrainExagIn.value) || 1.6,
       buildingScale: Number(bldgScaleIn.value) || 1.3,
       includeBuildings: optBuildings.checked,
+      includeTrees: Boolean(optTrees?.checked),
       roadMode: roadModeSel.value,
       includeWater: optWater.checked,
       museumFrame: optFrame.checked,
@@ -954,7 +1251,9 @@ export function initMap3dStudio() {
     statSize.textContent = `${st.widthMm} × ${st.depthMm} × ${st.heightMm} mm`;
     statTris.textContent = `${st.triangles.toLocaleString()} (${formatBytes(st.stlBytes)})`;
     statPla.textContent = `~${st.estGramsPla} g`;
-    statFeat.textContent = `${st.buildingCount} bldgs · ${st.roadCount} roads`;
+    statFeat.textContent = st.treeCount
+      ? `${st.buildingCount} bldgs · ${st.treeCount} trees`
+      : `${st.buildingCount} bldgs · ${st.roadCount} roads`;
     syncHasModelUi();
   }
 
@@ -1087,8 +1386,16 @@ export function initMap3dStudio() {
   bindSlider(terrainExagIn, terrainExagVal, (v) => `${Number(v).toFixed(1)}×`);
   bindSlider(bldgScaleIn, bldgScaleVal, (v) => `${Number(v).toFixed(1)}×`);
 
-  [optBuildings, optWater, optFrame, roadModeSel].forEach((el) => {
-    el.addEventListener('change', rebuildMeshFromCurrentData);
+  [optBuildings, optTrees, optWater, optFrame, roadModeSel].forEach((el) => {
+    el?.addEventListener('change', rebuildMeshFromCurrentData);
+  });
+
+  // Studio Lighting Looks (Sunset, Day, Snow, Night, Blueprint)
+  host.querySelectorAll('[data-m3d-look]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      host.querySelectorAll('[data-m3d-look]').forEach((b) => b.classList.toggle('active', b === btn));
+      viewer.setLook(btn.dataset.m3dLook);
+    });
   });
 
   // Preview filament swatches & camera reset
@@ -1100,7 +1407,7 @@ export function initMap3dStudio() {
   });
   document.getElementById('m3d-reset-cam').addEventListener('click', () => viewer.resetCamera());
 
-  // Export Downloads (.STL, .OBJ, Heightmap .PNG)
+  // Export Downloads (.STL, Multi-Color .ZIP, .GLB, Studio Render .PNG, .OBJ, Heightmap .PNG)
   const slugName = () => (state.placeLabel || 'map').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'map';
 
   dlStlBtn.addEventListener('click', () => {
@@ -1109,6 +1416,24 @@ export function initMap3dStudio() {
     downloadBlob(blob, `sac-norad-3d-${slugName()}-${state.shape}.stl`);
     showToast(`Downloaded watertight .STL (${formatBytes(blob.size)})`);
     trackEvent('map3d_export_stl', { shape: state.shape, tris: state.mesh.stats.triangles });
+  });
+
+  dlGlbBtn.addEventListener('click', () => {
+    if (!state.mesh) return;
+    const blob = exportBinaryGlb(state.mesh, `sac_norad_${slugName()}`);
+    downloadBlob(blob, `sac-norad-3d-${slugName()}-${state.shape}.glb`);
+    showToast(`Downloaded full-color .GLB (${formatBytes(blob.size)})`);
+    trackEvent('map3d_export_glb', { shape: state.shape });
+  });
+
+  dlRenderBtn.addEventListener('click', async () => {
+    if (!state.mesh) return;
+    const blob = await viewer.exportPosterPng(state.placeLabel, coordsPill?.textContent || '');
+    if (blob) {
+      downloadBlob(blob, `sac-norad-3d-render-${slugName()}.png`);
+      showToast('Saved high-res studio diorama render .PNG');
+      trackEvent('map3d_export_render');
+    }
   });
 
   dlAmsBtn.addEventListener('click', async () => {
