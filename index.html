@@ -47,7 +47,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./css/styles.css?v=124" />
+  <link rel="stylesheet" href="./css/styles.css?v=125" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -105,7 +105,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=124"></script>
+  <script type="module" src="./js/app.js?v=125"></script>
 </head>
 <body>
   <!-- Optical Edge-Lensing SVG Filter (Activated only in Liquid Glass modes) -->
@@ -259,6 +259,13 @@
         <button type="button" class="privacy-pill" id="privacy-pill" aria-label="View local privacy and offline proof" title="Verify zero uploads & offline status">
           <span class="privacy-dot"></span>
           <span class="privacy-label" id="privacy-label">100% Local</span>
+        </button>
+        <button type="button" class="icon-btn sn-clip-nav-btn" id="clipboard-toggle-btn" aria-label="Universal Clipboard (Ctrl+Shift+V)" aria-expanded="false" title="Universal Clipboard — Shared across studios & devices (Ctrl+Shift+V)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="2" width="6" height="4" rx="1"/>
+            <path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/>
+          </svg>
+          <span id="clipboard-nav-badge" class="sn-clip-nav-badge hidden">0</span>
         </button>
         <div class="surface-switcher" id="surface-switcher">
           <button type="button" class="icon-btn surface-toggle" id="surface-toggle" aria-label="Surface style options" aria-expanded="false" aria-haspopup="true" title="Surface style (Classic, Frosted, Liquid Glass)">
@@ -3580,6 +3587,7 @@ Upload local photos via \textbf{↑ Up} and include them with \verb|\includegrap
               <button type="button" id="dev-play-reset" class="btn btn-ghost btn-sm" title="Reset starter template">Reset</button>
               <button type="button" id="dev-play-dl" class="btn btn-secondary btn-sm">Download .html</button>
               <button type="button" id="dev-play-pdf" class="btn btn-secondary btn-sm">HTML → Print PDF</button>
+              <button type="button" id="dev-play-handoff" class="btn btn-secondary btn-sm" title="Continue Playground session on another device (QR / Private Link)">📱 Handoff</button>
               <button type="button" id="dev-play-fs" class="btn btn-secondary btn-sm" aria-pressed="false" title="Toggle Fullscreen IDE (Esc to exit)">⛶ Fullscreen</button>
             </div>
           </div>

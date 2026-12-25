@@ -188,7 +188,7 @@ export async function openDeviceHandoff({ kind, label, routeHash, payload, note 
   const shareBtn = modal.querySelector('#sn-handoff-share');
   const syncBtn = modal.querySelector('#sn-sync-waitlist-btn');
 
-  titleEl.textContent = `Continue ${label} on Phone`;
+  titleEl.textContent = `Continue ${label} on Another Device`;
   metaEl.textContent = 'Compressing locally…';
   warnEl.classList.toggle('hidden', !note);
   warnEl.textContent = note;
@@ -288,8 +288,8 @@ export async function openDeviceHandoff({ kind, label, routeHash, payload, note 
   trackEvent('device_handoff_create', { kind, qr: qrRendered }, { queueOffline: true });
 }
 
-export async function checkIncomingDeviceHandoff(navigate) {
-  const rawHash = window.location.hash || '';
+export async function checkIncomingDeviceHandoff(navigate, explicitHash = null) {
+  const rawHash = explicitHash ?? (window.location.hash || '');
   const qIdx = rawHash.indexOf('?sn=');
   if (qIdx < 0) return false;
 
@@ -304,6 +304,7 @@ export async function checkIncomingDeviceHandoff(navigate) {
       if (payload.t === 'latex') navigate('data-studio', false, 'latex');
       else if (payload.t === 'md') navigate('data-studio', false, 'md');
       else if (payload.t === 'wb') navigate('whiteboard', false);
+      else if (payload.t === 'play') navigate('dev-studio', false, 'play');
     }
     // Strip the payload from the URL bar cleanly so future reloads don't overwrite edits
     if (cleanHash && window.location.hash !== cleanHash) {

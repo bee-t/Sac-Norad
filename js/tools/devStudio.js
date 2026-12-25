@@ -1,7 +1,7 @@
 import { formatBytes, showToast, bindDropzone, trackEvent } from '../utils.js';
 import { initDevStudioExtra } from './devStudioExtra.js';
 import { initDevStudioPro } from './devStudioPro.js';
-import { initDevStudioAssets } from './devStudioAssets.js?v=124';
+import { initDevStudioAssets } from './devStudioAssets.js?v=125';
 import { initDesignCssPro } from './designCssPro.js';
 import { initTextSocialPro } from './textSocialPro.js';
 

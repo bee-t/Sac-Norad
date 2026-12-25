@@ -1,4 +1,5 @@
 import { downloadBlob, ensureJsZip, normalizeImageFile, showToast, trackEvent } from '../utils.js';
+import { openDeviceHandoff } from '../deviceHandoff.js?v=125';
 import {
   PLAYGROUND_LANGUAGES,
   getLangConfig,
@@ -83,6 +84,7 @@ export function initDevStudioAssets() {
   const playSuggestBtn = document.getElementById('dev-play-suggest');
   const playFormatBtn = document.getElementById('dev-play-format');
   const playWrapBtn = document.getElementById('dev-play-wrap');
+  const playHandoffBtn = document.getElementById('dev-play-handoff');
   const playFsBtn = document.getElementById('dev-play-fs');
   const playWebEditors = document.getElementById('dev-play-web-editors');
   const playSingleWrap = document.getElementById('dev-play-single-wrap');
@@ -318,6 +320,7 @@ export function initDevStudioAssets() {
     updateDownloadButtonLabel();
     renderFileTabs();
     syncMonacoToActiveFile();
+    scheduleSaveSession();
     monacoCtl?.editor?.focus();
     trackEvent('dev_play_add_file', { lang: activeLang });
     return true;
@@ -346,6 +349,7 @@ export function initDevStudioAssets() {
     inlineEditorMode = null;
     renderFileTabs();
     syncMonacoToActiveFile();
+    scheduleSaveSession();
     monacoCtl?.disposeModel(oldModelPath);
     return true;
   }
@@ -363,6 +367,7 @@ export function initDevStudioAssets() {
     updateDownloadButtonLabel();
     renderFileTabs();
     syncMonacoToActiveFile();
+    scheduleSaveSession();
     monacoCtl?.disposeModel(`${activeLang}/${removed.name}`);
   }
 
@@ -530,6 +535,7 @@ export function initDevStudioAssets() {
         filename: `${activeLang}/${tab.label}`,
         onChange: (val) => {
           setFileContent(activeFileKey, val);
+          scheduleSaveSession();
         },
         onRun: () => runPlayground(),
         onCursor: (ln, col) => {
@@ -582,6 +588,9 @@ export function initDevStudioAssets() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && playPane?.classList.contains('play-fullscreen')) {
       if (inlineEditorMode) return;
+      const handoffOpen = document.getElementById('sn-handoff-modal') && !document.getElementById('sn-handoff-modal').classList.contains('hidden');
+      const clipOpen = document.getElementById('sn-clipboard-drawer') && !document.getElementById('sn-clipboard-drawer').classList.contains('hidden');
+      if (handoffOpen || clipOpen) return;
       setPlaygroundFullscreen(false);
     }
   });
@@ -611,8 +620,8 @@ export function initDevStudioAssets() {
     });
   }
 
-  function selectLanguage(langId) {
-    saveCurrentDraft();
+  function selectLanguage(langId, opts = {}) {
+    if (!opts.skipSave) saveCurrentDraft();
     activeLang = langId;
     const cfg = getLangConfig(langId);
 
@@ -798,8 +807,182 @@ ${html}
     });
   });
 
+  const PLAY_SESSION_KEY = 'sn_playground_session_v1';
+  let saveSessionTimer = null;
+
+  function scheduleSaveSession() {
+    if (window.location.search.includes('testRun=')) return;
+    clearTimeout(saveSessionTimer);
+    saveSessionTimer = setTimeout(() => {
+      try {
+        saveCurrentDraft();
+        const draftsObj = {};
+        langDrafts.forEach((v, k) => {
+          draftsObj[k] = v;
+        });
+        const extrasObj = {};
+        langExtraFiles.forEach((list, k) => {
+          if (list && list.length) {
+            extrasObj[k] = list.map((f) => ({ name: f.name, content: f.content }));
+          }
+        });
+        const snapshot = {
+          v: 1,
+          lang: activeLang,
+          web: {
+            html: playHtml?.value || '',
+            css: playCss?.value || '',
+            js: playJs?.value || '',
+          },
+          drafts: draftsObj,
+          extras: extrasObj,
+        };
+        const raw = JSON.stringify(snapshot);
+        if (raw.length < 260000) {
+          localStorage.setItem(PLAY_SESSION_KEY, raw);
+        }
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 350);
+  }
+
+  function restoreSavedSession() {
+    if (window.location.search.includes('testRun=')) return false;
+    try {
+      const raw = localStorage.getItem(PLAY_SESSION_KEY);
+      if (!raw) return false;
+      const snap = JSON.parse(raw);
+      if (!snap || typeof snap !== 'object') return false;
+      if (snap.web) {
+        if (playHtml && typeof snap.web.html === 'string') playHtml.value = snap.web.html;
+        if (playCss && typeof snap.web.css === 'string') playCss.value = snap.web.css;
+        if (playJs && typeof snap.web.js === 'string') playJs.value = snap.web.js;
+      }
+      if (snap.drafts && typeof snap.drafts === 'object') {
+        Object.entries(snap.drafts).forEach(([k, v]) => {
+          if (v && typeof v === 'object') langDrafts.set(k, v);
+        });
+      }
+      if (snap.extras && typeof snap.extras === 'object') {
+        Object.entries(snap.extras).forEach(([k, list]) => {
+          if (Array.isArray(list)) {
+            langExtraFiles.set(
+              k,
+              list
+                .filter((f) => f && f.name)
+                .map((f) => ({ id: `f${extraFileSeq++}`, name: String(f.name), content: String(f.content || '') }))
+            );
+          }
+        });
+      }
+      if (snap.lang && PLAYGROUND_LANGUAGES.some((l) => l.id === snap.lang)) {
+        selectLanguage(snap.lang);
+        return true;
+      }
+    } catch {
+      // ignore corrupted storage
+    }
+    return false;
+  }
+
+  function buildPlaygroundHandoffPayload() {
+    saveCurrentDraft();
+    const extras = getExtraFiles(activeLang).map((f) => ({ n: f.name, c: f.content }));
+    const activeTab = getFileTabsFor(activeLang).find((t) => t.key === activeFileKey);
+    if (activeLang === 'web') {
+      return {
+        lang: 'web',
+        af: activeTab?.label || 'index.html',
+        html: playHtml?.value || '',
+        css: playCss?.value || '',
+        js: playJs?.value || '',
+        extras,
+      };
+    }
+    const cfg = getLangConfig(activeLang);
+    return {
+      lang: activeLang,
+      af: activeTab?.label || `main.${cfg.ext}`,
+      code: playCode?.value || '',
+      style: cfg.hasStyle ? (playStyle?.value || '') : '',
+      stdin: cfg.hasStdin ? (playStdin?.value || '') : '',
+      extras,
+    };
+  }
+
+  function applyPlaygroundHandoff(p) {
+    if (!p || p.t !== 'play' || !p.lang) return;
+    const langId = PLAYGROUND_LANGUAGES.some((l) => l.id === p.lang) ? p.lang : 'web';
+    const oldExtras = getExtraFiles(langId).slice();
+    const incomingExtras = Array.isArray(p.extras)
+      ? p.extras
+          .filter((f) => f && (f.n || f.name))
+          .map((f) => ({
+            id: `f${extraFileSeq++}`,
+            name: String(f.n || f.name),
+            content: String(f.c ?? f.content ?? ''),
+          }))
+      : [];
+    langExtraFiles.set(langId, incomingExtras);
+
+    if (langId === 'web') {
+      if (playHtml && typeof p.html === 'string') playHtml.value = p.html;
+      if (playCss && typeof p.css === 'string') playCss.value = p.css;
+      if (playJs && typeof p.js === 'string') playJs.value = p.js;
+    } else {
+      langDrafts.set(langId, {
+        code: typeof p.code === 'string' ? p.code : '',
+        style: typeof p.style === 'string' ? p.style : '',
+        stdin: typeof p.stdin === 'string' ? p.stdin : '',
+      });
+    }
+
+    selectLanguage(langId, { skipSave: true });
+    if (p.af) {
+      const hitTab = getFileTabsFor(langId).find((t) => t.label === p.af);
+      if (hitTab) {
+        activeFileKey = hitTab.key;
+        renderFileTabs();
+      }
+    }
+    oldExtras.forEach((f) => monacoCtl?.disposeModel(`${langId}/${f.name}`));
+    ensureMonacoMounted().then(() => syncMonacoToActiveFile());
+    scheduleSaveSession();
+    showToast(`Playground (${getLangConfig(langId).label}) restored from another device`);
+  }
+
+  playHandoffBtn?.addEventListener('click', () => {
+    const cfg = getLangConfig(activeLang);
+    openDeviceHandoff({
+      kind: 'play',
+      label: `Playground (${cfg.label})`,
+      routeHash: '#dev-studio/play',
+      payload: buildPlaygroundHandoffPayload(),
+    });
+  });
+
+  window.addEventListener('sac-norad:device-handoff', (e) => {
+    if (e.detail?.t === 'play') applyPlaygroundHandoff(e.detail);
+  });
+
+  // Receive code/text snippets sent from the Universal Clipboard drawer
+  window.addEventListener('sac-norad:send-to-playground', (e) => {
+    const text = String(e.detail?.text || '');
+    if (!text) return;
+    setFileContent(activeFileKey, text);
+    ensureMonacoMounted().then(() => {
+      syncMonacoToActiveFile();
+      monacoCtl?.editor?.focus();
+    });
+    scheduleSaveSession();
+    showToast('Loaded clip into Playground editor');
+  });
+
   renderLangPills();
-  selectLanguage('web');
+  if (!restoreSavedSession()) {
+    selectLanguage('web');
+  }
 
   if (playRunBtn) playRunBtn.addEventListener('click', runPlayground);
   if (playResetBtn) {
@@ -820,6 +1003,7 @@ ${html}
         selectLanguage(activeLang);
       }
       oldExtras.forEach((f) => monacoCtl?.disposeModel(`${activeLang}/${f.name}`));
+      scheduleSaveSession();
       showToast('Starter template restored');
     });
   }

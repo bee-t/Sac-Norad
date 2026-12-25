@@ -2,7 +2,8 @@ import { showToast, trackEvent, flushPendingEvents, preloadForRoute } from './ut
 import { initI18n, getLocalizedTitle, t } from './i18n.js?v=118';
 import { initStudioRail } from './studioRail.js';
 import { registerRouter } from './handoff.js';
-import { checkIncomingDeviceHandoff } from './deviceHandoff.js';
+import { checkIncomingDeviceHandoff } from './deviceHandoff.js?v=125';
+import { initUniversalClipboard } from './universalClipboard.js?v=125';
 import { initSpotlightAndUniversalDrop } from './spotlight.js';
 import { initCustomSelects } from './customSelect.js';
 import {
@@ -19,7 +20,7 @@ import { initCompressStudio } from './tools/compressStudio.js';
 import { initRedactStudio } from './tools/redactStudio.js';
 import { initFileVault } from './tools/fileVault.js';
 import { initDataStudio } from './tools/dataStudio.js';
-import { initDevStudio } from './tools/devStudio.js?v=124';
+import { initDevStudio } from './tools/devStudio.js?v=125';
 import { initWhiteboardStudio } from './tools/whiteboardStudio.js';
 import { initMap3dStudio } from './tools/map3dStudio.js';
 import { initPdfReader } from './tools/pdfReader.js';
@@ -156,14 +157,16 @@ function initRouting() {
   });
 
   window.addEventListener('hashchange', () => {
-    const { route, subTab } = parseRouteHash(window.location.hash);
+    const rawHash = window.location.hash;
+    const { route, subTab } = parseRouteHash(rawHash);
     navigate(route, false, subTab);
-    checkIncomingDeviceHandoff(navigate);
+    checkIncomingDeviceHandoff(navigate, rawHash);
   });
 
-  const { route: initialRoute, subTab: initialSub } = parseRouteHash(window.location.hash);
+  const initialRawHash = window.location.hash;
+  const { route: initialRoute, subTab: initialSub } = parseRouteHash(initialRawHash);
   navigate(initialRoute, false, initialSub);
-  checkIncomingDeviceHandoff(navigate);
+  checkIncomingDeviceHandoff(navigate, initialRawHash);
 }
 
 function initPlatformShortcuts() {
@@ -681,6 +684,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initInvoiceStudio();
   initScreenRecorder();
   initSpotlightAndUniversalDrop(navigate);
+  initUniversalClipboard(navigate);
   initUxEnhancements(navigate);
   initRouting();
   initCustomSelects();
