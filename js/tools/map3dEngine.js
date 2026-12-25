@@ -820,28 +820,61 @@ function buildSurfaceFeatureMasks(gridSize, spanMeters, osm, { includeRoads, inc
   }
 
   if (includeRoads && osm.roads?.length) {
+    // 3x supersampled road rasterization + smooth 3x3 bevel filter for silky engraved channels
+    const ss = 3;
+    const sw = gridSize * ss;
     const rc = document.createElement('canvas');
-    rc.width = gridSize;
-    rc.height = gridSize;
+    rc.width = sw;
+    rc.height = sw;
     const rg = rc.getContext('2d', { willReadFrequently: true });
     rg.fillStyle = '#000';
-    rg.fillRect(0, 0, gridSize, gridSize);
+    rg.fillRect(0, 0, sw, sw);
     rg.strokeStyle = '#fff';
     rg.lineCap = 'round';
     rg.lineJoin = 'round';
 
     for (const road of osm.roads) {
       if (road.pts.length < 2) continue;
-      rg.lineWidth = Math.max(1.25, Math.min(5.5, road.widthM * pxPerMeter));
+      const wPx = clamp(road.widthM * pxPerMeter, 1.35, 7.5) * ss;
+      rg.lineWidth = wPx;
       rg.beginPath();
-      rg.moveTo(road.pts[0][0] * (gridSize - 1), road.pts[0][1] * (gridSize - 1));
+      rg.moveTo(road.pts[0][0] * (sw - 1), road.pts[0][1] * (sw - 1));
       for (let i = 1; i < road.pts.length; i++) {
-        rg.lineTo(road.pts[i][0] * (gridSize - 1), road.pts[i][1] * (gridSize - 1));
+        rg.lineTo(road.pts[i][0] * (sw - 1), road.pts[i][1] * (sw - 1));
       }
       rg.stroke();
     }
-    const rData = rg.getImageData(0, 0, gridSize, gridSize).data;
-    for (let i = 0; i < gridSize * gridSize; i++) roadMask[i] = rData[i * 4];
+    const rData = rg.getImageData(0, 0, sw, sw).data;
+    const tmp = new Float32Array(gridSize * gridSize);
+    for (let y = 0; y < gridSize; y++) {
+      for (let x = 0; x < gridSize; x++) {
+        let sum = 0;
+        for (let dy = 0; dy < ss; dy++) {
+          const rowOff = (y * ss + dy) * sw;
+          for (let dx = 0; dx < ss; dx++) {
+            sum += rData[(rowOff + x * ss + dx) * 4];
+          }
+        }
+        tmp[y * gridSize + x] = sum / (ss * ss);
+      }
+    }
+    // Gentle 3x3 Gaussian bevel kernel eliminates diagonal staircase jaggies on engraved grooves
+    for (let y = 0; y < gridSize; y++) {
+      for (let x = 0; x < gridSize; x++) {
+        let acc = 0, wSum = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = clamp(y + dy, 0, gridSize - 1);
+          const wy = dy === 0 ? 2 : 1;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = clamp(x + dx, 0, gridSize - 1);
+            const wt = wy * (dx === 0 ? 2 : 1);
+            acc += tmp[yy * gridSize + xx] * wt;
+            wSum += wt;
+          }
+        }
+        roadMask[y * gridSize + x] = Math.round(acc / wSum);
+      }
+    }
   }
 
   return { roadMask, waterMask, parkMask };
@@ -868,12 +901,13 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
   const mmPerMeter = printSizeMm / spanMeters;
 
   const { roadMask, waterMask, parkMask } = buildSurfaceFeatureMasks(N, spanMeters, osm, {
-    includeRoads: roadMode !== 'off',
+    includeRoads: roadMode === 'engraved',
     includeWater,
   });
 
   // Compute physical Z height (in mm) for every grid vertex
   const zGrid = new Float32Array(N * N);
+  const zBaseTerrain = new Float32Array(N * N); // uncarved terrain height for crisp vector road placement
   const minElev = terrain.minElev;
   const maxElev = terrain.maxElev;
   const elevSpan = Math.max(0.01, maxElev - minElev);
@@ -884,7 +918,7 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
     : mmPerMeter * terrainExag;
 
   const waterCarveMm = includeWater ? Math.min(1.3, Math.max(0.65, baseThickMm * 0.3)) : 0;
-  const roadDeltaMm = roadMode === 'raised' ? 0.45 : roadMode === 'engraved' ? -0.35 : 0;
+  const roadCarveMm = roadMode === 'engraved' ? 0.52 : 0;
   const baseLiftMm = baseThickMm + waterCarveMm;
 
   let maxZ = baseLiftMm;
@@ -892,25 +926,33 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
   for (let row = 0; row < N; row++) {
     for (let col = 0; col < N; col++) {
       const i = row * N + col;
-      let z = baseLiftMm + (terrain.heights[i] - minElev) * reliefScale;
+      let zRaw = baseLiftMm + (terrain.heights[i] - minElev) * reliefScale;
       const wVal = waterMask[i] / 255;
-      const rVal = roadMask[i] / 255;
       if (wVal > 0.15) {
-        z -= waterCarveMm * wVal;
-      } else if (rVal > 0.2 && roadDeltaMm !== 0) {
-        z += roadDeltaMm * rVal;
+        zRaw -= waterCarveMm * wVal;
       }
       if (shape === 'square' && museumFrame && (row === 0 || row === N - 1 || col === 0 || col === N - 1 || row === 1 || row === N - 2 || col === 1 || col === N - 2)) {
-        z += 1.4;
+        zRaw += 1.4;
       }
-      z = Math.max(1.2, z);
+      zRaw = Math.max(1.2, zRaw);
+      zBaseTerrain[i] = zRaw;
+
+      let z = zRaw;
+      if (roadCarveMm > 0 && wVal <= 0.15) {
+        const rVal = roadMask[i] / 255;
+        if (rVal > 0.04) {
+          // Smoothstep bevel for clean recessed engraved streets without staircase walls
+          const bevel = rVal * rVal * (3 - 2 * rVal);
+          z = Math.max(1.2, z - roadCarveMm * bevel);
+        }
+      }
       zGrid[i] = z;
       if (z > maxZ) maxZ = z;
     }
   }
 
   // Helper to sample physical Z & feature masks at normalized (u: 0..1 west->east, v: 0..1 north->south)
-  const sampleZ = (u, v) => {
+  const sampleGrid = (grid, u, v) => {
     const fx = clamp(u, 0, 1) * (N - 1);
     const fy = clamp(v, 0, 1) * (N - 1);
     const x0 = Math.floor(fx);
@@ -919,12 +961,14 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
     const y1 = Math.min(N - 1, y0 + 1);
     const tx = fx - x0;
     const ty = fy - y0;
-    const z00 = zGrid[y0 * N + x0];
-    const z10 = zGrid[y0 * N + x1];
-    const z01 = zGrid[y1 * N + x0];
-    const z11 = zGrid[y1 * N + x1];
+    const z00 = grid[y0 * N + x0];
+    const z10 = grid[y0 * N + x1];
+    const z01 = grid[y1 * N + x0];
+    const z11 = grid[y1 * N + x1];
     return (z00 * (1 - tx) + z10 * tx) * (1 - ty) + (z01 * (1 - tx) + z11 * tx) * ty;
   };
+  const sampleZ = (u, v) => sampleGrid(zGrid, u, v);
+  const sampleBaseZ = (u, v) => sampleGrid(zBaseTerrain, u, v);
 
   const sampleMask = (mask, u, v) => {
     const ix = clamp(Math.round(u * (N - 1)), 0, N - 1);
@@ -1007,9 +1051,12 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
   const isUrbanDiorama = spanMeters <= 2500 && buildingPrisms.length > 0;
   const tintAtNorm = (u, v, zVal) => {
     if (sampleMask(waterMask, u, v) > 40) return [0.30, 0.62, 0.88];
-    if (sampleMask(roadMask, u, v) > 50 && roadMode !== 'off') return isUrbanDiorama ? [0.68, 0.68, 0.72] : [0.76, 0.77, 0.80];
+    if (roadMode === 'engraved') {
+      const rVal = sampleMask(roadMask, u, v) / 255;
+      if (rVal > 0.28) return isUrbanDiorama ? [0.71, 0.72, 0.76] : [0.68, 0.70, 0.74];
+    }
     if (sampleMask(parkMask, u, v) > 40) return [0.49, 0.68, 0.36];
-    if (isUrbanDiorama) return [0.85, 0.83, 0.79];
+    if (isUrbanDiorama) return [0.87, 0.85, 0.81];
     const hNorm = clamp((zVal - baseLiftMm) / Math.max(1, maxZ - baseLiftMm), 0, 1);
     return [0.34 + hNorm * 0.52, 0.56 + hNorm * 0.34, 0.38 + hNorm * 0.48];
   };
@@ -1322,51 +1369,103 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
     }
   }
 
+  // Razor-sharp terrain-hugging vector 3D road network (smooth round-cap joints, zero staircase jaggies!)
   if (roadMode !== 'off' && osm?.roads?.length) {
-    const pxPerMm = 1 / mmPerMeter;
-    for (const road of osm.roads) {
-      const halfW = clamp((road.widthM / pxPerMm) * 0.5, 0.32, 1.8);
+    const roadTopOffset = roadMode === 'engraved' ? -0.22 : 0.42;
+    const roadCol = isUrbanDiorama ? [0.69, 0.70, 0.75] : [0.66, 0.68, 0.73];
+    const [rr, rg, rb] = roadCol;
+    const sideCol = [rr * 0.88, rg * 0.88, rb * 0.90];
+    const [sr, sg, sb] = sideCol;
+
+    const zTopAt = (px, py) => Math.max(1.0, sampleBaseZ(px / printSizeMm, 1 - py / printSizeMm) + roadTopOffset);
+    const zBotAt = (px, py) => Math.max(0.45, sampleBaseZ(px / printSizeMm, 1 - py / printSizeMm) - 0.85);
+
+    const pushExtrudedRoadPoly = (poly) => {
+      const clipped = clipPolygonConvex(poly, tileClipPoly);
+      if (clipped.length < 3) return;
+      const { pts: rp, indices: ri } = triangulatePolygon(clipped);
+      if (rp.length < 3 || ri.length < 3) return;
+      const zTops = rp.map(([px, py]) => zTopAt(px, py));
+      const zBots = rp.map(([px, py]) => zBotAt(px, py));
+      for (let k = 0; k < ri.length; k += 3) {
+        const i0 = ri[k], i1 = ri[k + 1], i2 = ri[k + 2];
+        const p0 = rp[i0], p1 = rp[i1], p2 = rp[i2];
+        roadLayerBuf.pushTri(p0[0], p0[1], zTops[i0], p1[0], p1[1], zTops[i1], p2[0], p2[1], zTops[i2], rr, rg, rb);
+        roadLayerBuf.pushTri(p0[0], p0[1], zBots[i0], p2[0], p2[1], zBots[i2], p1[0], p1[1], zBots[i1], sr, sg, sb);
+      }
+      for (let k = 0; k < rp.length; k++) {
+        const n = (k + 1) % rp.length;
+        const p0 = rp[k], p1 = rp[n];
+        roadLayerBuf.pushTri(p0[0], p0[1], zBots[k], p1[0], p1[1], zBots[n], p1[0], p1[1], zTops[n], sr, sg, sb);
+        roadLayerBuf.pushTri(p0[0], p0[1], zBots[k], p1[0], p1[1], zTops[n], p0[0], p0[1], zTops[k], sr, sg, sb);
+      }
+    };
+
+    const jointCache = new Set();
+    const pushRoundJoint = (jx, jy, radius) => {
+      if (radius < 0.34) return;
+      if (!pointInConvexPoly(jx, jy, tileClipPoly)) return;
+      const key = `${Math.round(jx * 3)},${Math.round(jy * 3)},${Math.round(radius * 4)}`;
+      if (jointCache.has(key)) return;
+      jointCache.add(key);
+      const segs = 10;
+      const disc = [];
+      for (let s = 0; s < segs; s++) {
+        const a = (s / segs) * Math.PI * 2;
+        disc.push([jx + Math.cos(a) * radius, jy + Math.sin(a) * radius]);
+      }
+      pushExtrudedRoadPoly(disc);
+    };
+
+    // Sort narrow paths before major avenues so wider roads cleanly dominate intersections
+    const sortedRoads = osm.roads.slice().sort((a, b) => (a.widthM || 0) - (b.widthM || 0));
+    for (const road of sortedRoads) {
+      const halfW = clamp((road.widthM * mmPerMeter) * 0.5, 0.30, 2.8);
       for (let i = 0; i < road.pts.length - 1; i++) {
-        const ax = road.pts[i][0] * printSizeMm;
-        const ay = (1 - road.pts[i][1]) * printSizeMm;
-        const bx = road.pts[i + 1][0] * printSizeMm;
-        const by = (1 - road.pts[i + 1][1]) * printSizeMm;
-        const mx = (ax + bx) * 0.5;
-        const my = (ay + by) * 0.5;
-        if (!pointInConvexPoly(mx, my, tileClipPoly)) continue;
-        const dx = bx - ax, dy = by - ay;
+        const x0 = road.pts[i][0] * printSizeMm;
+        const y0 = (1 - road.pts[i][1]) * printSizeMm;
+        const x1 = road.pts[i + 1][0] * printSizeMm;
+        const y1 = (1 - road.pts[i + 1][1]) * printSizeMm;
+        const dx = x1 - x0, dy = y1 - y0;
         const len = Math.hypot(dx, dy);
-        if (len < 0.2) continue;
+        if (len < 0.15) continue;
+        // Quick bbox cull against [0..printSizeMm]
+        if (
+          Math.max(x0, x1) < -halfW || Math.min(x0, x1) > printSizeMm + halfW ||
+          Math.max(y0, y1) < -halfW || Math.min(y0, y1) > printSizeMm + halfW
+        ) continue;
+
         const nx = (-dy / len) * halfW;
         const ny = (dx / len) * halfW;
-        const segPoly = clipPolygonConvex([
-          [ax + nx, ay + ny],
-          [ax - nx, ay - ny],
-          [bx - nx, by - ny],
-          [bx + nx, by + ny],
-        ], tileClipPoly);
-        if (segPoly.length < 3) continue;
-        const { pts: rp, indices: ri } = triangulatePolygon(segPoly);
-        if (rp.length < 3 || ri.length < 3) continue;
-        const zBase = sampleZ(mx / printSizeMm, 1 - my / printSizeMm);
-        const zBot = Math.max(0.4, zBase - 0.55);
-        const zTop = zBase + 0.48;
-        for (let k = 0; k < ri.length; k += 3) {
-          const p0 = rp[ri[k]], p1 = rp[ri[k + 1]], p2 = rp[ri[k + 2]];
-          roadLayerBuf.pushTri(p0[0], p0[1], zTop, p1[0], p1[1], zTop, p2[0], p2[1], zTop, 0.25, 0.27, 0.30);
-          roadLayerBuf.pushTri(p0[0], p0[1], zBot, p2[0], p2[1], zBot, p1[0], p1[1], zBot, 0.25, 0.27, 0.30);
+        // Subdivide long segments every ~5 mm so roads hug hills seamlessly
+        const steps = Math.max(1, Math.min(12, Math.ceil(len / 5.0)));
+        for (let st = 0; st < steps; st++) {
+          const t0 = st / steps;
+          const t1 = (st + 1) / steps;
+          const ax = x0 + dx * t0, ay = y0 + dy * t0;
+          const bx = x0 + dx * t1, by = y0 + dy * t1;
+          pushExtrudedRoadPoly([
+            [ax + nx, ay + ny],
+            [ax - nx, ay - ny],
+            [bx - nx, by - ny],
+            [bx + nx, by + ny],
+          ]);
         }
-        for (let k = 0; k < rp.length; k++) {
-          const p0 = rp[k], p1 = rp[(k + 1) % rp.length];
-          roadLayerBuf.pushTri(p0[0], p0[1], zBot, p1[0], p1[1], zBot, p1[0], p1[1], zTop, 0.25, 0.27, 0.30);
-          roadLayerBuf.pushTri(p0[0], p0[1], zBot, p1[0], p1[1], zTop, p0[0], p0[1], zTop, 0.25, 0.27, 0.30);
-        }
+        // Smooth round-cap joint at segment vertices for seamless curves & intersections
+        pushRoundJoint(x0, y0, halfW);
+        if (i === road.pts.length - 2) pushRoundJoint(x1, y1, halfW);
       }
     }
   }
 
-  // Pack unified single-color STL arrays (terrain + buildings + optional trees) + keep separated AMS layer arrays
-  const totalFloats = terrainBuf.pos.length + buildingBuf.pos.length + treeBuf.pos.length;
+  // Pack unified single-color STL arrays (terrain + crisp vector roads + buildings + optional trees)
+  // Keep separated AMS layer arrays intact for Multi-Color .ZIP!
+  const includeVectorRoadsInMain = roadMode !== 'off' && roadLayerBuf.pos.length > 0;
+  const totalFloats =
+    terrainBuf.pos.length +
+    (includeVectorRoadsInMain ? roadLayerBuf.pos.length : 0) +
+    buildingBuf.pos.length +
+    treeBuf.pos.length;
   const positions = new Float32Array(totalFloats);
   const normals = new Float32Array(totalFloats);
   const colors = new Float32Array(totalFloats);
@@ -1376,6 +1475,13 @@ export function buildMap3dMesh({ terrain, osm, bounds, options = {} }) {
   normals.set(terrainBuf.norm, off);
   colors.set(terrainBuf.col, off);
   off += terrainBuf.pos.length;
+
+  if (includeVectorRoadsInMain) {
+    positions.set(roadLayerBuf.pos, off);
+    normals.set(roadLayerBuf.norm, off);
+    colors.set(roadLayerBuf.col, off);
+    off += roadLayerBuf.pos.length;
+  }
 
   positions.set(buildingBuf.pos, off);
   normals.set(buildingBuf.norm, off);

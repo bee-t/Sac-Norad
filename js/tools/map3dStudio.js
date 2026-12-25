@@ -18,7 +18,7 @@ import {
   heightmapFromImageFile,
   latLonToTileFloat,
   tileFloatToLatLon,
-} from './map3dEngine.js?v=127';
+} from './map3dEngine.js?v=128';
 
 const STUDIO_LOOKS = [
   {
@@ -1087,7 +1087,10 @@ export function initMap3dStudio() {
     const next = tileFloatToLatLon(mapDrag.tx0 - dx, mapDrag.ty0 - dy, mapDrag.z);
     state.lat = clamp(next.lat, -82, 82);
     state.lon = ((next.lon + 180) % 360 + 360) % 360 - 180;
-    state.placeLabel = `${state.lat.toFixed(3)}_${state.lon.toFixed(3)}`;
+    // Keep searched/preset city name when panning nearby; only replace if panned far away (> 12 km)
+    if (!state.anchorLat || Math.hypot(state.lat - state.anchorLat, state.lon - state.anchorLon) > 0.12) {
+      state.placeLabel = `${Math.abs(state.lat).toFixed(3)}° ${state.lat >= 0 ? 'N' : 'S'}, ${Math.abs(state.lon).toFixed(3)}° ${state.lon >= 0 ? 'E' : 'W'}`;
+    }
     updateSelectionReadout();
     drawSlippyMap();
   });
@@ -1151,6 +1154,8 @@ export function initMap3dStudio() {
       const hit = list[0];
       state.lat = clamp(parseFloat(hit.lat), -82, 82);
       state.lon = parseFloat(hit.lon);
+      state.anchorLat = state.lat;
+      state.anchorLon = state.lon;
       state.placeLabel = (hit.display_name || q).split(',')[0].trim();
       state.zoom = idealZoomForSpan(state.spanMeters);
       updateSelectionReadout();
@@ -1334,6 +1339,8 @@ export function initMap3dStudio() {
       if (!p) return;
       state.lat = p.lat;
       state.lon = p.lon;
+      state.anchorLat = p.lat;
+      state.anchorLon = p.lon;
       state.spanMeters = p.spanM;
       state.zoom = p.zoom;
       state.placeLabel = p.name;
