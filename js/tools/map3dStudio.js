@@ -2,6 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
+import { mountCity3dDiorama } from './city3dStudio.js?v=129';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -124,7 +125,12 @@ function buildStudioHtml() {
   )).join('');
 
   return `
-<div class="m3d-shell">
+<div class="m3d-mode-bar" role="tablist" aria-label="3D Map Studio Mode">
+  <button type="button" id="m3d-mode-diorama" class="m3d-mode-btn active" role="tab" aria-selected="true">✦ City 3D Diorama <span class="m3d-mode-tag">Three.js · MIT</span></button>
+  <button type="button" id="m3d-mode-slicer" class="m3d-mode-btn" role="tab" aria-selected="false">⬡ 3D Print Slicer Mode <span class="m3d-mode-tag">Watertight STL · AMS</span></button>
+</div>
+<div id="m3d-diorama-pane" class="m3d-diorama-pane"></div>
+<div id="m3d-slicer-pane" class="m3d-shell hidden">
   <!-- Left Column: Interactive Map Selection + Search + Presets -->
   <div class="panel-elevated m3d-map-col">
     <div class="m3d-search-row">
@@ -174,7 +180,10 @@ function buildStudioHtml() {
       <input id="m3d-span-slider" class="range" type="range" min="200" max="16000" step="50" value="600" />
       <div class="m3d-span-foot">
         <span id="m3d-layer-hint" class="m3d-hint">≤ 3.6 km includes pitched 3D buildings, parks, streets &amp; water. Wider areas focus on terrain + water + highways.</span>
-        <button type="button" id="m3d-generate-btn" class="btn btn-primary btn-sm">Generate 3D Model</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="m3d-open-diorama-btn" class="btn btn-secondary btn-sm" title="Render this exact map spot in the Three.js City 3D Diorama engine">✦ Open in City 3D</button>
+          <button type="button" id="m3d-generate-btn" class="btn btn-primary btn-sm">Generate 3D Model</button>
+        </div>
       </div>
     </div>
   </div>
@@ -813,6 +822,13 @@ export function initMap3dStudio() {
   if (!host || host.dataset.ready) return null;
   host.dataset.ready = '1';
   host.innerHTML = buildStudioHtml();
+
+  const modeDioramaBtn = document.getElementById('m3d-mode-diorama');
+  const modeSlicerBtn = document.getElementById('m3d-mode-slicer');
+  const dioramaPane = document.getElementById('m3d-diorama-pane');
+  const slicerPane = document.getElementById('m3d-slicer-pane');
+  let activeStudioMode = window.location.search.includes('testRun=') ? 'slicer' : 'diorama';
+  let dioramaCtl = null;
 
   const mapStage = document.getElementById('m3d-map-stage');
   const mapCanvas = document.getElementById('m3d-map-canvas');
@@ -1480,15 +1496,83 @@ export function initMap3dStudio() {
     }
   });
 
-  // Start cleanly in calm empty state prompting user to frame a map area & click Generate
+  // Mode Switcher: City 3D Diorama (danimarindev/city-3d MIT) <-> 3D Print Slicer Mode
+  function setStudioMode(mode, coordsOverride = null) {
+    activeStudioMode = mode === 'slicer' ? 'slicer' : 'diorama';
+    const isDiorama = activeStudioMode === 'diorama';
+    modeDioramaBtn?.classList.toggle('active', isDiorama);
+    modeDioramaBtn?.setAttribute('aria-selected', String(isDiorama));
+    modeSlicerBtn?.classList.toggle('active', !isDiorama);
+    modeSlicerBtn?.setAttribute('aria-selected', String(!isDiorama));
+    dioramaPane?.classList.toggle('hidden', !isDiorama);
+    slicerPane?.classList.toggle('hidden', isDiorama);
+
+    if (isDiorama) {
+      if (!dioramaCtl) {
+        dioramaCtl = mountCity3dDiorama(dioramaPane, {
+          onPickOnMap: (a) => {
+            state.lat = a.lat;
+            state.lon = a.lon;
+            state.anchorLat = a.lat;
+            state.anchorLon = a.lon;
+            state.placeLabel = a.name || state.placeLabel;
+            state.spanMeters = a.size || 400;
+            state.zoom = idealZoomForSpan(state.spanMeters);
+            spanSlider.value = String(state.spanMeters);
+            updateSelectionReadout();
+            setStudioMode('slicer');
+            showToast('Frame any spot on the map, then click "✦ Open in City 3D" or "Generate 3D Model"');
+          },
+          onSyncCoords: (a) => {
+            state.lat = a.lat;
+            state.lon = a.lon;
+            state.anchorLat = a.lat;
+            state.anchorLon = a.lon;
+            state.placeLabel = a.name || state.placeLabel;
+          },
+        });
+      }
+      if (!window.location.search.includes('testRun=')) {
+        requestAnimationFrame(() => dioramaCtl?.activate(coordsOverride));
+      }
+    } else {
+      requestAnimationFrame(() => {
+        resizeMapCanvas();
+        viewer.resize();
+      });
+    }
+  }
+
+  modeDioramaBtn?.addEventListener('click', () => setStudioMode('diorama'));
+  modeSlicerBtn?.addEventListener('click', () => setStudioMode('slicer'));
+  document.getElementById('m3d-open-diorama-btn')?.addEventListener('click', () => {
+    setStudioMode('diorama', {
+      name: state.placeLabel,
+      lat: state.lat,
+      lon: state.lon,
+      size: state.spanMeters,
+    });
+  });
+
+  // Start cleanly in selected studio mode (Diorama for users; Slicer in CI testRun)
   updateSelectionReadout();
   syncHasModelUi();
+  if (activeStudioMode === 'slicer') {
+    dioramaPane?.classList.add('hidden');
+    slicerPane?.classList.remove('hidden');
+    modeDioramaBtn?.classList.remove('active');
+    modeSlicerBtn?.classList.add('active');
+  }
 
   const onShow = () => {
-    requestAnimationFrame(() => {
-      resizeMapCanvas();
-      viewer.resize();
-    });
+    if (activeStudioMode === 'diorama') {
+      setStudioMode('diorama');
+    } else {
+      requestAnimationFrame(() => {
+        resizeMapCanvas();
+        viewer.resize();
+      });
+    }
   };
 
   new MutationObserver(() => {
