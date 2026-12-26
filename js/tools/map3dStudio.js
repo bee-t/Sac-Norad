@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { mountCity3dDiorama } from './city3dStudio.js?v=129';
+import { mountCity3dDiorama } from './city3dStudio.js?v=130';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -1529,6 +1529,18 @@ export function initMap3dStudio() {
             state.anchorLat = a.lat;
             state.anchorLon = a.lon;
             state.placeLabel = a.name || state.placeLabel;
+          },
+          onSwitchSlicer: (a) => {
+            state.lat = a.lat;
+            state.lon = a.lon;
+            state.anchorLat = a.lat;
+            state.anchorLon = a.lon;
+            state.placeLabel = a.name || state.placeLabel;
+            state.spanMeters = a.size || 600;
+            state.zoom = idealZoomForSpan(state.spanMeters);
+            spanSlider.value = String(state.spanMeters);
+            updateSelectionReadout();
+            setStudioMode('slicer');
           },
         });
       }
