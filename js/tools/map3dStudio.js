@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { mountCity3dDiorama } from './city3dStudio.js?v=131';
+import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=132';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -192,6 +192,8 @@ function buildStudioHtml() {
   <div class="panel-elevated m3d-preview-col">
     <div id="m3d-gl-stage" class="m3d-gl-stage">
       <canvas id="m3d-gl-canvas" class="m3d-gl-canvas"></canvas>
+      <canvas id="m3d-c3d-canvas" class="m3d-gl-canvas m3d-c3d-canvas hidden"></canvas>
+      <canvas id="m3d-c3d-veil" class="m3d-c3d-veil hidden" aria-hidden="true"></canvas>
       <div id="m3d-empty" class="m3d-empty">
         <div class="m3d-empty-icon" aria-hidden="true">
           <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -835,7 +837,96 @@ export function initMap3dStudio() {
   const mctx = mapCanvas.getContext('2d');
   const glStage = document.getElementById('m3d-gl-stage');
   const glCanvas = document.getElementById('m3d-gl-canvas');
+  const c3dCanvas = document.getElementById('m3d-c3d-canvas');
+  const c3dVeil = document.getElementById('m3d-c3d-veil');
   const viewer = createOrbitViewer(glCanvas, glStage);
+
+  const slicerC3d = {
+    eng: null,
+    scene: null,
+    abort: null,
+    model: null,
+    area: null,
+    look: 'sunset',
+    filamentHex: null,
+  };
+
+  function setSlicerRendererMode(useCity3d) {
+    state.useCity3d = Boolean(useCity3d);
+    glCanvas?.classList.toggle('hidden', state.useCity3d);
+    c3dCanvas?.classList.toggle('hidden', !state.useCity3d);
+    c3dVeil?.classList.toggle('hidden', !state.useCity3d);
+    if (!state.useCity3d) {
+      slicerC3d.scene?.setPaused?.(true);
+      glStage.classList.remove('m3d-c3d-dark');
+    } else {
+      slicerC3d.scene?.setPaused?.(false);
+    }
+  }
+
+  function applySlicerCity3dTheme(lookId) {
+    const lk = slicerC3d.eng?.LOOK?.[lookId];
+    if (!lk) return;
+    glStage.style.background = lk.sky;
+    const isDarkLook = lookId === 'snow' || lookId === 'night' || lookId === 'blueprint';
+    glStage.classList.toggle('m3d-c3d-dark', isDarkLook);
+    if (captionEl) {
+      captionEl.style.setProperty('--m3d-cap-fg', lk.ink);
+      captionEl.style.setProperty('--m3d-cap-sub', isDarkLook ? 'rgba(245,245,247,0.72)' : 'rgba(46,29,54,0.7)');
+    }
+  }
+
+  function slicerCity3dPrintOpts() {
+    const tEx = Number(terrainExagIn.value) || 1.6;
+    const bSc = Number(bldgScaleIn.value) || 1.3;
+    const heightScale = clamp(0.4 * (tEx / 1.6) + 0.6 * (bSc / 1.3), 0.45, 2.6);
+    return {
+      printWidthMm: Number(printSizeIn.value) || 120,
+      baseThickMm: Number(baseThickIn.value) || 3.5,
+      heightScale,
+      showBuildings: optBuildings.checked,
+      showTrees: Boolean(optTrees?.checked),
+      showWater: optWater.checked,
+      showProps: roadModeSel.value !== 'off',
+      museumBorder: optFrame.checked,
+      filamentHex: slicerC3d.filamentHex,
+    };
+  }
+
+  function renderSlicerCity3dStats(st) {
+    if (!st) return;
+    statSize.textContent = `${st.widthMm} × ${st.depthMm} × ${st.heightMm} mm`;
+    statTris.textContent = `${st.triangles.toLocaleString()} (${formatBytes(st.stlBytes)})`;
+    statPla.textContent = `~${st.estGramsPla} g`;
+    const parts = [`${st.buildingCount} bldgs`];
+    if (st.landmarkCount) parts.push(`${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}`);
+    else if (st.treeCount) parts.push(`${st.treeCount} trees`);
+    statFeat.textContent = parts.join(' · ');
+  }
+
+  function pushSlicerCity3dOpts() {
+    if (!state.useCity3d || !slicerC3d.scene) return;
+    const st = slicerC3d.scene.setPrintOptions(slicerCity3dPrintOpts());
+    renderSlicerCity3dStats(st);
+  }
+
+  async function ensureSlicerCity3dScene() {
+    if (slicerC3d.scene && slicerC3d.eng) return slicerC3d;
+    slicerC3d.eng = await loadCity3dEngine();
+    if (!slicerC3d.scene && c3dCanvas && c3dVeil) {
+      slicerC3d.scene = slicerC3d.eng.createCityScene(
+        c3dCanvas,
+        c3dVeil,
+        () => {
+          const h = glStage.clientHeight || 380;
+          return { top: Math.min(54, h * 0.14), bottom: Math.min(72, h * 0.19) };
+        },
+        () => {}
+      );
+      slicerC3d.scene.setPrintOptions(slicerCity3dPrintOpts());
+    }
+    return slicerC3d;
+  }
 
   const searchInput = document.getElementById('m3d-search-input');
   const searchBtn = document.getElementById('m3d-search-btn');
@@ -863,7 +954,7 @@ export function initMap3dStudio() {
   }
 
   function syncHasModelUi() {
-    const ready = Boolean(state.mesh);
+    const ready = Boolean(state.mesh || (state.useCity3d && slicerC3d.model));
     if (emptyEl) emptyEl.classList.toggle('hidden', ready || state.busy);
     if (glTopEl) glTopEl.classList.toggle('hidden', !ready);
     if (glHintEl) glHintEl.classList.toggle('hidden', !ready);
@@ -917,6 +1008,7 @@ export function initMap3dStudio() {
     shape: 'square', // 'square' | 'circle' | 'hexagon'
     rawData: null,
     mesh: null,
+    useCity3d: false,
     busy: false,
   };
 
@@ -1216,10 +1308,24 @@ export function initMap3dStudio() {
   // Tile Shape (Square / Circle / Hexagon) & Quick Print Size Chips
   host.querySelectorAll('[data-m3d-shape]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.shape = btn.dataset.m3dShape || 'square';
+      const nextShape = btn.dataset.m3dShape || 'square';
+      const prevShape = state.shape;
+      state.shape = nextShape;
       host.querySelectorAll('[data-m3d-shape]').forEach((b) => b.classList.toggle('active', b === btn));
       drawSlippyMap();
-      if (state.rawData) rebuildMeshFromCurrentData();
+      if (state.useCity3d && nextShape !== 'square') {
+        // Circle & Hexagon coasters use our watertight polar slicer mesh
+        setSlicerRendererMode(false);
+        if (state.rawData) rebuildMeshFromCurrentData();
+        else generateWatertightMesh();
+      } else if (!state.useCity3d && nextShape === 'square' && prevShape !== 'square' && slicerC3d.model && state.spanMeters <= 1600) {
+        setSlicerRendererMode(true);
+        applySlicerCity3dTheme(slicerC3d.look);
+        pushSlicerCity3dOpts();
+        syncHasModelUi();
+      } else if (state.rawData && !state.useCity3d) {
+        rebuildMeshFromCurrentData();
+      }
     });
   });
 
@@ -1229,7 +1335,8 @@ export function initMap3dStudio() {
       printSizeIn.value = String(mm);
       printSizeVal.textContent = `${mm} mm`;
       host.querySelectorAll('[data-m3d-mm]').forEach((b) => b.classList.toggle('active', b === btn));
-      if (state.rawData) rebuildMeshFromCurrentData();
+      if (state.useCity3d) pushSlicerCity3dOpts();
+      else if (state.rawData) rebuildMeshFromCurrentData();
     });
   });
 
@@ -1247,6 +1354,10 @@ export function initMap3dStudio() {
 
   // Rebuild 3D mesh instantaneously from current rawData + sliders (zero network calls!)
   function rebuildMeshFromCurrentData() {
+    if (state.useCity3d) {
+      pushSlicerCity3dOpts();
+      return;
+    }
     if (!state.rawData) return;
     const opts = {
       shape: state.shape,
@@ -1278,10 +1389,13 @@ export function initMap3dStudio() {
     syncHasModelUi();
   }
 
-  // Live map data fetch -> watertight 3D mesh
-  async function generateFromLiveMap() {
+  // Live map data fetch -> uses Dani Marín's Three.js City 3D engine for Square city blocks (<= 1.6 km)
+  // so both modes generate the exact same City 3D output; automatically uses watertight polar/terrain engine
+  // for Circle/Hexagon coasters, > 1.6 km mountain ranges, or offline heightmaps.
+  async function generateWatertightMesh() {
     if (state.busy) return;
     state.busy = true;
+    setSlicerRendererMode(false);
     generateBtn.disabled = true;
     generateBtn.textContent = 'Generating…';
     statusBadge.className = 'badge badge-neutral';
@@ -1338,9 +1452,101 @@ export function initMap3dStudio() {
     }
   }
 
+  async function generateFromLiveMap() {
+    if (state.busy) return;
+    const preferCity3d =
+      state.shape === 'square' &&
+      state.spanMeters <= 1600 &&
+      !window.location.search.includes('testRun=');
+
+    if (!preferCity3d) {
+      await generateWatertightMesh();
+      return;
+    }
+
+    state.busy = true;
+    slicerC3d.abort?.abort();
+    const ctrl = new AbortController();
+    slicerC3d.abort = ctrl;
+    generateBtn.disabled = true;
+    generateBtn.textContent = 'Generating…';
+    statusBadge.className = 'badge badge-neutral';
+    statusBadge.textContent = 'Building City 3D model…';
+    setLoading(true, 'Building Three.js City 3D model…');
+
+    try {
+      setSlicerRendererMode(true);
+      await ensureSlicerCity3dScene();
+      if (ctrl.signal.aborted) return;
+
+      const rawLabel = (state.placeLabel || '').trim();
+      const looksLikeCoords = !rawLabel || /^[\d.\-_\s,°NSEW]+$/.test(rawLabel);
+      let resolvedName = looksLikeCoords ? 'Selected Area' : rawLabel;
+      const area = {
+        name: resolvedName,
+        lat: state.lat,
+        lon: state.lon,
+        size: Math.max(200, Math.min(1600, Math.round(state.spanMeters))),
+        look: slicerC3d.look || 'sunset',
+      };
+      applySlicerCity3dTheme(area.look);
+      slicerC3d.scene.clear(area);
+      await slicerC3d.scene.ready;
+      if (ctrl.signal.aborted) return;
+
+      const model = await slicerC3d.eng.modelFor(area, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+
+      slicerC3d.model = model;
+      slicerC3d.area = area;
+      state.rawData = null; // ensure Circle/Hex toggle fetches matching spot cleanly
+      slicerC3d.scene.show(model, area);
+      const st = slicerC3d.scene.setPrintOptions(slicerCity3dPrintOpts());
+      renderSlicerCity3dStats(st);
+      setTimeout(() => {
+        if (!ctrl.signal.aborted && state.useCity3d && slicerC3d.scene) {
+          renderSlicerCity3dStats(slicerC3d.scene.getStats());
+        }
+      }, 650);
+
+      if (looksLikeCoords && slicerC3d.eng?.nameAt) {
+        slicerC3d.eng.nameAt(area.lat, area.lon, ctrl.signal).then((found) => {
+          if (found && !ctrl.signal.aborted && slicerC3d.area === area) {
+            area.name = found;
+            state.placeLabel = found;
+            if (captionTitle) captionTitle.textContent = found;
+            slicerC3d.scene.setLook(area);
+          }
+        }).catch(() => {});
+      }
+
+      statusBadge.className = 'badge badge-success';
+      statusBadge.textContent = st
+        ? `City 3D ready · ${st.buildingCount} buildings${st.landmarkCount ? ` · ${st.landmarkCount} landmark` : ''}`
+        : 'City 3D model ready';
+      trackEvent('map3d_generate_city3d', { size: area.size, look: area.look });
+    } catch (err) {
+      if (ctrl.signal.aborted || err?.name === 'AbortError') return;
+      console.warn('City 3D generation fallback to watertight slicer:', err);
+      state.busy = false;
+      setLoading(false);
+      generateBtn.disabled = false;
+      generateBtn.textContent = 'Generate 3D Model';
+      await generateWatertightMesh();
+      return;
+    } finally {
+      state.busy = false;
+      setLoading(false);
+      syncHasModelUi();
+      generateBtn.disabled = false;
+      generateBtn.textContent = 'Generate 3D Model';
+    }
+  }
+
   generateBtn.addEventListener('click', generateFromLiveMap);
   document.getElementById('m3d-empty-gen')?.addEventListener('click', generateFromLiveMap);
   document.getElementById('m3d-demo-btn')?.addEventListener('click', () => {
+    setSlicerRendererMode(false);
     state.rawData = buildDemoMapData(96);
     state.placeLabel = 'sample-city';
     rebuildMeshFromCurrentData();
@@ -1375,6 +1581,7 @@ export function initMap3dStudio() {
     heightmapInput.value = '';
     if (!file) return;
     try {
+      setSlicerRendererMode(false);
       setLoading(true, `Extruding ${file.name} locally…`);
       await new Promise((r) => requestAnimationFrame(r));
       const gridSize = Number(gridResSel.value) || 150;
@@ -1416,24 +1623,57 @@ export function initMap3dStudio() {
   // Studio Lighting Looks (Sunset, Day, Snow, Night, Blueprint)
   host.querySelectorAll('[data-m3d-look]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const lookId = btn.dataset.m3dLook;
       host.querySelectorAll('[data-m3d-look]').forEach((b) => b.classList.toggle('active', b === btn));
-      viewer.setLook(btn.dataset.m3dLook);
+      slicerC3d.look = lookId;
+      if (state.useCity3d && slicerC3d.scene && slicerC3d.area) {
+        slicerC3d.area = { ...slicerC3d.area, look: lookId };
+        slicerC3d.scene.setLook(slicerC3d.area, () => applySlicerCity3dTheme(lookId));
+      } else {
+        viewer.setLook(lookId);
+      }
     });
   });
 
   // Preview filament swatches & camera reset
+  const SLICER_MAT_HEX = { topo: null, 'pla-white': '#eef0f4', terracotta: '#d97757', slate: '#64748b', mint: '#34d399' };
   host.querySelectorAll('[data-m3d-mat]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const matId = btn.dataset.m3dMat;
       host.querySelectorAll('[data-m3d-mat]').forEach((b) => b.classList.toggle('active', b === btn));
-      viewer.setMaterial(btn.dataset.m3dMat);
+      slicerC3d.filamentHex = SLICER_MAT_HEX[matId] ?? null;
+      if (state.useCity3d) pushSlicerCity3dOpts();
+      else viewer.setMaterial(matId);
     });
   });
-  document.getElementById('m3d-reset-cam').addEventListener('click', () => viewer.resetCamera());
+  document.getElementById('m3d-reset-cam').addEventListener('click', () => {
+    if (state.useCity3d) slicerC3d.scene?.resetView?.();
+    else viewer.resetCamera();
+  });
 
   // Export Downloads (.STL, Multi-Color .ZIP, .GLB, Studio Render .PNG, .OBJ, Heightmap .PNG)
   const slugName = () => (state.placeLabel || 'map').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'map';
 
-  dlStlBtn.addEventListener('click', () => {
+  dlStlBtn.addEventListener('click', async () => {
+    if (state.useCity3d && slicerC3d.scene && slicerC3d.model) {
+      const prev = dlStlBtn.textContent;
+      dlStlBtn.disabled = true;
+      dlStlBtn.textContent = 'Exporting STL…';
+      try {
+        const mm = Number(printSizeIn.value) || 120;
+        const blob = await slicerC3d.scene.stl(mm);
+        downloadBlob(blob, `sac-norad-city3d-${slugName()}-${mm}mm.stl`);
+        showToast(`Downloaded ${mm} mm City 3D .STL (${formatBytes(blob.size)})`);
+        trackEvent('map3d_export_stl', { engine: 'city3d', mm });
+      } catch (err) {
+        console.error('City 3D STL export failed:', err);
+        showToast('Could not export STL — try again');
+      } finally {
+        dlStlBtn.disabled = false;
+        dlStlBtn.textContent = prev;
+      }
+      return;
+    }
     if (!state.mesh) return;
     const blob = exportBinaryStl(state.mesh, `Sac-Norad 3D Map: ${state.placeLabel}`);
     downloadBlob(blob, `sac-norad-3d-${slugName()}-${state.shape}.stl`);
@@ -1441,7 +1681,25 @@ export function initMap3dStudio() {
     trackEvent('map3d_export_stl', { shape: state.shape, tris: state.mesh.stats.triangles });
   });
 
-  dlGlbBtn.addEventListener('click', () => {
+  dlGlbBtn.addEventListener('click', async () => {
+    if (state.useCity3d && slicerC3d.scene && slicerC3d.model) {
+      const prev = dlGlbBtn.textContent;
+      dlGlbBtn.disabled = true;
+      dlGlbBtn.textContent = 'Packing GLB…';
+      try {
+        const blob = await slicerC3d.scene.glb();
+        downloadBlob(blob, `sac-norad-city3d-${slugName()}-${slicerC3d.look}.glb`);
+        showToast(`Downloaded full-color .GLB (${formatBytes(blob.size)})`);
+        trackEvent('map3d_export_glb', { engine: 'city3d' });
+      } catch (err) {
+        console.error('City 3D GLB export failed:', err);
+        showToast('GLB export failed — try again');
+      } finally {
+        dlGlbBtn.disabled = false;
+        dlGlbBtn.textContent = prev;
+      }
+      return;
+    }
     if (!state.mesh) return;
     const blob = exportBinaryGlb(state.mesh, `sac_norad_${slugName()}`);
     downloadBlob(blob, `sac-norad-3d-${slugName()}-${state.shape}.glb`);
@@ -1450,6 +1708,23 @@ export function initMap3dStudio() {
   });
 
   dlRenderBtn.addEventListener('click', async () => {
+    if (state.useCity3d && slicerC3d.scene && slicerC3d.model) {
+      const prev = dlRenderBtn.textContent;
+      dlRenderBtn.disabled = true;
+      dlRenderBtn.textContent = 'Rendering…';
+      try {
+        const blob = await slicerC3d.scene.picture();
+        downloadBlob(blob, `sac-norad-city3d-${slugName()}-${slicerC3d.look}.png`);
+        showToast('Saved high-res studio diorama render .PNG');
+        trackEvent('map3d_export_render', { engine: 'city3d' });
+      } catch {
+        showToast('Could not render PNG image');
+      } finally {
+        dlRenderBtn.disabled = false;
+        dlRenderBtn.textContent = prev;
+      }
+      return;
+    }
     if (!state.mesh) return;
     const blob = await viewer.exportPosterPng(state.placeLabel, coordsPill?.textContent || '');
     if (blob) {
@@ -1460,6 +1735,37 @@ export function initMap3dStudio() {
   });
 
   dlAmsBtn.addEventListener('click', async () => {
+    if (state.useCity3d && slicerC3d.scene && slicerC3d.model) {
+      dlAmsBtn.disabled = true;
+      const prevTxt = dlAmsBtn.textContent;
+      dlAmsBtn.textContent = 'Packing ZIP…';
+      try {
+        const [JSZipCtor, layers] = await Promise.all([ensureJsZip(), slicerC3d.scene.amsLayers()]);
+        const zip = new JSZipCtor();
+        const s = slugName();
+        const mm = Number(printSizeIn.value) || 120;
+        layers.forEach((l) => zip.file(`${s}_${l.suffix}`, l.blob));
+        zip.file('README_MULTICOLOR_PRINT.txt', [
+          `Sac-Norad City 3D — Multi-Color AMS / MMU Pack`,
+          `Place: ${state.placeLabel} (${coordsPill?.textContent || ''}) · ${mm} mm width`,
+          `Engine: City 3D by Dani Marín (MIT) + Sac-Norad Print Pipeline`,
+          ``,
+          `Aligned parts included:`,
+          ...layers.map((l) => `- ${s}_${l.suffix} (${l.desc})`),
+        ].join('\n'));
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+        downloadBlob(blob, `sac-norad-city3d-multicolor-${s}-${mm}mm.zip`);
+        showToast(`Downloaded ${layers.length}-layer Multi-Color STL Pack (${formatBytes(blob.size)})`);
+        trackEvent('map3d_export_multicolor_zip', { engine: 'city3d', layers: layers.length });
+      } catch (err) {
+        console.error('City 3D AMS ZIP failed:', err);
+        showToast('Could not pack multi-color ZIP — try single .STL');
+      } finally {
+        dlAmsBtn.disabled = false;
+        dlAmsBtn.textContent = prevTxt;
+      }
+      return;
+    }
     if (!state.mesh) return;
     dlAmsBtn.disabled = true;
     const prevTxt = dlAmsBtn.textContent;
@@ -1479,7 +1785,24 @@ export function initMap3dStudio() {
     }
   });
 
-  dlObjBtn.addEventListener('click', () => {
+  dlObjBtn.addEventListener('click', async () => {
+    if (state.useCity3d && slicerC3d.scene && slicerC3d.model) {
+      const prev = dlObjBtn.textContent;
+      dlObjBtn.disabled = true;
+      dlObjBtn.textContent = 'Exporting…';
+      try {
+        const blob = await slicerC3d.scene.obj();
+        downloadBlob(blob, `sac-norad-city3d-${slugName()}.obj`);
+        showToast(`Downloaded .OBJ (${formatBytes(blob.size)})`);
+        trackEvent('map3d_export_obj', { engine: 'city3d' });
+      } catch {
+        showToast('OBJ export failed — try again');
+      } finally {
+        dlObjBtn.disabled = false;
+        dlObjBtn.textContent = prev;
+      }
+      return;
+    }
     if (!state.mesh) return;
     const blob = exportWavefrontObj(state.mesh, `sac_norad_${slugName()}`);
     downloadBlob(blob, `sac-norad-3d-${slugName()}.obj`);
@@ -1488,6 +1811,41 @@ export function initMap3dStudio() {
   });
 
   dlPngBtn.addEventListener('click', async () => {
+    if (state.useCity3d && slicerC3d.model) {
+      const terr = slicerC3d.model.city?.terrain;
+      const seg = terr?.segments || 64;
+      const side = seg + 1;
+      const heights = terr?.heights;
+      const c = document.createElement('canvas');
+      c.width = side;
+      c.height = side;
+      const g = c.getContext('2d');
+      const imgData = g.createImageData(side, side);
+      let lo = Infinity;
+      let hi = -Infinity;
+      if (heights) {
+        for (let i = 0; i < heights.length; i++) {
+          if (heights[i] < lo) lo = heights[i];
+          if (heights[i] > hi) hi = heights[i];
+        }
+      }
+      const span = hi > lo ? hi - lo : 1;
+      for (let i = 0; i < side * side; i++) {
+        const v = heights ? Math.round(((heights[i] - lo) / span) * 255) : 128;
+        const p = i * 4;
+        imgData.data[p] = v;
+        imgData.data[p + 1] = v;
+        imgData.data[p + 2] = v;
+        imgData.data[p + 3] = 255;
+      }
+      g.putImageData(imgData, 0, 0);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      if (blob) {
+        downloadBlob(blob, `sac-norad-heightmap-${slugName()}.png`);
+        showToast('Downloaded grayscale heightmap .PNG');
+      }
+      return;
+    }
     if (!state.mesh) return;
     const blob = await exportHeightmapPng(state.mesh);
     if (blob) {
@@ -1497,9 +1855,18 @@ export function initMap3dStudio() {
   });
 
   // Mode Switcher: City 3D Diorama (danimarindev/city-3d MIT) <-> 3D Print Slicer Mode
+  function syncSpanChips() {
+    host.querySelectorAll('[data-m3d-span]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.m3dSpan) === Math.round(state.spanMeters));
+    });
+  }
+
   function setStudioMode(mode, coordsOverride = null) {
     activeStudioMode = mode === 'slicer' ? 'slicer' : 'diorama';
     const isDiorama = activeStudioMode === 'diorama';
+    // Always release fullscreen scroll lock before swapping views
+    document.body.classList.remove('play-fs-lock');
+    document.activeElement?.blur?.();
     modeDioramaBtn?.classList.toggle('active', isDiorama);
     modeDioramaBtn?.setAttribute('aria-selected', String(isDiorama));
     modeSlicerBtn?.classList.toggle('active', !isDiorama);
@@ -1508,6 +1875,7 @@ export function initMap3dStudio() {
     slicerPane?.classList.toggle('hidden', isDiorama);
 
     if (isDiorama) {
+      slicerC3d.scene?.setPaused?.(true);
       if (!dioramaCtl) {
         dioramaCtl = mountCity3dDiorama(dioramaPane, {
           onPickOnMap: (a) => {
@@ -1519,9 +1887,10 @@ export function initMap3dStudio() {
             state.spanMeters = a.size || 400;
             state.zoom = idealZoomForSpan(state.spanMeters);
             spanSlider.value = String(state.spanMeters);
+            syncSpanChips();
             updateSelectionReadout();
             setStudioMode('slicer');
-            showToast('Frame any spot on the map, then click "✦ Open in City 3D" or "Generate 3D Model"');
+            showToast('Frame any spot on the map, then click "Generate 3D Model" or "✦ Open in City 3D"');
           },
           onSyncCoords: (a) => {
             state.lat = a.lat;
@@ -1539,6 +1908,7 @@ export function initMap3dStudio() {
             state.spanMeters = a.size || 600;
             state.zoom = idealZoomForSpan(state.spanMeters);
             spanSlider.value = String(state.spanMeters);
+            syncSpanChips();
             updateSelectionReadout();
             setStudioMode('slicer');
           },
@@ -1549,6 +1919,7 @@ export function initMap3dStudio() {
       }
     } else {
       dioramaCtl?.setPaused?.(true);
+      if (state.useCity3d) slicerC3d.scene?.setPaused?.(false);
       requestAnimationFrame(() => {
         resizeMapCanvas();
         viewer.resize();
@@ -1609,6 +1980,7 @@ export function initMap3dStudio() {
       onShow();
     } else {
       dioramaCtl?.setPaused?.(true);
+      slicerC3d.scene?.setPaused?.(true);
     }
   });
 

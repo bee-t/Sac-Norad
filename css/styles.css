@@ -9626,6 +9626,52 @@ body.lx-resizing * {
   touch-action: none;
 }
 
+.m3d-gl-canvas.hidden,
+.m3d-c3d-veil.hidden {
+  display: none;
+}
+
+.m3d-c3d-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.m3d-c3d-veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+}
+
+.m3d-gl-stage > .m3d-gl-top,
+.m3d-gl-stage > .m3d-diorama-caption,
+.m3d-gl-stage > .m3d-look-bar,
+.m3d-gl-stage > .m3d-gl-hint {
+  z-index: 5;
+}
+
+.m3d-gl-stage > .m3d-loader {
+  z-index: 9;
+}
+
+.m3d-gl-stage.m3d-c3d-dark .m3d-look-bar {
+  background: rgba(16, 24, 42, 0.72);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.m3d-gl-stage.m3d-c3d-dark .m3d-look-btn {
+  color: rgba(245, 245, 247, 0.85);
+}
+
+.m3d-gl-stage.m3d-c3d-dark .m3d-look-btn.active {
+  background: #ffffff;
+  color: #1d1d1f;
+}
+
 .m3d-gl-canvas:active { cursor: grabbing; }
 
 /* Calm Apple Empty State inside 3D Viewport prior to Generate */

@@ -41,7 +41,7 @@ const FILAMENT_SWATCHES = [
 ];
 
 let bundlePromise = null;
-function loadCity3dEngine() {
+export function loadCity3dEngine() {
   if (!bundlePromise) {
     bundlePromise = import('./city3dBundle.js?v=131').catch((err) => {
       bundlePromise = null;
@@ -512,8 +512,14 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     if (!e.target.closest('.c3d-search-wrap')) suggestEl.classList.add('hidden');
   });
 
-  pickMapBtn.addEventListener('click', () => onPickOnMap?.(area));
-  gotoSlicerBtn?.addEventListener('click', () => onSwitchSlicer?.(area));
+  pickMapBtn.addEventListener('click', () => {
+    setFullscreen(false);
+    onPickOnMap?.(area);
+  });
+  gotoSlicerBtn?.addEventListener('click', () => {
+    setFullscreen(false);
+    onSwitchSlicer?.(area);
+  });
   resetBtn.addEventListener('click', () => scene?.resetView?.());
 
   function setFullscreen(on) {
@@ -684,6 +690,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       }
     },
     setPaused(paused) {
+      if (paused) setFullscreen(false);
       scene?.setPaused?.(Boolean(paused));
     },
     isPaused: () => Boolean(scene?.isPaused?.()),
