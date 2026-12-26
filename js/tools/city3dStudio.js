@@ -43,7 +43,7 @@ const FILAMENT_SWATCHES = [
 let bundlePromise = null;
 export function loadCity3dEngine() {
   if (!bundlePromise) {
-    bundlePromise = import('./city3dBundle.js?v=135').catch((err) => {
+    bundlePromise = import('./city3dBundle.js?v=136').catch((err) => {
       bundlePromise = null;
       throw err;
     });
