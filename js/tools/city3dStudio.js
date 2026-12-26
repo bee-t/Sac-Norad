@@ -43,7 +43,7 @@ const FILAMENT_SWATCHES = [
 let bundlePromise = null;
 export function loadCity3dEngine() {
   if (!bundlePromise) {
-    bundlePromise = import('./city3dBundle.js?v=134').catch((err) => {
+    bundlePromise = import('./city3dBundle.js?v=135').catch((err) => {
       bundlePromise = null;
       throw err;
     });
@@ -126,9 +126,10 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
 
     <div class="m3d-controls-card">
       <div class="m3d-shape-bar">
-        <div class="c3d-bed-label">
-          <strong>3D Print Bed &amp; Layer Controls</strong>
-          <span>Live adjustments apply directly to .STL, Multi-Color .ZIP, .GLB &amp; .OBJ exports</span>
+        <div class="m3d-seg" role="group" aria-label="Tile shape">
+          <button type="button" class="m3d-seg-btn active" data-c3d-shape="square">▢ Square</button>
+          <button type="button" class="m3d-seg-btn" data-c3d-shape="circle">◯ Circle</button>
+          <button type="button" class="m3d-seg-btn" data-c3d-shape="hexagon">⬡ Hexagon</button>
         </div>
         <div class="m3d-size-chips" aria-label="Quick print bed sizes">
           <button type="button" class="m3d-size-chip" data-c3d-mm="95" title="Coaster size (95 mm)">95</button>
@@ -176,7 +177,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
           <label class="m3d-pill-toggle"><input id="c3d-opt-props" type="checkbox" checked /><span>Bridges &amp; Cars</span></label>
           <label class="m3d-pill-toggle"><input id="c3d-opt-border" type="checkbox" /><span>Museum Border</span></label>
         </div>
-        <button type="button" id="c3d-goto-slicer" class="btn btn-ghost btn-sm" title="Need Circle/Hexagon coasters, 16 km mountains, or Offline Heightmap? Switch to Slicer Mode">Need Circle / Hex / 16 km? → Slicer Mode</button>
+        <button type="button" id="c3d-goto-slicer" class="btn btn-ghost btn-sm" title="Need interactive map framing, 16 km mountains, or Offline Heightmap? Switch to Slicer Mode">Need 16 km / Heightmap? → Slicer Mode</button>
       </div>
     </div>
 
@@ -243,11 +244,13 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   let searchAbort = null;
   let searchTimer = null;
   let modelReady = false;
+  let activeShape = 'square';
   let activeFilamentHex = null;
   let area = { ...DIORAMA_PRESETS[0] };
 
   function currentPrintOpts() {
     return {
+      shape: activeShape,
       printWidthMm: Number(printWidthIn.value) || 120,
       baseThickMm: Number(baseThickIn.value) || 4.0,
       heightScale: Number(heightScaleIn.value) || 1.0,
@@ -421,6 +424,15 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     });
   });
 
+  // Tile Shape (Square / Circle / Hexagon)
+  container.querySelectorAll('[data-c3d-shape]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeShape = btn.dataset.c3dShape || 'square';
+      container.querySelectorAll('[data-c3d-shape]').forEach((b) => b.classList.toggle('active', b === btn));
+      pushPrintOptions();
+    });
+  });
+
   // Quick Print Bed Size Chips (95 / 120 / 160 / 200 mm)
   container.querySelectorAll('[data-c3d-mm]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -545,7 +557,8 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     try {
       const mm = Number(printWidthIn.value) || 120;
       const blob = await scene.stl(mm);
-      downloadBlob(blob, `sac-norad-city3d-${slug()}-${mm}mm.stl`);
+      const shapeTag = activeShape === 'square' ? '' : `-${activeShape}`;
+      downloadBlob(blob, `sac-norad-city3d-${slug()}-${mm}mm${shapeTag}.stl`);
       showToast(`Downloaded ${mm} mm .STL (${formatBytes(blob.size)})`);
       trackEvent('city3d_export_stl', { mm });
     } catch (err) {

@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=134';
+import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=135';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -917,6 +917,7 @@ export function initMap3dStudio() {
     const bSc = Number(bldgScaleIn.value) || 1.3;
     const heightScale = clamp(0.4 * (tEx / 1.6) + 0.6 * (bSc / 1.3), 0.45, 2.6);
     return {
+      shape: state.shape || 'square',
       printWidthMm: Number(printSizeIn.value) || 120,
       baseThickMm: Number(baseThickIn.value) || 3.5,
       heightScale,
@@ -1344,22 +1345,12 @@ export function initMap3dStudio() {
   // Tile Shape (Square / Circle / Hexagon) & Quick Print Size Chips
   host.querySelectorAll('[data-m3d-shape]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const nextShape = btn.dataset.m3dShape || 'square';
-      const prevShape = state.shape;
-      state.shape = nextShape;
+      state.shape = btn.dataset.m3dShape || 'square';
       host.querySelectorAll('[data-m3d-shape]').forEach((b) => b.classList.toggle('active', b === btn));
       drawSlippyMap();
-      if (state.useCity3d && nextShape !== 'square') {
-        // Circle & Hexagon coasters use our watertight polar slicer mesh
-        setSlicerRendererMode(false);
-        if (state.rawData) rebuildMeshFromCurrentData();
-        else generateWatertightMesh();
-      } else if (!state.useCity3d && nextShape === 'square' && prevShape !== 'square' && slicerC3d.model && state.spanMeters <= 1600) {
-        setSlicerRendererMode(true);
-        applySlicerCity3dTheme(slicerC3d.look);
+      if (state.useCity3d) {
         pushSlicerCity3dOpts();
-        syncHasModelUi();
-      } else if (state.rawData && !state.useCity3d) {
+      } else if (state.rawData) {
         rebuildMeshFromCurrentData();
       }
     });
@@ -1491,7 +1482,6 @@ export function initMap3dStudio() {
   async function generateFromLiveMap() {
     if (state.busy) return;
     const preferCity3d =
-      state.shape === 'square' &&
       state.spanMeters <= 1600 &&
       !window.location.search.includes('testRun=');
 
@@ -1698,7 +1688,8 @@ export function initMap3dStudio() {
       try {
         const mm = Number(printSizeIn.value) || 120;
         const blob = await slicerC3d.scene.stl(mm);
-        downloadBlob(blob, `sac-norad-city3d-${slugName()}-${mm}mm.stl`);
+        const shapeTag = state.shape === 'square' ? '' : `-${state.shape}`;
+        downloadBlob(blob, `sac-norad-city3d-${slugName()}-${mm}mm${shapeTag}.stl`);
         showToast(`Downloaded ${mm} mm City 3D .STL (${formatBytes(blob.size)})`);
         trackEvent('map3d_export_stl', { engine: 'city3d', mm });
       } catch (err) {
