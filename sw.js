@@ -1,6 +1,6 @@
 // Sac-Norad Service Worker — Full Offline PWA Support (sac-norad.net)
 
-const APP_CACHE = 'sac-norad-app-v128';
+const APP_CACHE = 'sac-norad-app-v131';
 const CDN_CACHE = 'sac-norad-cdn-v1';
 
 const APP_ASSETS = [
@@ -12,9 +12,9 @@ const APP_ASSETS = [
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './css/styles.css',
-  './css/styles.css?v=130',
+  './css/styles.css?v=131',
   './js/app.js',
-  './js/app.js?v=130',
+  './js/app.js?v=131',
   './js/customSelect.js',
   './js/uxEnhancements.js',
   './js/uxEnhancements.js?v=119',
@@ -91,6 +91,7 @@ const CDN_ASSETS = [
 
 const CACHEABLE_EXTERNAL_HOSTS = new Set([
   'cdn.jsdelivr.net',
+  'esm.sh',
   'fonts.googleapis.com',
   'fonts.gstatic.com',
 ]);
@@ -166,11 +167,12 @@ self.addEventListener('fetch', (event) => {
 
   // Same-origin app assets: Network-First so updates land immediately, with instant offline cache fallback
   if (url.origin === self.location.origin) {
+    const isHtmlDoc = request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('/index.html');
     event.respondWith(
       (async () => {
         const cache = await caches.open(APP_CACHE);
         try {
-          const response = await fetch(request);
+          const response = await fetch(request, isHtmlDoc ? { cache: 'no-cache' } : undefined);
           if (response && response.ok) {
             cache.put(request, response.clone());
           }

@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { mountCity3dDiorama } from './city3dStudio.js?v=130';
+import { mountCity3dDiorama } from './city3dStudio.js?v=131';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -1548,6 +1548,7 @@ export function initMap3dStudio() {
         requestAnimationFrame(() => dioramaCtl?.activate(coordsOverride));
       }
     } else {
+      dioramaCtl?.setPaused?.(true);
       requestAnimationFrame(() => {
         resizeMapCanvas();
         viewer.resize();
@@ -1604,8 +1605,12 @@ export function initMap3dStudio() {
     }).observe(host);
   }
   window.addEventListener('sac-norad:route', (e) => {
-    if (e.detail?.route === 'map-3d') onShow();
+    if (e.detail?.route === 'map-3d') {
+      onShow();
+    } else {
+      dioramaCtl?.setPaused?.(true);
+    }
   });
 
-  return { onShow, getState: () => ({ mesh: state.mesh }) };
+  return { onShow, getState: () => ({ mesh: state.mesh, dioramaPaused: dioramaCtl?.isPaused?.() ?? false }) };
 }

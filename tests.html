@@ -122,15 +122,17 @@
       color: var(--text-tertiary);
       flex-shrink: 0;
     }
-    /* Off-screen live iframe with real desktop dimensions for genuine E2E testing */
+    /* Hidden live iframe with real desktop dimensions (composited so canvas streams & rAF run authentically) */
     #app-sandbox {
       position: fixed;
-      left: -2000px;
+      left: 0;
       top: 0;
       width: 1280px;
       height: 820px;
       border: 0;
-      visibility: hidden;
+      opacity: 0.001;
+      pointer-events: none;
+      z-index: 9999;
     }
     @media (max-width: 680px) {
       .test-summary {

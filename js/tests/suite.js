@@ -1817,7 +1817,12 @@ function buildSuites(ctx) {
             // Tab 11: Playground Preview & HTML Download
             ctx.doc.getElementById('dev-tab-play').click();
             ctx.doc.getElementById('dev-play-run').click();
-            assert(ctx.doc.getElementById('dev-play-frame').srcdoc.includes('Hello from Sac-Norad'), 'Playground srcdoc');
+            await waitFor(
+              () => ctx.doc.getElementById('dev-play-frame').srcdoc.includes('Hello from Sac-Norad'),
+              5000,
+              40,
+              'Playground srcdoc'
+            );
 
             // Tab 12: Dev Assets — Favicon .ico binary + Code-to-Image PNG + Placeholder SVG
             ctx.doc.getElementById('dev-tab-assets').click();
@@ -2814,10 +2819,10 @@ function buildSuites(ctx) {
             assert(Boolean(mp4Btn) && Boolean(doc.getElementById('wb-sim-rec')), 'MP4 recording controls mounted');
             ctx.dl.clear();
             mp4Btn.click();
-            await pause(550);
+            await pause(1100);
             assert(mp4Btn.classList.contains('recording'), 'MP4 button enters live recording state');
             mp4Btn.click();
-            const vidOut = await ctx.dl.waitForDownload(5000);
+            const vidOut = await ctx.dl.waitForDownload(8000);
             assert(/^sac-norad-simulation\.(mp4|webm)$/.test(vidOut.filename), `Exported simulation video (${vidOut.filename})`);
             assert(vidOut.blob && vidOut.blob.size > 0, `Simulation video non-empty (${vidOut.blob?.size || 0} B)`);
             if (doc.getElementById('wb-sim-btn').classList.contains('active')) {

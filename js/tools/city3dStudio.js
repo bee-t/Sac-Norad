@@ -43,7 +43,7 @@ const FILAMENT_SWATCHES = [
 let bundlePromise = null;
 function loadCity3dEngine() {
   if (!bundlePromise) {
-    bundlePromise = import('./city3dBundle.js?v=130').catch((err) => {
+    bundlePromise = import('./city3dBundle.js?v=131').catch((err) => {
       bundlePromise = null;
       throw err;
     });
@@ -284,7 +284,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     stageEl.style.backgroundColor = lk.sky;
     stageEl.style.setProperty('--c3d-sky', lk.sky);
     stageEl.style.setProperty('--c3d-ink', lk.ink);
-    stageEl.classList.toggle('c3d-dark', lookId === 'night' || lookId === 'blueprint');
+    stageEl.classList.toggle('c3d-dark', lookId === 'snow' || lookId === 'night' || lookId === 'blueprint');
   }
 
   function setBusy(on, msg = '') {
@@ -476,7 +476,11 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
           const item = document.createElement('button');
           item.type = 'button';
           item.className = 'c3d-suggest-item';
-          item.innerHTML = `<strong>${h.name}</strong><span>${h.detail || ''}</span>`;
+          const titleEl = document.createElement('strong');
+          titleEl.textContent = h.name || '';
+          const detailEl = document.createElement('span');
+          detailEl.textContent = h.detail || '';
+          item.append(titleEl, detailEl);
           item.addEventListener('click', () => {
             searchIn.value = h.name;
             suggestEl.classList.add('hidden');
@@ -645,18 +649,33 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   let hasStarted = false;
   return {
     activate(coordsOverride = null) {
+      scene?.setPaused?.(false);
       if (coordsOverride) {
         const snapSize = DIORAMA_SIZES.reduce(
           (best, s) => (Math.abs(s.value - (coordsOverride.size || 400)) < Math.abs(best - (coordsOverride.size || 400)) ? s.value : best),
           400
         );
         hasStarted = true;
+        const rawName = (coordsOverride.name || '').trim();
+        const looksLikeCoords = !rawName || /^[\d.\-_\s,°NSEW]+$/.test(rawName);
+        const initialName = looksLikeCoords ? 'Selected Area' : rawName;
         loadArea({
-          name: coordsOverride.name || area.name,
+          name: initialName,
           lat: coordsOverride.lat,
           lon: coordsOverride.lon,
           size: snapSize,
-        }, { notifySync: false });
+        }, { notifySync: false }).then(async () => {
+          if (looksLikeCoords && eng?.nameAt && scene) {
+            try {
+              const resolved = await eng.nameAt(coordsOverride.lat, coordsOverride.lon);
+              if (resolved && Math.abs(area.lat - coordsOverride.lat) < 1e-4 && Math.abs(area.lon - coordsOverride.lon) < 1e-4) {
+                area = { ...area, name: resolved };
+                syncActivePills();
+                scene.setLook(area);
+              }
+            } catch {}
+          }
+        });
         return;
       }
       if (!hasStarted) {
@@ -664,6 +683,10 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
         loadArea(area, { notifySync: false });
       }
     },
+    setPaused(paused) {
+      scene?.setPaused?.(Boolean(paused));
+    },
+    isPaused: () => Boolean(scene?.isPaused?.()),
     getArea: () => ({ ...area }),
   };
 }

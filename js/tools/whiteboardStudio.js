@@ -4052,7 +4052,11 @@ export function initWhiteboardStudio(onSendToLatex) {
     const sess = recSession;
     clearInterval(sess.timer);
     clearTimeout(sess.maxTimer);
+    clearTimeout(sess.fallbackTimer);
     if (sess.recorder && sess.recorder.state !== 'inactive') {
+      try {
+        if (sess.recorder.state === 'recording') sess.recorder.requestData();
+      } catch {}
       try { sess.recorder.stop(); } catch {}
     } else {
       recSession = null;
@@ -4075,44 +4079,105 @@ export function initWhiteboardStudio(onSendToLatex) {
     syncSelectionUi();
 
     const fmt = pickBestVideoMime();
-    const stream = canvas.captureStream(60);
-    const opts = { videoBitsPerSecond: 6000000 };
-    if (fmt.mime) opts.mimeType = fmt.mime;
 
-    let recorder;
-    try {
-      recorder = new MediaRecorder(stream, opts);
-    } catch {
+    const startWithMime = (mimeInfo, allowFallback) => {
+      const stream = canvas.captureStream(60);
+      const opts = { videoBitsPerSecond: 6000000 };
+      if (mimeInfo.mime) opts.mimeType = mimeInfo.mime;
+
+      let recorder;
       try {
-        recorder = new MediaRecorder(stream);
+        recorder = new MediaRecorder(stream, opts);
       } catch {
-        showToast('Could not start local video recorder');
-        return;
+        try {
+          recorder = new MediaRecorder(stream);
+        } catch {
+          try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+          showToast('Could not start local video recorder');
+          return null;
+        }
       }
-    }
 
-    const chunks = [];
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-    };
-    recorder.onstop = () => {
-      try { stream.getTracks().forEach((t) => t.stop()); } catch {}
-      const blobType = recorder.mimeType || fmt.mime || 'video/mp4';
-      const outExt = blobType.includes('mp4') ? 'mp4' : 'webm';
-      const blob = new Blob(chunks, { type: blobType });
-      recSession = null;
-      updateRecButtons();
+      const chunks = [];
+      let switched = false;
+      let paintKick = null;
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      const fallbackToSoftware = () => {
+        if (switched || !allowFallback || !recSession || recSession.recorder !== recorder) return;
+        const vp8 = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
+          ? { mime: 'video/webm;codecs=vp8', ext: 'webm', label: 'WebM (VP8)' }
+          : { mime: 'video/webm', ext: 'webm', label: 'WebM' };
+        switched = true;
+        if (paintKick) { clearInterval(paintKick); paintKick = null; }
+        try { if (recorder.state !== 'inactive') recorder.stop(); } catch {}
+        try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+        const nextRec = startWithMime(vp8, false);
+        if (nextRec && recSession) {
+          recSession.recorder = nextRec;
+        }
+      };
+      recorder.onerror = () => fallbackToSoftware();
+      recorder.onstop = () => {
+        if (paintKick) { clearInterval(paintKick); paintKick = null; }
+        if (switched) return;
+        try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+        const blobType = recorder.mimeType || mimeInfo.mime || 'video/mp4';
+        const outExt = blobType.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: blobType });
+        if (recSession && recSession.recorder === recorder) {
+          clearInterval(recSession.timer);
+          clearTimeout(recSession.maxTimer);
+          clearTimeout(recSession.fallbackTimer);
+          recSession = null;
+        }
+        updateRecButtons();
+        render();
+        if (blob.size > 0) {
+          downloadBlob(blob, `sac-norad-simulation.${outExt}`);
+          showToast(`Saved ${outExt.toUpperCase()} simulation video (${(blob.size / 1024 / 1024).toFixed(2)} MB)`);
+          trackEvent('whiteboard_export_mp4', { ext: outExt });
+        } else {
+          showToast('Video encoder returned empty recording — try recording for at least 1 second');
+        }
+      };
+
+      recorder.start(150);
       render();
-      if (blob.size > 0) {
-        downloadBlob(blob, `sac-norad-simulation.${outExt}`);
-        showToast(`Saved ${outExt.toUpperCase()} simulation video (${(blob.size / 1024 / 1024).toFixed(2)} MB)`);
-        trackEvent('whiteboard_export_mp4', { ext: outExt });
+      // Keep frames flowing into captureStream even if rAF is throttled
+      paintKick = setInterval(() => {
+        if (recorder.state !== 'recording') {
+          clearInterval(paintKick);
+          paintKick = null;
+          return;
+        }
+        render();
+      }, 80);
+      if (allowFallback && mimeInfo.mime && !mimeInfo.mime.includes('vp8')) {
+        const fbTimer = setTimeout(() => {
+          if (!switched && chunks.length === 0 && recSession && recSession.recorder === recorder) {
+            try { if (recorder.state === 'recording') recorder.requestData(); } catch {}
+            setTimeout(() => {
+              if (!switched && chunks.length === 0 && recSession && recSession.recorder === recorder) {
+                fallbackToSoftware();
+              }
+            }, 60);
+          }
+        }, 260);
+        if (recSession) recSession.fallbackTimer = fbTimer;
+        else recorder._pendingFbTimer = fbTimer;
       }
+      return recorder;
     };
+
+    const initialRec = startWithMime(fmt, true);
+    if (!initialRec) return;
 
     recSession = {
-      recorder,
+      recorder: initialRec,
       startedAt: performance.now(),
+      fallbackTimer: initialRec._pendingFbTimer || null,
       timer: setInterval(updateRecButtons, 300),
       maxTimer: setTimeout(() => {
         if (recSession) {
@@ -4122,7 +4187,6 @@ export function initWhiteboardStudio(onSendToLatex) {
       }, 60000),
     };
 
-    recorder.start(250);
     startSimLoop();
     updateRecButtons();
     showToast(`Recording 60fps ${fmt.label} — adjust RPS or kill nodes, then click ⏹ to save`);
