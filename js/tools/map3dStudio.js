@@ -189,7 +189,7 @@ function buildStudioHtml() {
   </div>
 
   <!-- Right Column: Hardware-Accelerated 3D Orbit Preview & Print Controls -->
-  <div class="panel-elevated m3d-preview-col">
+  <div id="m3d-preview-col" class="panel-elevated m3d-preview-col">
     <div id="m3d-gl-stage" class="m3d-gl-stage">
       <canvas id="m3d-gl-canvas" class="m3d-gl-canvas"></canvas>
       <canvas id="m3d-c3d-canvas" class="m3d-gl-canvas m3d-c3d-canvas hidden"></canvas>
@@ -225,6 +225,7 @@ function buildStudioHtml() {
         <div class="m3d-gl-tools">
           <div class="m3d-mat-row" title="Preview filament material">${matHtml}</div>
           <button type="button" id="m3d-reset-cam" class="m3d-mini-btn" title="Reset 3D camera">↺</button>
+          <button type="button" id="m3d-fs-btn" class="m3d-mini-btn" aria-pressed="false" title="Fullscreen Fine-Tune Mode (Esc to exit)">⛶</button>
         </div>
       </div>
       <div id="m3d-diorama-caption" class="m3d-diorama-caption hidden">
@@ -234,6 +235,15 @@ function buildStudioHtml() {
       <div id="m3d-look-bar" class="m3d-look-bar hidden" role="group" aria-label="Studio lighting look">${lookHtml}</div>
       <div id="m3d-gl-hint" class="m3d-gl-hint hidden">Drag to orbit · Scroll to zoom</div>
     </div>
+
+    <div class="m3d-preview-inspector">
+      <div class="m3d-fs-head">
+        <div>
+          <strong>Fine-Tune 3D Model</strong>
+          <span>Adjust size, relief, layers &amp; export directly · Esc to exit</span>
+        </div>
+        <button type="button" id="m3d-fs-exit" class="icon-btn" title="Exit Fullscreen (Esc)" aria-label="Exit Fullscreen">✕</button>
+      </div>
 
     <div id="m3d-stats-strip" class="m3d-stats-grid tabular">
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Dimensions</span><strong id="m3d-stat-size">—</strong></div>
@@ -339,6 +349,7 @@ function buildStudioHtml() {
     <p class="m3d-footnote">
       Watertight manifold solid ready for Bambu Studio, PrusaSlicer, Cura &amp; OrcaSlicer. Map tiles &amp; elevation load from OpenStreetMap / AWS Open Data; all 3D geometry &amp; STL encoding run 100% locally in your browser.
     </p>
+    </div>
   </div>
 </div>`;
 }
@@ -835,7 +846,32 @@ export function initMap3dStudio() {
   const mapStage = document.getElementById('m3d-map-stage');
   const mapCanvas = document.getElementById('m3d-map-canvas');
   const mctx = mapCanvas.getContext('2d');
+  const previewCol = document.getElementById('m3d-preview-col');
+  const slicerFsBtn = document.getElementById('m3d-fs-btn');
+  const slicerFsExitBtn = document.getElementById('m3d-fs-exit');
   const glStage = document.getElementById('m3d-gl-stage');
+
+  function setSlicerFullscreen(on) {
+    if (!previewCol) return;
+    const next = typeof on === 'boolean' ? on : !previewCol.classList.contains('m3d-fullscreen');
+    previewCol.classList.toggle('m3d-fullscreen', next);
+    document.body.classList.toggle('play-fs-lock', next);
+    if (slicerFsBtn) {
+      slicerFsBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+      slicerFsBtn.textContent = next ? '✕' : '⛶';
+      slicerFsBtn.title = next ? 'Exit Fullscreen (Esc)' : 'Fullscreen Fine-Tune Mode (Esc to exit)';
+    }
+    requestAnimationFrame(() => {
+      viewer.resize();
+    });
+  }
+  slicerFsBtn?.addEventListener('click', () => setSlicerFullscreen());
+  slicerFsExitBtn?.addEventListener('click', () => setSlicerFullscreen(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && previewCol?.classList.contains('m3d-fullscreen')) {
+      setSlicerFullscreen(false);
+    }
+  });
   const glCanvas = document.getElementById('m3d-gl-canvas');
   const c3dCanvas = document.getElementById('m3d-c3d-canvas');
   const c3dVeil = document.getElementById('m3d-c3d-veil');
@@ -1522,7 +1558,7 @@ export function initMap3dStudio() {
 
       statusBadge.className = 'badge badge-success';
       statusBadge.textContent = st
-        ? `City 3D ready · ${st.buildingCount} buildings${st.landmarkCount ? ` · ${st.landmarkCount} landmark` : ''}`
+        ? `City 3D ready · ${st.buildingCount} buildings${st.landmarkCount ? ` · ${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}` : ''}`
         : 'City 3D model ready';
       trackEvent('map3d_generate_city3d', { size: area.size, look: area.look });
     } catch (err) {
@@ -1865,6 +1901,7 @@ export function initMap3dStudio() {
     activeStudioMode = mode === 'slicer' ? 'slicer' : 'diorama';
     const isDiorama = activeStudioMode === 'diorama';
     // Always release fullscreen scroll lock before swapping views
+    setSlicerFullscreen(false);
     document.body.classList.remove('play-fs-lock');
     document.activeElement?.blur?.();
     modeDioramaBtn?.classList.toggle('active', isDiorama);
@@ -1979,6 +2016,7 @@ export function initMap3dStudio() {
     if (e.detail?.route === 'map-3d') {
       onShow();
     } else {
+      setSlicerFullscreen(false);
       dioramaCtl?.setPaused?.(true);
       slicerC3d.scene?.setPaused?.(true);
     }
