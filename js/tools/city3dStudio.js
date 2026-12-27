@@ -44,7 +44,7 @@ const FILAMENT_SWATCHES = [
 let bundlePromise = null;
 export function loadCity3dEngine() {
   if (!bundlePromise) {
-    bundlePromise = import('./city3dBundle.js?v=140').catch((err) => {
+    bundlePromise = import('./city3dBundle.js?v=141').catch((err) => {
       bundlePromise = null;
       throw err;
     });
@@ -520,7 +520,9 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       await scene.ready;
       if (ctrl.signal.aborted) return;
 
-      const model = await eng.modelFor(area, ctrl.signal);
+      const model = await eng.modelFor(area, ctrl.signal, (msg) => {
+        if (!ctrl.signal.aborted) setBusy(true, msg);
+      });
       if (ctrl.signal.aborted) return;
 
       scene.show(model, area);

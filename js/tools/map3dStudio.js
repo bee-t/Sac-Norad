@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=140';
+import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=141';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -202,7 +202,7 @@ function buildStudioHtml() {
       </div>
       <input id="m3d-span-slider" class="range" type="range" min="200" max="16000" step="50" value="600" />
       <div class="m3d-span-foot">
-        <span id="m3d-layer-hint" class="m3d-hint">≤ 4.5 km includes 3D buildings, parks, streets &amp; water. Wider areas (up to 16 km) showcase terrain relief, rivers &amp; highways.</span>
+        <span id="m3d-layer-hint" class="m3d-hint">Full Three.js City 3D buildings, streets, parks, water &amp; terrain relief across the entire 200 m – 16 km range.</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" id="m3d-open-diorama-btn" class="btn btn-secondary btn-sm" title="Render this exact map spot in the Three.js City 3D Diorama engine">✦ Open in City 3D</button>
           <button type="button" id="m3d-generate-btn" class="btn btn-primary btn-sm">Generate 3D Model</button>
@@ -1226,9 +1226,7 @@ export function initMap3dStudio() {
     coordsPill.textContent = `${Math.abs(state.lat).toFixed(4)}° ${ns}, ${Math.abs(state.lon).toFixed(4)}° ${ew}`;
     const spanTxt = `${formatSpan(state.spanMeters)} × ${formatSpan(state.spanMeters)}`;
     spanVal.textContent = spanTxt;
-    const layers = state.spanMeters <= 4600
-      ? 'Terrain + 3D Buildings + Streets + Water'
-      : 'Terrain Relief + Water + Major Highways';
+    const layers = 'Terrain + 3D Buildings + Streets + Water';
     scalePill.textContent = `${spanTxt} · ${layers}`;
     syncSpanChips();
   }
@@ -1681,7 +1679,12 @@ export function initMap3dStudio() {
       await slicerC3d.scene.ready;
       if (ctrl.signal.aborted) return;
 
-      const model = await slicerC3d.eng.modelFor(area, ctrl.signal);
+      const model = await slicerC3d.eng.modelFor(area, ctrl.signal, (msg) => {
+        if (!ctrl.signal.aborted) {
+          setLoading(true, msg);
+          statusBadge.textContent = msg;
+        }
+      });
       if (ctrl.signal.aborted) return;
 
       slicerC3d.model = model;
