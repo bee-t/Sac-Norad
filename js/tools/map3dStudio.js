@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=137';
+import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=138';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -111,6 +111,30 @@ function isDarkTheme() {
   return document.documentElement.getAttribute('data-theme') === 'dark';
 }
 
+const MICO = {
+  cube: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 13.8 5v6L8 14.2 2.2 11V5L8 1.8Z"/><path d="M2.2 5 8 8.2 13.8 5M8 8.2v6"/></svg>`,
+  map: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.8 5.8 2l4.4 1.8L14.5 2v10.2L10.2 14l-4.4-1.8L1.5 14V3.8Z"/><path d="M5.8 2v10.2M10.2 3.8V14"/></svg>`,
+  reset: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 7.6A5.2 5.2 0 1 1 4.4 12"/><path d="M2.5 4.2v3.5h3.5"/></svg>`,
+  expand: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.8 2.5h3.7v3.7M6.2 13.5H2.5V9.8M13.5 2.5 9.2 6.8M2.5 13.5l4.3-4.3"/></svg>`,
+  close: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.8 3.8 12.2 12.2M12.2 3.8 3.8 12.2"/></svg>`,
+  square: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.8" y="2.8" width="10.4" height="10.4" rx="2.2"/></svg>`,
+  circle: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="8" cy="8" r="5.3"/></svg>`,
+  hex: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 13 5.1v5.8L8 13.8 3 10.9V5.1L8 2.2Z"/></svg>`,
+  spark: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 9.5 6l4.7 1.5-4.7 1.5L8 13.7 6.5 9 1.8 7.5 6.5 6 8 1.8Z"/></svg>`,
+  chev: `<svg class="m3d-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.8 10.2 8 6 12.2"/></svg>`,
+  pin: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 14s4.5-3.9 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 10.1 8 14 8 14Z"/><circle cx="8" cy="6.5" r="1.5"/></svg>`,
+  heart: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.4s-5.2-3.2-5.2-6.8A3 3 0 0 1 8 4.4a3 3 0 0 1 5.2 2.2c0 3.6-5.2 6.8-5.2 6.8Z"/></svg>`,
+  star: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="m8 2.2 1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3 4.4 13.2l.7-4-2.9-2.8 4-.6L8 2.2Z"/></svg>`,
+  target: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="4.6"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/><path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6"/></svg>`,
+  keychain: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.6" cy="8" r="3.2"/><path d="M8.8 8h5.2M12 8v2.2M14 8v1.5"/></svg>`,
+  wall: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="11" height="9" rx="1.6"/><path d="M5.6 4.5 8 2.2l2.4 2.3"/></svg>`,
+  magnet: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v4.8a4 4 0 0 0 8 0V3M4 5.5h2.2M9.8 5.5H12"/></svg>`,
+  dl: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.8M5 7.6 8 10.6l3-3M2.8 13.2h10.4"/></svg>`,
+  layers: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14 5.5 8 8.8 2 5.5 8 2.2Z"/><path d="M2 8.8 8 12.1 14 8.8"/><path d="M2 11.6 8 14.8 14 11.6"/></svg>`,
+  spin: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.8 2.6v2.8H11"/><path d="m6.8 6.2 3 1.8-3 1.8V6.2Z" fill="currentColor" stroke="none"/></svg>`,
+  camera: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="4.2" width="11.6" height="8.6" rx="1.8"/><circle cx="8" cy="8.5" r="2.2"/><path d="M5.6 4.2 6.5 2.8h3l.9 1.4"/></svg>`,
+};
+
 function buildStudioHtml() {
   const presetHtml = MAP_PRESETS.map((p) => (
     `<button type="button" class="m3d-preset-chip" data-m3d-preset="${p.id}" title="${p.hint}">${p.name}</button>`
@@ -126,8 +150,8 @@ function buildStudioHtml() {
 
   return `
 <div class="m3d-mode-bar" role="tablist" aria-label="3D Map Studio Mode">
-  <button type="button" id="m3d-mode-diorama" class="m3d-mode-btn active" role="tab" aria-selected="true">✦ City 3D Diorama <span class="m3d-mode-tag">Three.js · MIT</span></button>
-  <button type="button" id="m3d-mode-slicer" class="m3d-mode-btn" role="tab" aria-selected="false">⬡ 3D Print Slicer Mode <span class="m3d-mode-tag">Watertight STL · AMS</span></button>
+  <button type="button" id="m3d-mode-diorama" class="m3d-mode-btn active" role="tab" aria-selected="true">${MICO.cube}<span>City 3D Diorama</span></button>
+  <button type="button" id="m3d-mode-slicer" class="m3d-mode-btn" role="tab" aria-selected="false">${MICO.map}<span>Map &amp; Heightmap Slicer</span></button>
 </div>
 <div id="m3d-diorama-pane" class="m3d-diorama-pane"></div>
 <div id="m3d-slicer-pane" class="m3d-shell hidden">
@@ -224,12 +248,12 @@ function buildStudioHtml() {
         <span id="m3d-status-badge" class="badge badge-neutral">Select area &amp; click Generate</span>
         <div class="m3d-gl-tools">
           <div class="m3d-mat-row" title="Preview filament material">${matHtml}</div>
-          <button type="button" id="m3d-reset-cam" class="m3d-mini-btn" title="Reset 3D camera">↺</button>
-          <button type="button" id="m3d-fs-btn" class="m3d-mini-btn" aria-pressed="false" title="Fullscreen Fine-Tune Mode (Esc to exit)">⛶</button>
+          <button type="button" id="m3d-reset-cam" class="m3d-mini-btn" title="Reset 3D camera" aria-label="Reset 3D camera">${MICO.reset}</button>
+          <button type="button" id="m3d-fs-btn" class="m3d-mini-btn" aria-pressed="false" title="Fullscreen Fine-Tune Mode (Esc to exit)" aria-label="Fullscreen Fine-Tune Mode">${MICO.expand}</button>
         </div>
       </div>
       <div id="m3d-pin-banner" class="c3d-pin-banner hidden" role="status">
-        🎯 Click any building or street to drop your 3D pin · <button type="button" id="m3d-pin-cancel">Done</button>
+        ${MICO.target}<span>Click anywhere on the 3D model to place your pin</span><button type="button" id="m3d-pin-cancel">Done</button>
       </div>
       <div id="m3d-diorama-caption" class="m3d-diorama-caption hidden">
         <strong id="m3d-caption-title">Munich Old Town</strong>
@@ -243,11 +267,12 @@ function buildStudioHtml() {
       <div class="m3d-fs-head">
         <div>
           <strong>Fine-Tune 3D Model</strong>
-          <span>Adjust size, relief, layers, plaque, pin &amp; export · Esc to exit</span>
+          <span>Size, relief, layers, plaque, pin &amp; export · Esc to exit</span>
         </div>
-        <button type="button" id="m3d-fs-exit" class="icon-btn" title="Exit Fullscreen (Esc)" aria-label="Exit Fullscreen">✕</button>
+        <button type="button" id="m3d-fs-exit" class="icon-btn" title="Exit Fullscreen (Esc)" aria-label="Exit Fullscreen">${MICO.close}</button>
       </div>
 
+    <div class="m3d-inspector-scroll">
     <div id="m3d-stats-strip" class="m3d-stats-grid tabular">
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Dimensions</span><strong id="m3d-stat-size">—</strong></div>
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Mesh / STL</span><strong id="m3d-stat-tris">—</strong></div>
@@ -258,9 +283,9 @@ function buildStudioHtml() {
     <div class="m3d-controls-card">
       <div class="m3d-shape-bar">
         <div class="m3d-seg" role="group" aria-label="Tile shape">
-          <button type="button" class="m3d-seg-btn active" data-m3d-shape="square">▢ Square</button>
-          <button type="button" class="m3d-seg-btn" data-m3d-shape="circle">◯ Circle</button>
-          <button type="button" class="m3d-seg-btn" data-m3d-shape="hexagon">⬡ Hexagon</button>
+          <button type="button" class="m3d-seg-btn active" data-m3d-shape="square">${MICO.square}<span>Square</span></button>
+          <button type="button" class="m3d-seg-btn" data-m3d-shape="circle">${MICO.circle}<span>Circle</span></button>
+          <button type="button" class="m3d-seg-btn" data-m3d-shape="hexagon">${MICO.hex}<span>Hexagon</span></button>
         </div>
         <div class="m3d-size-chips" aria-label="Quick print bed sizes">
           <button type="button" class="m3d-size-chip" data-m3d-mm="95" title="Coaster size (95 mm)">95</button>
@@ -338,67 +363,71 @@ function buildStudioHtml() {
 
       <details id="m3d-maker-drawer" class="m3d-maker-drawer hidden">
         <summary class="m3d-maker-summary">
-          <span class="m3d-maker-title">✨ Personalize &amp; Print Hardware</span>
-          <span id="m3d-maker-badge" class="m3d-maker-badge">3D Plaque · Drop Pin · Keychain / Magnets</span>
+          <span class="m3d-maker-title">${MICO.spark}<span>Personalize</span></span>
+          <span class="m3d-maker-right">
+            <span id="m3d-maker-badge" class="m3d-maker-badge">Plaque · Pin · Hardware</span>
+            ${MICO.chev}
+          </span>
         </summary>
         <div class="m3d-maker-body">
-          <div class="m3d-maker-row">
+          <div class="m3d-maker-block">
             <label class="m3d-pill-toggle"><input id="m3d-opt-plaque" type="checkbox" /><span>3D Embossed Plaque</span></label>
-            <div class="m3d-maker-inputs">
+            <div id="m3d-plaque-inputs" class="m3d-maker-inputs hidden">
               <input id="m3d-plaque-title" class="input m3d-mini-input" type="text" maxlength="34" placeholder="Custom title (defaults to city)" />
               <input id="m3d-plaque-sub" class="input m3d-mini-input" type="text" maxlength="34" placeholder="Subtitle / coords (Square)" />
             </div>
           </div>
 
-          <div class="m3d-maker-row">
-            <span class="m3d-maker-lbl">3D Location Pin</span>
-            <div class="m3d-maker-inline">
-              <div class="m3d-seg" role="group" aria-label="3D pin marker style">
-                <button type="button" class="m3d-seg-btn active" data-m3d-pin="none">Off</button>
-                <button type="button" class="m3d-seg-btn" data-m3d-pin="pin">📍 Pin</button>
-                <button type="button" class="m3d-seg-btn" data-m3d-pin="heart">❤️ Heart</button>
-                <button type="button" class="m3d-seg-btn" data-m3d-pin="star">⭐ Star</button>
+          <div class="m3d-maker-block">
+            <div class="m3d-maker-block-head">
+              <span class="m3d-maker-lbl">3D Location Pin</span>
+              <div id="m3d-pin-actions" class="m3d-pin-actions hidden">
+                <button type="button" id="m3d-pin-place" class="btn btn-secondary btn-sm m3d-xs-btn" title="Click anywhere on the 3D model to move your pin">${MICO.target}<span>Place on 3D</span></button>
+                <button type="button" id="m3d-pin-center" class="btn btn-ghost btn-sm m3d-xs-btn" title="Reset pin to center">Center</button>
               </div>
-              <button type="button" id="m3d-pin-place" class="btn btn-secondary btn-sm" title="Click anywhere on the 3D city model to move your pin">🎯 Place</button>
-              <button type="button" id="m3d-pin-center" class="btn btn-ghost btn-sm" title="Center pin on model">Center</button>
+            </div>
+            <div class="m3d-seg m3d-seg-4" role="group" aria-label="3D pin marker style">
+              <button type="button" class="m3d-seg-btn active" data-m3d-pin="none">Off</button>
+              <button type="button" class="m3d-seg-btn" data-m3d-pin="pin">${MICO.pin}<span>Pin</span></button>
+              <button type="button" class="m3d-seg-btn" data-m3d-pin="heart">${MICO.heart}<span>Heart</span></button>
+              <button type="button" class="m3d-seg-btn" data-m3d-pin="star">${MICO.star}<span>Star</span></button>
             </div>
           </div>
 
-          <div class="m3d-maker-row">
+          <div class="m3d-maker-block">
             <span class="m3d-maker-lbl">Print Hardware</span>
-            <div class="m3d-maker-inline">
-              <div class="m3d-seg" role="group" aria-label="Functional print hardware">
-                <button type="button" class="m3d-seg-btn active" data-m3d-hw="none">None</button>
-                <button type="button" class="m3d-seg-btn" data-m3d-hw="keychain">🔑 Keychain</button>
-                <button type="button" class="m3d-seg-btn" data-m3d-hw="wall">🖼 Wall Tab</button>
-                <button type="button" class="m3d-seg-btn" data-m3d-hw="magnets">🧲 4× Magnets</button>
-              </div>
-              <span id="m3d-hw-hint" class="m3d-hw-hint"></span>
+            <div class="m3d-seg m3d-seg-4" role="group" aria-label="Functional print hardware">
+              <button type="button" class="m3d-seg-btn active" data-m3d-hw="none">None</button>
+              <button type="button" class="m3d-seg-btn" data-m3d-hw="keychain">${MICO.keychain}<span>Keychain</span></button>
+              <button type="button" class="m3d-seg-btn" data-m3d-hw="wall">${MICO.wall}<span>Wall Tab</span></button>
+              <button type="button" class="m3d-seg-btn" data-m3d-hw="magnets">${MICO.magnet}<span>Magnets</span></button>
             </div>
+            <span id="m3d-hw-hint" class="m3d-hw-hint"></span>
           </div>
         </div>
       </details>
     </div>
-
-    <div class="m3d-export-bar">
-      <div class="m3d-export-primary">
-        <button type="button" id="m3d-dl-stl" class="btn btn-primary" disabled>Download .STL</button>
-        <button type="button" id="m3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Download aligned per-layer STLs (Base, Buildings, Water, Roads/Trees, Plaque Text &amp; Pin) in one ZIP for Bambu AMS / Prusa MMU">🎨 Multi-Color .ZIP</button>
-        <button type="button" id="m3d-dl-glb" class="btn btn-secondary btn-sm" disabled title="Download full-color glTF 2.0 Binary .GLB for Blender, Bambu Studio &amp; 3D viewers">Download .GLB</button>
-      </div>
-      <div class="m3d-export-secondary">
-        <button type="button" id="m3d-dl-spin" class="btn btn-ghost btn-sm hidden" disabled title="Record a smooth 6-second 360° turntable video ready for X &amp; Instagram">🎬 360° Video</button>
-        <button type="button" id="m3d-dl-render" class="btn btn-ghost btn-sm" disabled title="Save high-resolution studio render card with city name &amp; coordinates">🖼 Render .PNG</button>
-        <button type="button" id="m3d-dl-obj" class="btn btn-ghost btn-sm" disabled>.OBJ</button>
-        <button type="button" id="m3d-dl-png" class="btn btn-ghost btn-sm" disabled>Heightmap .PNG</button>
-      </div>
     </div>
 
-    <div class="m3d-foot-row">
-      <span id="m3d-print-tip" class="m3d-print-tip">✓ 0.4 mm nozzle ready · Base flush at Z = 0</span>
-      <p class="m3d-footnote">
-        Watertight manifold solid ready for Bambu Studio, PrusaSlicer, Cura &amp; OrcaSlicer. All 3D geometry &amp; STL encoding run 100% locally in your browser.
-      </p>
+    <div class="m3d-export-dock">
+      <div class="m3d-export-bar">
+        <div class="m3d-export-primary">
+          <button type="button" id="m3d-dl-stl" class="btn btn-primary" disabled>${MICO.dl}<span>Download .STL</span></button>
+          <button type="button" id="m3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Aligned per-layer STLs (Base, Buildings, Water, Roads/Trees, Plaque Text &amp; Pin) for Bambu AMS / Prusa MMU">${MICO.layers}<span>Multi-Color .ZIP</span></button>
+          <button type="button" id="m3d-dl-glb" class="btn btn-secondary btn-sm" disabled title="Full-color glTF 2.0 Binary .GLB">.GLB</button>
+        </div>
+        <div class="m3d-export-secondary">
+          <button type="button" id="m3d-dl-spin" class="btn btn-ghost btn-sm hidden" disabled title="Record a smooth 6-second 360° turntable video ready for X &amp; Instagram">${MICO.spin}<span>360° Video</span></button>
+          <button type="button" id="m3d-dl-render" class="btn btn-ghost btn-sm" disabled title="Save high-resolution studio render card">${MICO.camera}<span>Render .PNG</span></button>
+          <button type="button" id="m3d-dl-obj" class="btn btn-ghost btn-sm" disabled>.OBJ</button>
+          <button type="button" id="m3d-dl-png" class="btn btn-ghost btn-sm" disabled>Heightmap</button>
+        </div>
+      </div>
+
+      <div class="m3d-foot-row">
+        <span id="m3d-print-tip" class="m3d-print-tip">✓ 0.4 mm nozzle ready · Prints flat, zero supports</span>
+        <p class="m3d-footnote">Watertight manifold solid · Z-up mm · 100% browser-local</p>
+      </div>
     </div>
     </div>
   </div>
@@ -909,7 +938,7 @@ export function initMap3dStudio() {
     document.body.classList.toggle('play-fs-lock', next);
     if (slicerFsBtn) {
       slicerFsBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
-      slicerFsBtn.textContent = next ? '✕' : '⛶';
+      slicerFsBtn.innerHTML = next ? MICO.close : MICO.expand;
       slicerFsBtn.title = next ? 'Exit Fullscreen (Esc)' : 'Fullscreen Fine-Tune Mode (Esc to exit)';
     }
     requestAnimationFrame(() => {
@@ -951,21 +980,27 @@ export function initMap3dStudio() {
   }
 
   function syncSlicerMakerBadge() {
+    const plaqueOn = Boolean(slicerOptPlaque?.checked);
+    const pinOn = slicerC3d.pinStyle !== 'none';
+    slicerPlaqueInputs?.classList.toggle('hidden', !plaqueOn);
+    slicerPinActions?.classList.toggle('hidden', !pinOn);
+    if (slicerPlaqueSub) slicerPlaqueSub.classList.toggle('hidden', state.shape !== 'square');
+
     const tags = [];
-    if (slicerOptPlaque?.checked) tags.push('3D Plaque');
-    if (slicerC3d.pinStyle !== 'none') tags.push(slicerC3d.pinStyle === 'heart' ? '❤️ Heart' : slicerC3d.pinStyle === 'star' ? '⭐ Star' : '📍 Pin');
-    if (slicerC3d.hardware === 'keychain') tags.push('🔑 Keychain');
-    else if (slicerC3d.hardware === 'wall') tags.push('🖼 Wall Tab');
-    else if (slicerC3d.hardware === 'magnets') tags.push('🧲 4× Magnets');
+    if (plaqueOn) tags.push('Plaque');
+    if (pinOn) tags.push(slicerC3d.pinStyle === 'heart' ? 'Heart' : slicerC3d.pinStyle === 'star' ? 'Star' : 'Pin');
+    if (slicerC3d.hardware === 'keychain') tags.push('Keychain');
+    else if (slicerC3d.hardware === 'wall') tags.push('Wall Tab');
+    else if (slicerC3d.hardware === 'magnets') tags.push('4× Magnets');
     if (slicerMakerBadge) {
-      slicerMakerBadge.textContent = tags.length ? tags.join(' · ') : '3D Plaque · Drop Pin · Keychain / Magnets';
+      slicerMakerBadge.textContent = tags.length ? tags.join(' · ') : 'Plaque · Pin · Hardware';
       slicerMakerBadge.classList.toggle('active', tags.length > 0);
     }
     if (slicerHwHint) {
       slicerHwHint.textContent =
         slicerC3d.hardware === 'magnets' ? '4 recessed 8.4×2.4 mm underside pockets (for 8×2 mm magnets)' :
-        slicerC3d.hardware === 'keychain' ? 'Reinforced 3.2 mm ring eyelet fused to back edge' :
-        slicerC3d.hardware === 'wall' ? 'Low-profile 3.6 mm nail hanger tab on back edge' : '';
+        slicerC3d.hardware === 'keychain' ? 'Reinforced 3.5 mm ring eyelet fused to back edge' :
+        slicerC3d.hardware === 'wall' ? 'Low-profile 3.8 mm nail hanger tab on back edge' : '';
     }
   }
 
@@ -1136,8 +1171,10 @@ export function initMap3dStudio() {
   const slicerMakerDrawer = document.getElementById('m3d-maker-drawer');
   const slicerMakerBadge = document.getElementById('m3d-maker-badge');
   const slicerOptPlaque = document.getElementById('m3d-opt-plaque');
+  const slicerPlaqueInputs = document.getElementById('m3d-plaque-inputs');
   const slicerPlaqueTitle = document.getElementById('m3d-plaque-title');
   const slicerPlaqueSub = document.getElementById('m3d-plaque-sub');
+  const slicerPinActions = document.getElementById('m3d-pin-actions');
   const slicerPinPlaceBtn = document.getElementById('m3d-pin-place');
   const slicerPinCenterBtn = document.getElementById('m3d-pin-center');
   const slicerPinBanner = document.getElementById('m3d-pin-banner');
@@ -1820,11 +1857,16 @@ export function initMap3dStudio() {
       pushSlicerCity3dOpts();
     });
   });
+  slicerMakerDrawer?.addEventListener('toggle', () => {
+    if (slicerMakerDrawer.open) {
+      requestAnimationFrame(() => slicerMakerDrawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    }
+  });
   syncSlicerMakerBadge();
 
   dlSpinBtn?.addEventListener('click', async () => {
     if (!state.useCity3d || !slicerC3d.scene || !slicerC3d.model) return;
-    const prev = dlSpinBtn.textContent;
+    const prev = dlSpinBtn.innerHTML;
     dlSpinBtn.disabled = true;
     dlSpinBtn.textContent = 'Spin 0%…';
     try {
@@ -1839,7 +1881,7 @@ export function initMap3dStudio() {
       showToast('Could not record 360° video in this browser');
     } finally {
       dlSpinBtn.disabled = !state.useCity3d || !slicerC3d.model;
-      dlSpinBtn.textContent = prev;
+      dlSpinBtn.innerHTML = prev;
     }
   });
 
@@ -1879,7 +1921,7 @@ export function initMap3dStudio() {
 
   dlStlBtn.addEventListener('click', async () => {
     if (state.useCity3d && slicerC3d.scene && slicerC3d.model) {
-      const prev = dlStlBtn.textContent;
+      const prev = dlStlBtn.innerHTML;
       dlStlBtn.disabled = true;
       dlStlBtn.textContent = 'Exporting STL…';
       try {
@@ -1894,7 +1936,7 @@ export function initMap3dStudio() {
         showToast('Could not export STL — try again');
       } finally {
         dlStlBtn.disabled = false;
-        dlStlBtn.textContent = prev;
+        dlStlBtn.innerHTML = prev;
       }
       return;
     }
@@ -1933,7 +1975,7 @@ export function initMap3dStudio() {
 
   dlRenderBtn.addEventListener('click', async () => {
     if (state.useCity3d && slicerC3d.scene && slicerC3d.model) {
-      const prev = dlRenderBtn.textContent;
+      const prev = dlRenderBtn.innerHTML;
       dlRenderBtn.disabled = true;
       dlRenderBtn.textContent = 'Rendering…';
       try {
@@ -1945,7 +1987,7 @@ export function initMap3dStudio() {
         showToast('Could not render PNG image');
       } finally {
         dlRenderBtn.disabled = false;
-        dlRenderBtn.textContent = prev;
+        dlRenderBtn.innerHTML = prev;
       }
       return;
     }
@@ -1961,7 +2003,7 @@ export function initMap3dStudio() {
   dlAmsBtn.addEventListener('click', async () => {
     if (state.useCity3d && slicerC3d.scene && slicerC3d.model) {
       dlAmsBtn.disabled = true;
-      const prevTxt = dlAmsBtn.textContent;
+      const prevHtml = dlAmsBtn.innerHTML;
       dlAmsBtn.textContent = 'Packing ZIP…';
       try {
         const [JSZipCtor, layers] = await Promise.all([ensureJsZip(), slicerC3d.scene.amsLayers()]);
@@ -1986,13 +2028,13 @@ export function initMap3dStudio() {
         showToast('Could not pack multi-color ZIP — try single .STL');
       } finally {
         dlAmsBtn.disabled = false;
-        dlAmsBtn.textContent = prevTxt;
+        dlAmsBtn.innerHTML = prevHtml;
       }
       return;
     }
     if (!state.mesh) return;
     dlAmsBtn.disabled = true;
-    const prevTxt = dlAmsBtn.textContent;
+    const prevHtml = dlAmsBtn.innerHTML;
     dlAmsBtn.textContent = 'Packing ZIP…';
     try {
       const JSZipCtor = await ensureJsZip();
@@ -2005,7 +2047,7 @@ export function initMap3dStudio() {
       showToast('Could not pack multi-color ZIP — try single .STL');
     } finally {
       dlAmsBtn.disabled = !state.mesh;
-      dlAmsBtn.textContent = prevTxt;
+      dlAmsBtn.innerHTML = prevHtml;
     }
   });
 

@@ -43,13 +43,36 @@ const FILAMENT_SWATCHES = [
 let bundlePromise = null;
 export function loadCity3dEngine() {
   if (!bundlePromise) {
-    bundlePromise = import('./city3dBundle.js?v=137').catch((err) => {
+    bundlePromise = import('./city3dBundle.js?v=138').catch((err) => {
       bundlePromise = null;
       throw err;
     });
   }
   return bundlePromise;
 }
+
+const ICO = {
+  map: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.8 5.8 2l4.4 1.8L14.5 2v10.2L10.2 14l-4.4-1.8L1.5 14V3.8Z"/><path d="M5.8 2v10.2M10.2 3.8V14"/></svg>`,
+  reset: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 7.6A5.2 5.2 0 1 1 4.4 12"/><path d="M2.5 4.2v3.5h3.5"/></svg>`,
+  expand: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.8 2.5h3.7v3.7M6.2 13.5H2.5V9.8M13.5 2.5 9.2 6.8M2.5 13.5l4.3-4.3"/></svg>`,
+  close: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.8 3.8 12.2 12.2M12.2 3.8 3.8 12.2"/></svg>`,
+  square: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.8" y="2.8" width="10.4" height="10.4" rx="2.2"/></svg>`,
+  circle: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="8" cy="8" r="5.3"/></svg>`,
+  hex: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 13 5.1v5.8L8 13.8 3 10.9V5.1L8 2.2Z"/></svg>`,
+  spark: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 9.5 6l4.7 1.5-4.7 1.5L8 13.7 6.5 9 1.8 7.5 6.5 6 8 1.8Z"/></svg>`,
+  chev: `<svg class="m3d-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.8 10.2 8 6 12.2"/></svg>`,
+  pin: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 14s4.5-3.9 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 10.1 8 14 8 14Z"/><circle cx="8" cy="6.5" r="1.5"/></svg>`,
+  heart: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.4s-5.2-3.2-5.2-6.8A3 3 0 0 1 8 4.4a3 3 0 0 1 5.2 2.2c0 3.6-5.2 6.8-5.2 6.8Z"/></svg>`,
+  star: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="m8 2.2 1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3 4.4 13.2l.7-4-2.9-2.8 4-.6L8 2.2Z"/></svg>`,
+  target: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="4.6"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/><path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6"/></svg>`,
+  keychain: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.6" cy="8" r="3.2"/><path d="M8.8 8h5.2M12 8v2.2M14 8v1.5"/></svg>`,
+  wall: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="11" height="9" rx="1.6"/><path d="M5.6 4.5 8 2.2l2.4 2.3"/></svg>`,
+  magnet: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v4.8a4 4 0 0 0 8 0V3M4 5.5h2.2M9.8 5.5H12"/></svg>`,
+  dl: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.8M5 7.6 8 10.6l3-3M2.8 13.2h10.4"/></svg>`,
+  layers: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14 5.5 8 8.8 2 5.5 8 2.2Z"/><path d="M2 8.8 8 12.1 14 8.8"/><path d="M2 11.6 8 14.8 14 11.6"/></svg>`,
+  spin: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.8 2.6v2.8H11"/><path d="m6.8 6.2 3 1.8-3 1.8V6.2Z" fill="currentColor" stroke="none"/></svg>`,
+  camera: `<svg class="m3d-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="4.2" width="11.6" height="8.6" rx="1.8"/><circle cx="8" cy="8.5" r="2.2"/><path d="M5.6 4.2 6.5 2.8h3l.9 1.4"/></svg>`,
+};
 
 export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwitchSlicer } = {}) {
   if (!container) return null;
@@ -78,21 +101,21 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     <div class="c3d-top-bar">
       <div class="c3d-top-left">
         <div class="c3d-search-wrap">
-          <input id="c3d-search" class="c3d-search-input" type="text" placeholder="Search city or landmark (e.g. Paderborn, Eiffel Tower)…" autocomplete="off" />
+          <input id="c3d-search" class="c3d-search-input" type="text" placeholder="Search city or landmark…" autocomplete="off" />
           <div id="c3d-suggest" class="c3d-suggest hidden" role="listbox"></div>
         </div>
-        <button type="button" id="c3d-pick-map" class="c3d-pill-btn" title="Pick exact coordinates on the interactive map">🗺 Pick on map</button>
+        <button type="button" id="c3d-pick-map" class="c3d-pill-btn" title="Pick exact coordinates on the interactive map">${ICO.map}<span>Pick on map</span></button>
         <div class="c3d-presets" aria-label="Featured cities and landmarks">${presetBtns}</div>
       </div>
       <div class="c3d-top-right">
         <div class="c3d-mat-pill" title="Preview filament PLA material">${matBtns}</div>
-        <button type="button" id="c3d-reset-view" class="c3d-act-btn" title="Reset 3D camera">↺</button>
-        <button type="button" id="c3d-fs-btn" class="c3d-act-btn" aria-pressed="false" title="Fullscreen Fine-Tune Mode (Esc to exit)">⛶</button>
+        <button type="button" id="c3d-reset-view" class="c3d-act-btn" title="Reset 3D camera" aria-label="Reset 3D camera">${ICO.reset}</button>
+        <button type="button" id="c3d-fs-btn" class="c3d-act-btn" aria-pressed="false" title="Fullscreen Fine-Tune Mode (Esc to exit)" aria-label="Fullscreen Fine-Tune Mode">${ICO.expand}</button>
       </div>
     </div>
 
     <div id="c3d-pin-banner" class="c3d-pin-banner hidden" role="status">
-      🎯 Click any building or street to drop your 3D pin · <button type="button" id="c3d-pin-cancel">Done</button>
+      ${ICO.target}<span>Click anywhere on the 3D model to place your pin</span><button type="button" id="c3d-pin-cancel">Done</button>
     </div>
 
     <div id="c3d-status" class="c3d-status hidden" role="status" aria-live="polite">
@@ -124,11 +147,12 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     <div class="m3d-fs-head c3d-fs-head">
       <div>
         <strong>Fine-Tune 3D Diorama</strong>
-        <span>Customize print size, layers, plaque, pin &amp; export · Esc to exit</span>
+        <span>Size, layers, plaque, pin &amp; export · Esc to exit</span>
       </div>
-      <button type="button" id="c3d-fs-exit" class="icon-btn" title="Exit Fullscreen (Esc)" aria-label="Exit Fullscreen">✕</button>
+      <button type="button" id="c3d-fs-exit" class="icon-btn" title="Exit Fullscreen (Esc)" aria-label="Exit Fullscreen">${ICO.close}</button>
     </div>
 
+    <div class="m3d-inspector-scroll">
     <div class="m3d-stats-grid tabular">
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Dimensions</span><strong id="c3d-stat-size">—</strong></div>
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Mesh / STL</span><strong id="c3d-stat-tris">—</strong></div>
@@ -139,9 +163,9 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     <div class="m3d-controls-card">
       <div class="m3d-shape-bar">
         <div class="m3d-seg" role="group" aria-label="Tile shape">
-          <button type="button" class="m3d-seg-btn active" data-c3d-shape="square">▢ Square</button>
-          <button type="button" class="m3d-seg-btn" data-c3d-shape="circle">◯ Circle</button>
-          <button type="button" class="m3d-seg-btn" data-c3d-shape="hexagon">⬡ Hexagon</button>
+          <button type="button" class="m3d-seg-btn active" data-c3d-shape="square">${ICO.square}<span>Square</span></button>
+          <button type="button" class="m3d-seg-btn" data-c3d-shape="circle">${ICO.circle}<span>Circle</span></button>
+          <button type="button" class="m3d-seg-btn" data-c3d-shape="hexagon">${ICO.hex}<span>Hexagon</span></button>
         </div>
         <div class="m3d-size-chips" aria-label="Quick print bed sizes">
           <button type="button" class="m3d-size-chip" data-c3d-mm="95" title="Coaster size (95 mm)">95</button>
@@ -189,71 +213,75 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
           <label class="m3d-pill-toggle"><input id="c3d-opt-props" type="checkbox" checked /><span>Bridges &amp; Cars</span></label>
           <label class="m3d-pill-toggle"><input id="c3d-opt-border" type="checkbox" /><span>Museum Border</span></label>
         </div>
-        <button type="button" id="c3d-goto-slicer" class="btn btn-ghost btn-sm" title="Need interactive map framing, 16 km mountains, or Offline Heightmap? Switch to Slicer Mode">Need 16 km / Heightmap? → Slicer Mode</button>
       </div>
 
       <details id="c3d-maker-drawer" class="m3d-maker-drawer">
         <summary class="m3d-maker-summary">
-          <span class="m3d-maker-title">✨ Personalize &amp; Print Hardware</span>
-          <span id="c3d-maker-badge" class="m3d-maker-badge">3D Plaque · Drop Pin · Keychain / Magnets</span>
+          <span class="m3d-maker-title">${ICO.spark}<span>Personalize</span></span>
+          <span class="m3d-maker-right">
+            <span id="c3d-maker-badge" class="m3d-maker-badge">Plaque · Pin · Hardware</span>
+            ${ICO.chev}
+          </span>
         </summary>
         <div class="m3d-maker-body">
-          <div class="m3d-maker-row">
+          <div class="m3d-maker-block">
             <label class="m3d-pill-toggle"><input id="c3d-opt-plaque" type="checkbox" /><span>3D Embossed Plaque</span></label>
-            <div class="m3d-maker-inputs">
+            <div id="c3d-plaque-inputs" class="m3d-maker-inputs hidden">
               <input id="c3d-plaque-title" class="input m3d-mini-input" type="text" maxlength="34" placeholder="Custom title (e.g. Home · 2026)" />
               <input id="c3d-plaque-sub" class="input m3d-mini-input" type="text" maxlength="34" placeholder="Subtitle / coords (Square)" />
             </div>
           </div>
 
-          <div class="m3d-maker-row">
-            <span class="m3d-maker-lbl">3D Location Pin</span>
-            <div class="m3d-maker-inline">
-              <div class="m3d-seg" role="group" aria-label="3D pin marker style">
-                <button type="button" class="m3d-seg-btn active" data-c3d-pin="none">Off</button>
-                <button type="button" class="m3d-seg-btn" data-c3d-pin="pin">📍 Pin</button>
-                <button type="button" class="m3d-seg-btn" data-c3d-pin="heart">❤️ Heart</button>
-                <button type="button" class="m3d-seg-btn" data-c3d-pin="star">⭐ Star</button>
+          <div class="m3d-maker-block">
+            <div class="m3d-maker-block-head">
+              <span class="m3d-maker-lbl">3D Location Pin</span>
+              <div id="c3d-pin-actions" class="m3d-pin-actions hidden">
+                <button type="button" id="c3d-pin-place" class="btn btn-secondary btn-sm m3d-xs-btn" title="Click anywhere on the 3D model to move your pin">${ICO.target}<span>Place on 3D</span></button>
+                <button type="button" id="c3d-pin-center" class="btn btn-ghost btn-sm m3d-xs-btn" title="Reset pin to center">Center</button>
               </div>
-              <button type="button" id="c3d-pin-place" class="btn btn-secondary btn-sm" title="Click anywhere on the 3D city model to move your pin">🎯 Place on 3D</button>
-              <button type="button" id="c3d-pin-center" class="btn btn-ghost btn-sm" title="Center pin on model">Center</button>
+            </div>
+            <div class="m3d-seg m3d-seg-4" role="group" aria-label="3D pin marker style">
+              <button type="button" class="m3d-seg-btn active" data-c3d-pin="none">Off</button>
+              <button type="button" class="m3d-seg-btn" data-c3d-pin="pin">${ICO.pin}<span>Pin</span></button>
+              <button type="button" class="m3d-seg-btn" data-c3d-pin="heart">${ICO.heart}<span>Heart</span></button>
+              <button type="button" class="m3d-seg-btn" data-c3d-pin="star">${ICO.star}<span>Star</span></button>
             </div>
           </div>
 
-          <div class="m3d-maker-row">
+          <div class="m3d-maker-block">
             <span class="m3d-maker-lbl">Print Hardware</span>
-            <div class="m3d-maker-inline">
-              <div class="m3d-seg" role="group" aria-label="Functional print hardware">
-                <button type="button" class="m3d-seg-btn active" data-c3d-hw="none">None</button>
-                <button type="button" class="m3d-seg-btn" data-c3d-hw="keychain">🔑 Keychain</button>
-                <button type="button" class="m3d-seg-btn" data-c3d-hw="wall">🖼 Wall Tab</button>
-                <button type="button" class="m3d-seg-btn" data-c3d-hw="magnets">🧲 4× Magnets</button>
-              </div>
-              <span id="c3d-hw-hint" class="m3d-hw-hint"></span>
+            <div class="m3d-seg m3d-seg-4" role="group" aria-label="Functional print hardware">
+              <button type="button" class="m3d-seg-btn active" data-c3d-hw="none">None</button>
+              <button type="button" class="m3d-seg-btn" data-c3d-hw="keychain">${ICO.keychain}<span>Keychain</span></button>
+              <button type="button" class="m3d-seg-btn" data-c3d-hw="wall">${ICO.wall}<span>Wall Tab</span></button>
+              <button type="button" class="m3d-seg-btn" data-c3d-hw="magnets">${ICO.magnet}<span>Magnets</span></button>
             </div>
+            <span id="c3d-hw-hint" class="m3d-hw-hint"></span>
           </div>
         </div>
       </details>
     </div>
-
-    <div class="m3d-export-bar">
-      <div class="m3d-export-primary">
-        <button type="button" id="c3d-dl-stl" class="btn btn-primary" disabled>Download .STL</button>
-        <button type="button" id="c3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Download aligned per-layer STLs (Base, Buildings, Water, Trees, Bridges, Plaque Text &amp; Pin) in one ZIP for Bambu AMS / Prusa MMU">🎨 Multi-Color .ZIP</button>
-        <button type="button" id="c3d-dl-glb" class="btn btn-secondary btn-sm" disabled title="Download full-color PBR glTF 2.0 .GLB">Download .GLB</button>
-      </div>
-      <div class="m3d-export-secondary">
-        <button type="button" id="c3d-dl-spin" class="btn btn-ghost btn-sm" disabled title="Record a smooth 6-second 360° turntable video ready for X &amp; Instagram">🎬 360° Video</button>
-        <button type="button" id="c3d-dl-png" class="btn btn-ghost btn-sm" disabled title="Save high-resolution studio render PNG">🖼 Render .PNG</button>
-        <button type="button" id="c3d-dl-obj" class="btn btn-ghost btn-sm" disabled>.OBJ</button>
-      </div>
     </div>
 
-    <div class="m3d-foot-row">
-      <span id="c3d-print-tip" class="m3d-print-tip">✓ 0.4 mm nozzle ready · Base flush at Z = 0</span>
-      <p class="m3d-footnote">
-        Bambu Studio, OrcaSlicer, PrusaSlicer &amp; Cura ready (millimetres, Z-up). Multi-Color .ZIP splits Plaque Text &amp; 3D Pin into separate AMS filament layers.
-      </p>
+    <div class="m3d-export-dock">
+      <div class="m3d-export-bar">
+        <div class="m3d-export-primary">
+          <button type="button" id="c3d-dl-stl" class="btn btn-primary" disabled>${ICO.dl}<span>Download .STL</span></button>
+          <button type="button" id="c3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Aligned per-layer STLs (Base, Buildings, Water, Trees, Bridges, Plaque Text &amp; Pin) for Bambu AMS / Prusa MMU">${ICO.layers}<span>Multi-Color .ZIP</span></button>
+          <button type="button" id="c3d-dl-glb" class="btn btn-secondary btn-sm" disabled title="Full-color PBR glTF 2.0 .GLB">.GLB</button>
+        </div>
+        <div class="m3d-export-secondary">
+          <button type="button" id="c3d-dl-spin" class="btn btn-ghost btn-sm" disabled title="Record a smooth 6-second 360° turntable video ready for X &amp; Instagram">${ICO.spin}<span>360° Video</span></button>
+          <button type="button" id="c3d-dl-png" class="btn btn-ghost btn-sm" disabled title="Save high-resolution studio render PNG">${ICO.camera}<span>Render .PNG</span></button>
+          <button type="button" id="c3d-dl-obj" class="btn btn-ghost btn-sm" disabled>.OBJ</button>
+        </div>
+      </div>
+
+      <div class="m3d-foot-row">
+        <span id="c3d-print-tip" class="m3d-print-tip">✓ 0.4 mm nozzle ready · Prints flat, zero supports</span>
+        <p class="m3d-footnote">Bambu, Orca, Prusa &amp; Cura ready · Z-up mm · 100% browser-local</p>
+        <button type="button" id="c3d-goto-slicer" class="m3d-foot-link" title="Need interactive map framing, 16 km mountains, or Offline Heightmap? Switch to Map &amp; Heightmap Slicer">16 km / Heightmap → Slicer</button>
+      </div>
     </div>
   </div>
 </div>`;
@@ -298,8 +326,10 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   // Maker Add-ons (Plaque, Pin, Hardware)
   const makerBadge = container.querySelector('#c3d-maker-badge');
   const optPlaque = container.querySelector('#c3d-opt-plaque');
+  const plaqueInputsWrap = container.querySelector('#c3d-plaque-inputs');
   const plaqueTitleIn = container.querySelector('#c3d-plaque-title');
   const plaqueSubIn = container.querySelector('#c3d-plaque-sub');
+  const pinActionsWrap = container.querySelector('#c3d-pin-actions');
   const pinPlaceBtn = container.querySelector('#c3d-pin-place');
   const pinCenterBtn = container.querySelector('#c3d-pin-center');
   const hwHintEl = container.querySelector('#c3d-hw-hint');
@@ -335,21 +365,27 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   }
 
   function syncMakerBadge() {
+    const plaqueOn = Boolean(optPlaque?.checked);
+    const pinOn = activePinStyle !== 'none';
+    plaqueInputsWrap?.classList.toggle('hidden', !plaqueOn);
+    pinActionsWrap?.classList.toggle('hidden', !pinOn);
+    if (plaqueSubIn) plaqueSubIn.classList.toggle('hidden', activeShape !== 'square');
+
     const tags = [];
-    if (optPlaque?.checked) tags.push('3D Plaque');
-    if (activePinStyle !== 'none') tags.push(activePinStyle === 'heart' ? '❤️ Heart' : activePinStyle === 'star' ? '⭐ Star' : '📍 Pin');
-    if (activeHardware === 'keychain') tags.push('🔑 Keychain');
-    else if (activeHardware === 'wall') tags.push('🖼 Wall Tab');
-    else if (activeHardware === 'magnets') tags.push('🧲 4× Magnets');
+    if (plaqueOn) tags.push('Plaque');
+    if (pinOn) tags.push(activePinStyle === 'heart' ? 'Heart' : activePinStyle === 'star' ? 'Star' : 'Pin');
+    if (activeHardware === 'keychain') tags.push('Keychain');
+    else if (activeHardware === 'wall') tags.push('Wall Tab');
+    else if (activeHardware === 'magnets') tags.push('4× Magnets');
     if (makerBadge) {
-      makerBadge.textContent = tags.length ? tags.join(' · ') : '3D Plaque · Drop Pin · Keychain / Magnets';
+      makerBadge.textContent = tags.length ? tags.join(' · ') : 'Plaque · Pin · Hardware';
       makerBadge.classList.toggle('active', tags.length > 0);
     }
     if (hwHintEl) {
       hwHintEl.textContent =
         activeHardware === 'magnets' ? '4 recessed 8.4×2.4 mm underside pockets (for 8×2 mm magnets)' :
-        activeHardware === 'keychain' ? 'Reinforced 3.2 mm ring eyelet fused to back edge' :
-        activeHardware === 'wall' ? 'Low-profile 3.6 mm nail hanger tab on back edge' : '';
+        activeHardware === 'keychain' ? 'Reinforced 3.5 mm ring eyelet fused to back edge' :
+        activeHardware === 'wall' ? 'Low-profile 3.8 mm nail hanger tab on back edge' : '';
     }
   }
 
@@ -426,6 +462,10 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     });
     container.querySelectorAll('[data-c3d-size]').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.c3dSize) === area.size);
+    });
+    container.querySelectorAll('[data-c3d-preset]').forEach((b) => {
+      const p = DIORAMA_PRESETS[Number(b.dataset.c3dPreset)];
+      b.classList.toggle('active', Boolean(p && p.name === area.name));
     });
     nameEl.textContent = area.name;
     if (eng?.coordinates) {
@@ -640,6 +680,12 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       pushPrintOptions();
     });
   });
+  const makerDrawerEl = container.querySelector('#c3d-maker-drawer');
+  makerDrawerEl?.addEventListener('toggle', () => {
+    if (makerDrawerEl.open) {
+      requestAnimationFrame(() => makerDrawerEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    }
+  });
   syncMakerBadge();
 
   // Live Photon + Landmark Search
@@ -717,7 +763,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     wrapEl.classList.toggle('c3d-fullscreen', next);
     document.body.classList.toggle('play-fs-lock', next);
     fsBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
-    fsBtn.textContent = next ? '✕' : '⛶';
+    fsBtn.innerHTML = next ? ICO.close : ICO.expand;
     fsBtn.title = next ? 'Exit Fullscreen (Esc)' : 'Fullscreen Fine-Tune Mode (Esc to exit)';
   }
   fsBtn.addEventListener('click', () => setFullscreen());
@@ -734,7 +780,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
 
   dlStlBtn.addEventListener('click', async () => {
     if (!scene || !modelReady) return;
-    const prev = dlStlBtn.textContent;
+    const prev = dlStlBtn.innerHTML;
     dlStlBtn.disabled = true;
     dlStlBtn.textContent = 'Exporting STL…';
     try {
@@ -749,13 +795,13 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       showToast('Could not export STL — try Slicer Mode');
     } finally {
       dlStlBtn.disabled = !modelReady;
-      dlStlBtn.textContent = prev;
+      dlStlBtn.innerHTML = prev;
     }
   });
 
   dlAmsBtn.addEventListener('click', async () => {
     if (!scene || !modelReady) return;
-    const prev = dlAmsBtn.textContent;
+    const prev = dlAmsBtn.innerHTML;
     dlAmsBtn.disabled = true;
     dlAmsBtn.textContent = 'Packing ZIP…';
     try {
@@ -787,13 +833,13 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       showToast('Could not pack Multi-Color ZIP — try single .STL');
     } finally {
       dlAmsBtn.disabled = !modelReady;
-      dlAmsBtn.textContent = prev;
+      dlAmsBtn.innerHTML = prev;
     }
   });
 
   dlGlbBtn.addEventListener('click', async () => {
     if (!scene || !modelReady) return;
-    const prev = dlGlbBtn.textContent;
+    const prev = dlGlbBtn.innerHTML;
     dlGlbBtn.disabled = true;
     dlGlbBtn.textContent = 'Packing GLB…';
     try {
@@ -806,13 +852,13 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       showToast('GLB export failed — try again');
     } finally {
       dlGlbBtn.disabled = !modelReady;
-      dlGlbBtn.textContent = prev;
+      dlGlbBtn.innerHTML = prev;
     }
   });
 
   dlObjBtn.addEventListener('click', async () => {
     if (!scene || !modelReady) return;
-    const prev = dlObjBtn.textContent;
+    const prev = dlObjBtn.innerHTML;
     dlObjBtn.disabled = true;
     dlObjBtn.textContent = 'Exporting…';
     try {
@@ -825,13 +871,13 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       showToast('OBJ export failed — try again');
     } finally {
       dlObjBtn.disabled = !modelReady;
-      dlObjBtn.textContent = prev;
+      dlObjBtn.innerHTML = prev;
     }
   });
 
   dlSpinBtn?.addEventListener('click', async () => {
     if (!scene || !modelReady) return;
-    const prev = dlSpinBtn.textContent;
+    const prev = dlSpinBtn.innerHTML;
     dlSpinBtn.disabled = true;
     dlSpinBtn.textContent = 'Spin 0%…';
     try {
@@ -846,13 +892,13 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       showToast('Could not record 360° video in this browser');
     } finally {
       dlSpinBtn.disabled = !modelReady;
-      dlSpinBtn.textContent = prev;
+      dlSpinBtn.innerHTML = prev;
     }
   });
 
   dlPngBtn.addEventListener('click', async () => {
     if (!scene || !modelReady) return;
-    const prev = dlPngBtn.textContent;
+    const prev = dlPngBtn.innerHTML;
     dlPngBtn.disabled = true;
     dlPngBtn.textContent = 'Rendering…';
     try {
@@ -865,7 +911,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       showToast('Could not render PNG image');
     } finally {
       dlPngBtn.disabled = !modelReady;
-      dlPngBtn.textContent = prev;
+      dlPngBtn.innerHTML = prev;
     }
   });
 
