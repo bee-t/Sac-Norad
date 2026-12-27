@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=144';
+import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=145';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -186,7 +186,7 @@ function buildStudioHtml() {
       </div>
       <div id="m3d-coords-pill" class="m3d-coords-pill tabular">48.1372° N, 11.5756° E</div>
       <div id="m3d-scale-pill" class="m3d-scale-pill">900 m × 900 m · Terrain + Buildings + Roads + Water</div>
-      <div class="m3d-attrib">© OpenStreetMap · Esri · AWS Terrain</div>
+      <div class="m3d-attrib">© OpenStreetMap · Esri · Mapterhorn · EUBUCCO · AWS Terrain</div>
     </div>
 
     <div class="m3d-span-bar">
@@ -1689,6 +1689,11 @@ export function initMap3dStudio() {
 
       slicerC3d.model = model;
       slicerC3d.area = area;
+      if (looksLikeCoords && model.city?.town) {
+        area.name = model.city.town;
+        state.placeLabel = model.city.town;
+        if (captionTitle) captionTitle.textContent = model.city.town;
+      }
       state.rawData = null; // ensure Circle/Hex toggle fetches matching spot cleanly
       slicerC3d.scene.show(model, area);
       const st = slicerC3d.scene.setPrintOptions(slicerCity3dPrintOpts());

@@ -9,6 +9,7 @@ const DIORAMA_PRESETS = [
   { name: 'Paderborn', lat: 51.70541, lon: 8.78455, size: 250, look: 'sunset' },
   { name: 'Eiffel Tower', lat: 48.85837, lon: 2.29448, size: 600, look: 'snow' },
   { name: 'New York', lat: 40.7061, lon: -74.0092, size: 1000, look: 'night' },
+  { name: 'Tokyo', lat: 35.65858, lon: 139.74543, size: 600, look: 'night' },
   { name: 'Colosseum', lat: 41.89021, lon: 12.49223, size: 400, look: 'sunset' },
   { name: 'Machu Picchu', lat: -13.16314, lon: -72.54496, size: 600, look: 'day' },
   { name: 'Taj Mahal', lat: 27.17502, lon: 78.04215, size: 600, look: 'sunset' },
@@ -44,7 +45,7 @@ const FILAMENT_SWATCHES = [
 let bundlePromise = null;
 export function loadCity3dEngine() {
   if (!bundlePromise) {
-    bundlePromise = import('./city3dBundle.js?v=144').catch((err) => {
+    bundlePromise = import('./city3dBundle.js?v=145').catch((err) => {
       bundlePromise = null;
       throw err;
     });
@@ -138,8 +139,8 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       </div>
     </div>
 
-    <div class="c3d-attrib">
-      Engine by <a href="https://github.com/danimarindev/city-3d" target="_blank" rel="noopener">Dani Marín (MIT)</a> · Data © OpenStreetMap contributors, Overture Maps Foundation, OpenMapTiles, OpenFreeMap, AWS Terrain · 100% browser-local
+    <div id="c3d-attrib" class="c3d-attrib">
+      Engine by <a href="https://github.com/danimarindev/city-3d" target="_blank" rel="noopener">Dani Marín (MIT)</a> · <span id="c3d-attrib-data">© OpenStreetMap contributors, Overture Maps Foundation, OpenMapTiles, OpenFreeMap, EUBUCCO, Mapterhorn</span> · 100% browser-local
     </div>
   </div>
 
@@ -300,6 +301,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   const pinCancelBtn = container.querySelector('#c3d-pin-cancel');
   const nameEl = container.querySelector('#c3d-place-name');
   const coordsEl = container.querySelector('#c3d-place-coords');
+  const attribDataEl = container.querySelector('#c3d-attrib-data');
   const resetBtn = container.querySelector('#c3d-reset-view');
   const fsBtn = container.querySelector('#c3d-fs-btn');
   const fsExitBtn = container.querySelector('#c3d-fs-exit');
@@ -525,6 +527,15 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       });
       if (ctrl.signal.aborted) return;
 
+      // Map-based place name fallback from OpenFreeMap place layer when coordinates were picked directly
+      if (area.name === 'Selected Area' && model.city?.town) {
+        area = { ...area, name: model.city.town };
+        syncActivePills();
+      }
+      if (attribDataEl && eng.creditOf && model.city) {
+        attribDataEl.textContent = eng.creditOf(model.city, ['OpenMapTiles', 'OpenFreeMap']);
+      }
+
       scene.show(model, area);
       modelReady = true;
       syncExportButtons();
@@ -547,7 +558,11 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   container.querySelectorAll('[data-c3d-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const p = DIORAMA_PRESETS[Number(btn.dataset.c3dPreset)];
-      if (p) loadArea({ ...p });
+      if (p) {
+        searchIn.value = '';
+        suggestEl.classList.add('hidden');
+        loadArea({ ...p });
+      }
     });
   });
 
@@ -718,7 +733,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
           const titleEl = document.createElement('strong');
           titleEl.textContent = h.name || '';
           const detailEl = document.createElement('span');
-          detailEl.textContent = h.detail || '';
+          detailEl.textContent = h.model ? `${h.detail ? `${h.detail} · ` : ''}3D Landmark` : (h.detail || '');
           item.append(titleEl, detailEl);
           item.addEventListener('click', () => {
             searchIn.value = h.name;
