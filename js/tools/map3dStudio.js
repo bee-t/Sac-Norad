@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=136';
+import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=137';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -228,6 +228,9 @@ function buildStudioHtml() {
           <button type="button" id="m3d-fs-btn" class="m3d-mini-btn" aria-pressed="false" title="Fullscreen Fine-Tune Mode (Esc to exit)">⛶</button>
         </div>
       </div>
+      <div id="m3d-pin-banner" class="c3d-pin-banner hidden" role="status">
+        🎯 Click any building or street to drop your 3D pin · <button type="button" id="m3d-pin-cancel">Done</button>
+      </div>
       <div id="m3d-diorama-caption" class="m3d-diorama-caption hidden">
         <strong id="m3d-caption-title">Munich Old Town</strong>
         <span id="m3d-caption-coords" class="tabular">48.1372° N, 11.5756° E</span>
@@ -240,7 +243,7 @@ function buildStudioHtml() {
       <div class="m3d-fs-head">
         <div>
           <strong>Fine-Tune 3D Model</strong>
-          <span>Adjust size, relief, layers &amp; export directly · Esc to exit</span>
+          <span>Adjust size, relief, layers, plaque, pin &amp; export · Esc to exit</span>
         </div>
         <button type="button" id="m3d-fs-exit" class="icon-btn" title="Exit Fullscreen (Esc)" aria-label="Exit Fullscreen">✕</button>
       </div>
@@ -248,7 +251,7 @@ function buildStudioHtml() {
     <div id="m3d-stats-strip" class="m3d-stats-grid tabular">
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Dimensions</span><strong id="m3d-stat-size">—</strong></div>
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Mesh / STL</span><strong id="m3d-stat-tris">—</strong></div>
-      <div class="m3d-stat-card"><span class="m3d-stat-lbl">Est. PLA</span><strong id="m3d-stat-pla">—</strong></div>
+      <div class="m3d-stat-card"><span class="m3d-stat-lbl">Est. PLA / Time</span><strong id="m3d-stat-pla">—</strong></div>
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Features</span><strong id="m3d-stat-feat">—</strong></div>
     </div>
 
@@ -310,9 +313,10 @@ function buildStudioHtml() {
           <label class="m3d-pill-toggle"><input id="m3d-opt-buildings" type="checkbox" checked /><span>3D Buildings</span></label>
           <label class="m3d-pill-toggle"><input id="m3d-opt-trees" type="checkbox" checked /><span>Trees</span></label>
           <label class="m3d-pill-toggle"><input id="m3d-opt-water" type="checkbox" checked /><span>Carve Water</span></label>
+          <label id="m3d-opt-props-wrap" class="m3d-pill-toggle hidden"><input id="m3d-opt-props" type="checkbox" checked /><span>Bridges &amp; Cars</span></label>
           <label class="m3d-pill-toggle"><input id="m3d-opt-frame" type="checkbox" /><span>Museum Border</span></label>
         </div>
-        <div class="m3d-inline-selects">
+        <div id="m3d-legacy-selects" class="m3d-inline-selects">
           <div class="m3d-select-wrap">
             <label for="m3d-road-mode">Roads</label>
             <select id="m3d-road-mode" class="select m3d-compact-sel">
@@ -331,24 +335,71 @@ function buildStudioHtml() {
           </div>
         </div>
       </div>
+
+      <details id="m3d-maker-drawer" class="m3d-maker-drawer hidden">
+        <summary class="m3d-maker-summary">
+          <span class="m3d-maker-title">✨ Personalize &amp; Print Hardware</span>
+          <span id="m3d-maker-badge" class="m3d-maker-badge">3D Plaque · Drop Pin · Keychain / Magnets</span>
+        </summary>
+        <div class="m3d-maker-body">
+          <div class="m3d-maker-row">
+            <label class="m3d-pill-toggle"><input id="m3d-opt-plaque" type="checkbox" /><span>3D Embossed Plaque</span></label>
+            <div class="m3d-maker-inputs">
+              <input id="m3d-plaque-title" class="input m3d-mini-input" type="text" maxlength="34" placeholder="Custom title (defaults to city)" />
+              <input id="m3d-plaque-sub" class="input m3d-mini-input" type="text" maxlength="34" placeholder="Subtitle / coords (Square)" />
+            </div>
+          </div>
+
+          <div class="m3d-maker-row">
+            <span class="m3d-maker-lbl">3D Location Pin</span>
+            <div class="m3d-maker-inline">
+              <div class="m3d-seg" role="group" aria-label="3D pin marker style">
+                <button type="button" class="m3d-seg-btn active" data-m3d-pin="none">Off</button>
+                <button type="button" class="m3d-seg-btn" data-m3d-pin="pin">📍 Pin</button>
+                <button type="button" class="m3d-seg-btn" data-m3d-pin="heart">❤️ Heart</button>
+                <button type="button" class="m3d-seg-btn" data-m3d-pin="star">⭐ Star</button>
+              </div>
+              <button type="button" id="m3d-pin-place" class="btn btn-secondary btn-sm" title="Click anywhere on the 3D city model to move your pin">🎯 Place</button>
+              <button type="button" id="m3d-pin-center" class="btn btn-ghost btn-sm" title="Center pin on model">Center</button>
+            </div>
+          </div>
+
+          <div class="m3d-maker-row">
+            <span class="m3d-maker-lbl">Print Hardware</span>
+            <div class="m3d-maker-inline">
+              <div class="m3d-seg" role="group" aria-label="Functional print hardware">
+                <button type="button" class="m3d-seg-btn active" data-m3d-hw="none">None</button>
+                <button type="button" class="m3d-seg-btn" data-m3d-hw="keychain">🔑 Keychain</button>
+                <button type="button" class="m3d-seg-btn" data-m3d-hw="wall">🖼 Wall Tab</button>
+                <button type="button" class="m3d-seg-btn" data-m3d-hw="magnets">🧲 4× Magnets</button>
+              </div>
+              <span id="m3d-hw-hint" class="m3d-hw-hint"></span>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="m3d-export-bar">
       <div class="m3d-export-primary">
         <button type="button" id="m3d-dl-stl" class="btn btn-primary" disabled>Download .STL</button>
-        <button type="button" id="m3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Download aligned per-layer STLs (Terrain, Buildings, Water, Roads, Trees) in one ZIP for Bambu AMS / Prusa MMU multi-color printing">🎨 Multi-Color .ZIP</button>
+        <button type="button" id="m3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Download aligned per-layer STLs (Base, Buildings, Water, Roads/Trees, Plaque Text &amp; Pin) in one ZIP for Bambu AMS / Prusa MMU">🎨 Multi-Color .ZIP</button>
         <button type="button" id="m3d-dl-glb" class="btn btn-secondary btn-sm" disabled title="Download full-color glTF 2.0 Binary .GLB for Blender, Bambu Studio &amp; 3D viewers">Download .GLB</button>
       </div>
       <div class="m3d-export-secondary">
-        <button type="button" id="m3d-dl-render" class="btn btn-ghost btn-sm" disabled title="Save high-resolution studio render card with city name &amp; coordinates">🖼 Save Render .PNG</button>
+        <button type="button" id="m3d-dl-spin" class="btn btn-ghost btn-sm hidden" disabled title="Record a smooth 6-second 360° turntable video ready for X &amp; Instagram">🎬 360° Video</button>
+        <button type="button" id="m3d-dl-render" class="btn btn-ghost btn-sm" disabled title="Save high-resolution studio render card with city name &amp; coordinates">🖼 Render .PNG</button>
         <button type="button" id="m3d-dl-obj" class="btn btn-ghost btn-sm" disabled>.OBJ</button>
         <button type="button" id="m3d-dl-png" class="btn btn-ghost btn-sm" disabled>Heightmap .PNG</button>
       </div>
     </div>
 
-    <p class="m3d-footnote">
-      Watertight manifold solid ready for Bambu Studio, PrusaSlicer, Cura &amp; OrcaSlicer. Map tiles &amp; elevation load from OpenStreetMap / AWS Open Data; all 3D geometry &amp; STL encoding run 100% locally in your browser.
-    </p>
+    <div class="m3d-foot-row">
+      <span id="m3d-print-tip" class="m3d-print-tip">✓ 0.4 mm nozzle ready · Base flush at Z = 0</span>
+      <p class="m3d-footnote">
+        Watertight manifold solid ready for Bambu Studio, PrusaSlicer, Cura &amp; OrcaSlicer. All 3D geometry &amp; STL encoding run 100% locally in your browser.
+      </p>
+    </div>
     </div>
   </div>
 </div>`;
@@ -885,14 +936,58 @@ export function initMap3dStudio() {
     area: null,
     look: 'sunset',
     filamentHex: null,
+    pinStyle: 'none',
+    pinPos: [0, 0],
+    hardware: 'none',
+    placingPin: false,
+    plaqueTimer: null,
   };
+
+  function formatPrintTime(mins) {
+    if (!mins || !Number.isFinite(mins)) return '';
+    const h = Math.floor(mins / 60);
+    const m = Math.round(mins % 60);
+    return h > 0 ? `~${h}h ${String(m).padStart(2, '0')}m` : `~${m}m`;
+  }
+
+  function syncSlicerMakerBadge() {
+    const tags = [];
+    if (slicerOptPlaque?.checked) tags.push('3D Plaque');
+    if (slicerC3d.pinStyle !== 'none') tags.push(slicerC3d.pinStyle === 'heart' ? '❤️ Heart' : slicerC3d.pinStyle === 'star' ? '⭐ Star' : '📍 Pin');
+    if (slicerC3d.hardware === 'keychain') tags.push('🔑 Keychain');
+    else if (slicerC3d.hardware === 'wall') tags.push('🖼 Wall Tab');
+    else if (slicerC3d.hardware === 'magnets') tags.push('🧲 4× Magnets');
+    if (slicerMakerBadge) {
+      slicerMakerBadge.textContent = tags.length ? tags.join(' · ') : '3D Plaque · Drop Pin · Keychain / Magnets';
+      slicerMakerBadge.classList.toggle('active', tags.length > 0);
+    }
+    if (slicerHwHint) {
+      slicerHwHint.textContent =
+        slicerC3d.hardware === 'magnets' ? '4 recessed 8.4×2.4 mm underside pockets (for 8×2 mm magnets)' :
+        slicerC3d.hardware === 'keychain' ? 'Reinforced 3.2 mm ring eyelet fused to back edge' :
+        slicerC3d.hardware === 'wall' ? 'Low-profile 3.6 mm nail hanger tab on back edge' : '';
+    }
+  }
+
+  function setSlicerPlacingPin(on) {
+    slicerC3d.placingPin = Boolean(on);
+    glStage.classList.toggle('c3d-placing-pin', slicerC3d.placingPin);
+    slicerPinBanner?.classList.toggle('hidden', !slicerC3d.placingPin);
+    slicerPinPlaceBtn?.classList.toggle('active', slicerC3d.placingPin);
+  }
 
   function setSlicerRendererMode(useCity3d) {
     state.useCity3d = Boolean(useCity3d);
     glCanvas?.classList.toggle('hidden', state.useCity3d);
     c3dCanvas?.classList.toggle('hidden', !state.useCity3d);
     c3dVeil?.classList.toggle('hidden', !state.useCity3d);
+    // Adaptive controls: swap Roads/Detail dropdowns for Bridges & Cars + Maker Drawer + 360° Spin when City 3D is active
+    legacySelectsEl?.classList.toggle('hidden', state.useCity3d);
+    optPropsWrap?.classList.toggle('hidden', !state.useCity3d);
+    slicerMakerDrawer?.classList.toggle('hidden', !state.useCity3d);
+    dlSpinBtn?.classList.toggle('hidden', !state.useCity3d);
     if (!state.useCity3d) {
+      setSlicerPlacingPin(false);
       slicerC3d.scene?.setPaused?.(true);
       glStage.classList.remove('m3d-c3d-dark');
     } else {
@@ -924,9 +1019,15 @@ export function initMap3dStudio() {
       showBuildings: optBuildings.checked,
       showTrees: Boolean(optTrees?.checked),
       showWater: optWater.checked,
-      showProps: roadModeSel.value !== 'off',
+      showProps: optProps ? optProps.checked : roadModeSel.value !== 'off',
       museumBorder: optFrame.checked,
       filamentHex: slicerC3d.filamentHex,
+      plaqueEnabled: Boolean(slicerOptPlaque?.checked),
+      plaqueTitle: slicerPlaqueTitle?.value || '',
+      plaqueSubtitle: slicerPlaqueSub?.value || '',
+      pinStyle: slicerC3d.pinStyle,
+      pinPos: slicerC3d.pinPos,
+      hardware: slicerC3d.hardware,
     };
   }
 
@@ -934,14 +1035,19 @@ export function initMap3dStudio() {
     if (!st) return;
     statSize.textContent = `${st.widthMm} × ${st.depthMm} × ${st.heightMm} mm`;
     statTris.textContent = `${st.triangles.toLocaleString()} (${formatBytes(st.stlBytes)})`;
-    statPla.textContent = `~${st.estGramsPla} g`;
+    statPla.textContent = st.estMinutes ? `~${st.estGramsPla} g · ${formatPrintTime(st.estMinutes)}` : `~${st.estGramsPla} g`;
     const parts = [`${st.buildingCount} bldgs`];
     if (st.landmarkCount) parts.push(`${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}`);
     else if (st.treeCount) parts.push(`${st.treeCount} trees`);
     statFeat.textContent = parts.join(' · ');
+    if (slicerPrintTip && st.nozzleTip) {
+      slicerPrintTip.textContent = `${st.nozzleTip.ok ? '✓' : '💡'} ${st.nozzleTip.text}`;
+      slicerPrintTip.classList.toggle('warn', !st.nozzleTip.ok);
+    }
   }
 
   function pushSlicerCity3dOpts() {
+    syncSlicerMakerBadge();
     if (!state.useCity3d || !slicerC3d.scene) return;
     const st = slicerC3d.scene.setPrintOptions(slicerCity3dPrintOpts());
     renderSlicerCity3dStats(st);
@@ -1002,6 +1108,7 @@ export function initMap3dStudio() {
     dlStlBtn.disabled = !ready;
     dlAmsBtn.disabled = !ready;
     dlGlbBtn.disabled = !ready;
+    if (dlSpinBtn) dlSpinBtn.disabled = !ready || !state.useCity3d;
     dlRenderBtn.disabled = !ready;
     dlObjBtn.disabled = !ready;
     dlPngBtn.disabled = !ready;
@@ -1019,9 +1126,24 @@ export function initMap3dStudio() {
   const optBuildings = document.getElementById('m3d-opt-buildings');
   const optTrees = document.getElementById('m3d-opt-trees');
   const optWater = document.getElementById('m3d-opt-water');
+  const optPropsWrap = document.getElementById('m3d-opt-props-wrap');
+  const optProps = document.getElementById('m3d-opt-props');
   const optFrame = document.getElementById('m3d-opt-frame');
+  const legacySelectsEl = document.getElementById('m3d-legacy-selects');
   const roadModeSel = document.getElementById('m3d-road-mode');
   const gridResSel = document.getElementById('m3d-grid-res');
+
+  const slicerMakerDrawer = document.getElementById('m3d-maker-drawer');
+  const slicerMakerBadge = document.getElementById('m3d-maker-badge');
+  const slicerOptPlaque = document.getElementById('m3d-opt-plaque');
+  const slicerPlaqueTitle = document.getElementById('m3d-plaque-title');
+  const slicerPlaqueSub = document.getElementById('m3d-plaque-sub');
+  const slicerPinPlaceBtn = document.getElementById('m3d-pin-place');
+  const slicerPinCenterBtn = document.getElementById('m3d-pin-center');
+  const slicerPinBanner = document.getElementById('m3d-pin-banner');
+  const slicerPinCancelBtn = document.getElementById('m3d-pin-cancel');
+  const slicerHwHint = document.getElementById('m3d-hw-hint');
+  const slicerPrintTip = document.getElementById('m3d-print-tip');
 
   const statSize = document.getElementById('m3d-stat-size');
   const statTris = document.getElementById('m3d-stat-tris');
@@ -1031,6 +1153,7 @@ export function initMap3dStudio() {
   const dlStlBtn = document.getElementById('m3d-dl-stl');
   const dlAmsBtn = document.getElementById('m3d-dl-ams');
   const dlGlbBtn = document.getElementById('m3d-dl-glb');
+  const dlSpinBtn = document.getElementById('m3d-dl-spin');
   const dlRenderBtn = document.getElementById('m3d-dl-render');
   const dlObjBtn = document.getElementById('m3d-dl-obj');
   const dlPngBtn = document.getElementById('m3d-dl-png');
@@ -1642,8 +1765,82 @@ export function initMap3dStudio() {
   bindSlider(terrainExagIn, terrainExagVal, (v) => `${Number(v).toFixed(1)}×`);
   bindSlider(bldgScaleIn, bldgScaleVal, (v) => `${Number(v).toFixed(1)}×`);
 
-  [optBuildings, optTrees, optWater, optFrame, roadModeSel].forEach((el) => {
+  [optBuildings, optTrees, optWater, optProps, optFrame, roadModeSel, slicerOptPlaque].forEach((el) => {
     el?.addEventListener('change', rebuildMeshFromCurrentData);
+  });
+
+  // Slicer Mode Maker Add-ons (Plaque, Drop Pin, Click-to-Place, Hardware)
+  const onSlicerPlaqueInput = () => {
+    if (slicerOptPlaque && !slicerOptPlaque.checked && (slicerPlaqueTitle?.value.trim() || slicerPlaqueSub?.value.trim())) {
+      slicerOptPlaque.checked = true;
+    }
+    clearTimeout(slicerC3d.plaqueTimer);
+    slicerC3d.plaqueTimer = setTimeout(pushSlicerCity3dOpts, 140);
+  };
+  slicerPlaqueTitle?.addEventListener('input', onSlicerPlaqueInput);
+  slicerPlaqueSub?.addEventListener('input', onSlicerPlaqueInput);
+
+  host.querySelectorAll('[data-m3d-pin]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      slicerC3d.pinStyle = btn.dataset.m3dPin || 'none';
+      host.querySelectorAll('[data-m3d-pin]').forEach((b) => b.classList.toggle('active', b === btn));
+      if (slicerC3d.pinStyle === 'none') setSlicerPlacingPin(false);
+      pushSlicerCity3dOpts();
+    });
+  });
+  slicerPinPlaceBtn?.addEventListener('click', () => {
+    if (slicerC3d.pinStyle === 'none') {
+      slicerC3d.pinStyle = 'pin';
+      host.querySelectorAll('[data-m3d-pin]').forEach((b) => b.classList.toggle('active', b.dataset.m3dPin === 'pin'));
+      pushSlicerCity3dOpts();
+    }
+    setSlicerPlacingPin(!slicerC3d.placingPin);
+  });
+  slicerPinCancelBtn?.addEventListener('click', () => setSlicerPlacingPin(false));
+  slicerPinCenterBtn?.addEventListener('click', () => {
+    slicerC3d.pinPos = [0, 0];
+    setSlicerPlacingPin(false);
+    pushSlicerCity3dOpts();
+  });
+  c3dCanvas?.addEventListener('pointerup', (ev) => {
+    if (!slicerC3d.placingPin || !state.useCity3d || !slicerC3d.scene) return;
+    const hit = slicerC3d.scene.pickPinAt?.(ev.clientX, ev.clientY);
+    if (hit) {
+      slicerC3d.pinPos = hit;
+      setSlicerPlacingPin(false);
+      renderSlicerCity3dStats(slicerC3d.scene.getStats());
+      showToast('Placed 3D pin on model!');
+    }
+  });
+
+  host.querySelectorAll('[data-m3d-hw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      slicerC3d.hardware = btn.dataset.m3dHw || 'none';
+      host.querySelectorAll('[data-m3d-hw]').forEach((b) => b.classList.toggle('active', b === btn));
+      pushSlicerCity3dOpts();
+    });
+  });
+  syncSlicerMakerBadge();
+
+  dlSpinBtn?.addEventListener('click', async () => {
+    if (!state.useCity3d || !slicerC3d.scene || !slicerC3d.model) return;
+    const prev = dlSpinBtn.textContent;
+    dlSpinBtn.disabled = true;
+    dlSpinBtn.textContent = 'Spin 0%…';
+    try {
+      const { blob, ext } = await slicerC3d.scene.recordTurntable(6, (pct) => {
+        dlSpinBtn.textContent = `Spin ${pct}%`;
+      });
+      downloadBlob(blob, `sac-norad-city3d-${slugName()}-360.${ext}`);
+      showToast(`Saved 360° turntable video (${formatBytes(blob.size)})`);
+      trackEvent('map3d_export_spin_video', { ext });
+    } catch (err) {
+      console.error('Slicer 360° turntable failed:', err);
+      showToast('Could not record 360° video in this browser');
+    } finally {
+      dlSpinBtn.disabled = !state.useCity3d || !slicerC3d.model;
+      dlSpinBtn.textContent = prev;
+    }
   });
 
   // Studio Lighting Looks (Sunset, Day, Snow, Night, Blueprint)

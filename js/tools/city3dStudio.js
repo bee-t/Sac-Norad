@@ -43,7 +43,7 @@ const FILAMENT_SWATCHES = [
 let bundlePromise = null;
 export function loadCity3dEngine() {
   if (!bundlePromise) {
-    bundlePromise = import('./city3dBundle.js?v=136').catch((err) => {
+    bundlePromise = import('./city3dBundle.js?v=137').catch((err) => {
       bundlePromise = null;
       throw err;
     });
@@ -70,7 +70,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   ).join('');
 
   container.innerHTML = `
-<div class="c3d-wrap">
+<div id="c3d-wrap" class="c3d-wrap">
   <div id="c3d-stage" class="c3d-stage" data-look="sunset">
     <canvas id="c3d-canvas" class="c3d-canvas"></canvas>
     <canvas id="c3d-veil" class="c3d-veil" aria-hidden="true"></canvas>
@@ -87,8 +87,12 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       <div class="c3d-top-right">
         <div class="c3d-mat-pill" title="Preview filament PLA material">${matBtns}</div>
         <button type="button" id="c3d-reset-view" class="c3d-act-btn" title="Reset 3D camera">↺</button>
-        <button type="button" id="c3d-fs-btn" class="c3d-act-btn" aria-pressed="false" title="Toggle Fullscreen Diorama (Esc to exit)">⛶</button>
+        <button type="button" id="c3d-fs-btn" class="c3d-act-btn" aria-pressed="false" title="Fullscreen Fine-Tune Mode (Esc to exit)">⛶</button>
       </div>
+    </div>
+
+    <div id="c3d-pin-banner" class="c3d-pin-banner hidden" role="status">
+      🎯 Click any building or street to drop your 3D pin · <button type="button" id="c3d-pin-cancel">Done</button>
     </div>
 
     <div id="c3d-status" class="c3d-status hidden" role="status" aria-live="polite">
@@ -115,12 +119,20 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     </div>
   </div>
 
-  <!-- Sac-Norad 3D Print Studio Controls & Stats layered cleanly beneath the live diorama -->
+  <!-- Sac-Norad 3D Print Studio Controls & Stats (docked below normally; right-hand 416px inspector in Fullscreen Fine-Tune) -->
   <div class="panel-elevated c3d-print-panel">
+    <div class="m3d-fs-head c3d-fs-head">
+      <div>
+        <strong>Fine-Tune 3D Diorama</strong>
+        <span>Customize print size, layers, plaque, pin &amp; export · Esc to exit</span>
+      </div>
+      <button type="button" id="c3d-fs-exit" class="icon-btn" title="Exit Fullscreen (Esc)" aria-label="Exit Fullscreen">✕</button>
+    </div>
+
     <div class="m3d-stats-grid tabular">
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Dimensions</span><strong id="c3d-stat-size">—</strong></div>
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Mesh / STL</span><strong id="c3d-stat-tris">—</strong></div>
-      <div class="m3d-stat-card"><span class="m3d-stat-lbl">Est. PLA</span><strong id="c3d-stat-pla">—</strong></div>
+      <div class="m3d-stat-card"><span class="m3d-stat-lbl">Est. PLA / Time</span><strong id="c3d-stat-pla">—</strong></div>
       <div class="m3d-stat-card"><span class="m3d-stat-lbl">Features</span><strong id="c3d-stat-feat">—</strong></div>
     </div>
 
@@ -179,26 +191,74 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
         </div>
         <button type="button" id="c3d-goto-slicer" class="btn btn-ghost btn-sm" title="Need interactive map framing, 16 km mountains, or Offline Heightmap? Switch to Slicer Mode">Need 16 km / Heightmap? → Slicer Mode</button>
       </div>
+
+      <details id="c3d-maker-drawer" class="m3d-maker-drawer">
+        <summary class="m3d-maker-summary">
+          <span class="m3d-maker-title">✨ Personalize &amp; Print Hardware</span>
+          <span id="c3d-maker-badge" class="m3d-maker-badge">3D Plaque · Drop Pin · Keychain / Magnets</span>
+        </summary>
+        <div class="m3d-maker-body">
+          <div class="m3d-maker-row">
+            <label class="m3d-pill-toggle"><input id="c3d-opt-plaque" type="checkbox" /><span>3D Embossed Plaque</span></label>
+            <div class="m3d-maker-inputs">
+              <input id="c3d-plaque-title" class="input m3d-mini-input" type="text" maxlength="34" placeholder="Custom title (e.g. Home · 2026)" />
+              <input id="c3d-plaque-sub" class="input m3d-mini-input" type="text" maxlength="34" placeholder="Subtitle / coords (Square)" />
+            </div>
+          </div>
+
+          <div class="m3d-maker-row">
+            <span class="m3d-maker-lbl">3D Location Pin</span>
+            <div class="m3d-maker-inline">
+              <div class="m3d-seg" role="group" aria-label="3D pin marker style">
+                <button type="button" class="m3d-seg-btn active" data-c3d-pin="none">Off</button>
+                <button type="button" class="m3d-seg-btn" data-c3d-pin="pin">📍 Pin</button>
+                <button type="button" class="m3d-seg-btn" data-c3d-pin="heart">❤️ Heart</button>
+                <button type="button" class="m3d-seg-btn" data-c3d-pin="star">⭐ Star</button>
+              </div>
+              <button type="button" id="c3d-pin-place" class="btn btn-secondary btn-sm" title="Click anywhere on the 3D city model to move your pin">🎯 Place on 3D</button>
+              <button type="button" id="c3d-pin-center" class="btn btn-ghost btn-sm" title="Center pin on model">Center</button>
+            </div>
+          </div>
+
+          <div class="m3d-maker-row">
+            <span class="m3d-maker-lbl">Print Hardware</span>
+            <div class="m3d-maker-inline">
+              <div class="m3d-seg" role="group" aria-label="Functional print hardware">
+                <button type="button" class="m3d-seg-btn active" data-c3d-hw="none">None</button>
+                <button type="button" class="m3d-seg-btn" data-c3d-hw="keychain">🔑 Keychain</button>
+                <button type="button" class="m3d-seg-btn" data-c3d-hw="wall">🖼 Wall Tab</button>
+                <button type="button" class="m3d-seg-btn" data-c3d-hw="magnets">🧲 4× Magnets</button>
+              </div>
+              <span id="c3d-hw-hint" class="m3d-hw-hint"></span>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="m3d-export-bar">
       <div class="m3d-export-primary">
         <button type="button" id="c3d-dl-stl" class="btn btn-primary" disabled>Download .STL</button>
-        <button type="button" id="c3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Download aligned per-layer STLs (Base, Buildings, Water, Trees, Bridges) in one ZIP for Bambu AMS / Prusa MMU multi-color printing">🎨 Multi-Color .ZIP</button>
+        <button type="button" id="c3d-dl-ams" class="btn btn-secondary btn-sm" disabled title="Download aligned per-layer STLs (Base, Buildings, Water, Trees, Bridges, Plaque Text &amp; Pin) in one ZIP for Bambu AMS / Prusa MMU">🎨 Multi-Color .ZIP</button>
         <button type="button" id="c3d-dl-glb" class="btn btn-secondary btn-sm" disabled title="Download full-color PBR glTF 2.0 .GLB">Download .GLB</button>
       </div>
       <div class="m3d-export-secondary">
-        <button type="button" id="c3d-dl-png" class="btn btn-ghost btn-sm" disabled title="Save high-resolution studio render PNG">🖼 Save Render .PNG</button>
+        <button type="button" id="c3d-dl-spin" class="btn btn-ghost btn-sm" disabled title="Record a smooth 6-second 360° turntable video ready for X &amp; Instagram">🎬 360° Video</button>
+        <button type="button" id="c3d-dl-png" class="btn btn-ghost btn-sm" disabled title="Save high-resolution studio render PNG">🖼 Render .PNG</button>
         <button type="button" id="c3d-dl-obj" class="btn btn-ghost btn-sm" disabled>.OBJ</button>
       </div>
     </div>
 
-    <p class="m3d-footnote">
-      Ready for Bambu Studio, OrcaSlicer, PrusaSlicer &amp; Cura (exported in millimetres, Z-up, base flush at Z = 0). Toggle off Trees or Bridges for cleaner small-nozzle prints, or export Multi-Color .ZIP for aligned AMS filament parts.
-    </p>
+    <div class="m3d-foot-row">
+      <span id="c3d-print-tip" class="m3d-print-tip">✓ 0.4 mm nozzle ready · Base flush at Z = 0</span>
+      <p class="m3d-footnote">
+        Bambu Studio, OrcaSlicer, PrusaSlicer &amp; Cura ready (millimetres, Z-up). Multi-Color .ZIP splits Plaque Text &amp; 3D Pin into separate AMS filament layers.
+      </p>
+    </div>
   </div>
 </div>`;
 
+  const wrapEl = container.querySelector('#c3d-wrap');
   const stageEl = container.querySelector('#c3d-stage');
   const canvasEl = container.querySelector('#c3d-canvas');
   const veilEl = container.querySelector('#c3d-veil');
@@ -207,16 +267,20 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   const pickMapBtn = container.querySelector('#c3d-pick-map');
   const statusEl = container.querySelector('#c3d-status');
   const statusTxt = container.querySelector('#c3d-status-text');
+  const pinBanner = container.querySelector('#c3d-pin-banner');
+  const pinCancelBtn = container.querySelector('#c3d-pin-cancel');
   const nameEl = container.querySelector('#c3d-place-name');
   const coordsEl = container.querySelector('#c3d-place-coords');
   const resetBtn = container.querySelector('#c3d-reset-view');
   const fsBtn = container.querySelector('#c3d-fs-btn');
+  const fsExitBtn = container.querySelector('#c3d-fs-exit');
 
   // Print controls & stats
   const statSize = container.querySelector('#c3d-stat-size');
   const statTris = container.querySelector('#c3d-stat-tris');
   const statPla = container.querySelector('#c3d-stat-pla');
   const statFeat = container.querySelector('#c3d-stat-feat');
+  const printTipEl = container.querySelector('#c3d-print-tip');
 
   const printWidthIn = container.querySelector('#c3d-print-width');
   const printWidthVal = container.querySelector('#c3d-print-width-val');
@@ -231,9 +295,19 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   const optProps = container.querySelector('#c3d-opt-props');
   const optBorder = container.querySelector('#c3d-opt-border');
 
+  // Maker Add-ons (Plaque, Pin, Hardware)
+  const makerBadge = container.querySelector('#c3d-maker-badge');
+  const optPlaque = container.querySelector('#c3d-opt-plaque');
+  const plaqueTitleIn = container.querySelector('#c3d-plaque-title');
+  const plaqueSubIn = container.querySelector('#c3d-plaque-sub');
+  const pinPlaceBtn = container.querySelector('#c3d-pin-place');
+  const pinCenterBtn = container.querySelector('#c3d-pin-center');
+  const hwHintEl = container.querySelector('#c3d-hw-hint');
+
   const dlStlBtn = container.querySelector('#c3d-dl-stl');
   const dlAmsBtn = container.querySelector('#c3d-dl-ams');
   const dlGlbBtn = container.querySelector('#c3d-dl-glb');
+  const dlSpinBtn = container.querySelector('#c3d-dl-spin');
   const dlPngBtn = container.querySelector('#c3d-dl-png');
   const dlObjBtn = container.querySelector('#c3d-dl-obj');
   const gotoSlicerBtn = container.querySelector('#c3d-goto-slicer');
@@ -246,7 +320,38 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   let modelReady = false;
   let activeShape = 'square';
   let activeFilamentHex = null;
+  let activePinStyle = 'none';
+  let activePinPos = [0, 0];
+  let activeHardware = 'none';
+  let placingPinMode = false;
+  let plaqueTimer = null;
   let area = { ...DIORAMA_PRESETS[0] };
+
+  function formatPrintTime(mins) {
+    if (!mins || !Number.isFinite(mins)) return '';
+    const h = Math.floor(mins / 60);
+    const m = Math.round(mins % 60);
+    return h > 0 ? `~${h}h ${String(m).padStart(2, '0')}m` : `~${m}m`;
+  }
+
+  function syncMakerBadge() {
+    const tags = [];
+    if (optPlaque?.checked) tags.push('3D Plaque');
+    if (activePinStyle !== 'none') tags.push(activePinStyle === 'heart' ? '❤️ Heart' : activePinStyle === 'star' ? '⭐ Star' : '📍 Pin');
+    if (activeHardware === 'keychain') tags.push('🔑 Keychain');
+    else if (activeHardware === 'wall') tags.push('🖼 Wall Tab');
+    else if (activeHardware === 'magnets') tags.push('🧲 4× Magnets');
+    if (makerBadge) {
+      makerBadge.textContent = tags.length ? tags.join(' · ') : '3D Plaque · Drop Pin · Keychain / Magnets';
+      makerBadge.classList.toggle('active', tags.length > 0);
+    }
+    if (hwHintEl) {
+      hwHintEl.textContent =
+        activeHardware === 'magnets' ? '4 recessed 8.4×2.4 mm underside pockets (for 8×2 mm magnets)' :
+        activeHardware === 'keychain' ? 'Reinforced 3.2 mm ring eyelet fused to back edge' :
+        activeHardware === 'wall' ? 'Low-profile 3.6 mm nail hanger tab on back edge' : '';
+    }
+  }
 
   function currentPrintOpts() {
     return {
@@ -260,6 +365,12 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       showProps: optProps.checked,
       museumBorder: optBorder.checked,
       filamentHex: activeFilamentHex,
+      plaqueEnabled: Boolean(optPlaque?.checked),
+      plaqueTitle: plaqueTitleIn?.value || '',
+      plaqueSubtitle: plaqueSubIn?.value || '',
+      pinStyle: activePinStyle,
+      pinPos: activePinPos,
+      hardware: activeHardware,
     };
   }
 
@@ -267,14 +378,19 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     if (!st) return;
     statSize.textContent = `${st.widthMm} × ${st.depthMm} × ${st.heightMm} mm`;
     statTris.textContent = `${st.triangles.toLocaleString()} (${formatBytes(st.stlBytes)})`;
-    statPla.textContent = `~${st.estGramsPla} g`;
+    statPla.textContent = st.estMinutes ? `~${st.estGramsPla} g · ${formatPrintTime(st.estMinutes)}` : `~${st.estGramsPla} g`;
     const parts = [`${st.buildingCount} bldgs`];
     if (st.landmarkCount) parts.push(`${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}`);
     else if (st.treeCount) parts.push(`${st.treeCount} trees`);
     statFeat.textContent = parts.join(' · ');
+    if (printTipEl && st.nozzleTip) {
+      printTipEl.textContent = `${st.nozzleTip.ok ? '✓' : '💡'} ${st.nozzleTip.text}`;
+      printTipEl.classList.toggle('warn', !st.nozzleTip.ok);
+    }
   }
 
   function pushPrintOptions() {
+    syncMakerBadge();
     if (!scene) return;
     const st = scene.setPrintOptions(currentPrintOpts());
     renderStats(st);
@@ -299,6 +415,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     dlStlBtn.disabled = !modelReady;
     dlAmsBtn.disabled = !modelReady;
     dlGlbBtn.disabled = !modelReady;
+    if (dlSpinBtn) dlSpinBtn.disabled = !modelReady;
     dlPngBtn.disabled = !modelReady;
     dlObjBtn.disabled = !modelReady;
   }
@@ -460,9 +577,70 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     pushPrintOptions();
   });
 
-  [optBuildings, optTrees, optWater, optProps, optBorder].forEach((el) => {
-    el.addEventListener('change', pushPrintOptions);
+  [optBuildings, optTrees, optWater, optProps, optBorder, optPlaque].forEach((el) => {
+    el?.addEventListener('change', pushPrintOptions);
   });
+
+  // 3D Embossed Custom Plaque live inputs
+  const onPlaqueInput = () => {
+    if (!optPlaque.checked && (plaqueTitleIn.value.trim() || plaqueSubIn.value.trim())) {
+      optPlaque.checked = true;
+    }
+    clearTimeout(plaqueTimer);
+    plaqueTimer = setTimeout(pushPrintOptions, 140);
+  };
+  plaqueTitleIn?.addEventListener('input', onPlaqueInput);
+  plaqueSubIn?.addEventListener('input', onPlaqueInput);
+
+  // 3D Location Drop Pin & Click-to-Place crosshair mode
+  function setPlacingPin(on) {
+    placingPinMode = Boolean(on);
+    stageEl.classList.toggle('c3d-placing-pin', placingPinMode);
+    pinBanner?.classList.toggle('hidden', !placingPinMode);
+    pinPlaceBtn?.classList.toggle('active', placingPinMode);
+  }
+  container.querySelectorAll('[data-c3d-pin]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activePinStyle = btn.dataset.c3dPin || 'none';
+      container.querySelectorAll('[data-c3d-pin]').forEach((b) => b.classList.toggle('active', b === btn));
+      if (activePinStyle === 'none') setPlacingPin(false);
+      pushPrintOptions();
+    });
+  });
+  pinPlaceBtn?.addEventListener('click', () => {
+    if (activePinStyle === 'none') {
+      activePinStyle = 'pin';
+      container.querySelectorAll('[data-c3d-pin]').forEach((b) => b.classList.toggle('active', b.dataset.c3dPin === 'pin'));
+      pushPrintOptions();
+    }
+    setPlacingPin(!placingPinMode);
+  });
+  pinCancelBtn?.addEventListener('click', () => setPlacingPin(false));
+  pinCenterBtn?.addEventListener('click', () => {
+    activePinPos = [0, 0];
+    setPlacingPin(false);
+    pushPrintOptions();
+  });
+  canvasEl.addEventListener('pointerup', (ev) => {
+    if (!placingPinMode || !scene) return;
+    const hit = scene.pickPinAt?.(ev.clientX, ev.clientY);
+    if (hit) {
+      activePinPos = hit;
+      setPlacingPin(false);
+      renderStats(scene.getStats());
+      showToast('Placed 3D pin on model!');
+    }
+  });
+
+  // Functional Print Hardware (Keychain / Wall Tab / 4x Magnets)
+  container.querySelectorAll('[data-c3d-hw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeHardware = btn.dataset.c3dHw || 'none';
+      container.querySelectorAll('[data-c3d-hw]').forEach((b) => b.classList.toggle('active', b === btn));
+      pushPrintOptions();
+    });
+  });
+  syncMakerBadge();
 
   // Live Photon + Landmark Search
   searchIn.addEventListener('input', () => {
@@ -535,15 +713,20 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   resetBtn.addEventListener('click', () => scene?.resetView?.());
 
   function setFullscreen(on) {
-    const next = typeof on === 'boolean' ? on : !stageEl.classList.contains('c3d-fullscreen');
-    stageEl.classList.toggle('c3d-fullscreen', next);
+    const next = typeof on === 'boolean' ? on : !wrapEl.classList.contains('c3d-fullscreen');
+    wrapEl.classList.toggle('c3d-fullscreen', next);
     document.body.classList.toggle('play-fs-lock', next);
     fsBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
     fsBtn.textContent = next ? '✕' : '⛶';
+    fsBtn.title = next ? 'Exit Fullscreen (Esc)' : 'Fullscreen Fine-Tune Mode (Esc to exit)';
   }
   fsBtn.addEventListener('click', () => setFullscreen());
+  fsExitBtn?.addEventListener('click', () => setFullscreen(false));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && stageEl.classList.contains('c3d-fullscreen')) setFullscreen(false);
+    if (e.key === 'Escape') {
+      if (placingPinMode) { setPlacingPin(false); return; }
+      if (wrapEl.classList.contains('c3d-fullscreen')) setFullscreen(false);
+    }
   });
 
   // Exports (.STL, Multi-Color AMS .ZIP, .GLB, .OBJ, Studio Render .PNG)
@@ -643,6 +826,27 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     } finally {
       dlObjBtn.disabled = !modelReady;
       dlObjBtn.textContent = prev;
+    }
+  });
+
+  dlSpinBtn?.addEventListener('click', async () => {
+    if (!scene || !modelReady) return;
+    const prev = dlSpinBtn.textContent;
+    dlSpinBtn.disabled = true;
+    dlSpinBtn.textContent = 'Spin 0%…';
+    try {
+      const { blob, ext } = await scene.recordTurntable(6, (pct) => {
+        dlSpinBtn.textContent = `Spin ${pct}%`;
+      });
+      downloadBlob(blob, `sac-norad-city3d-${slug()}-360.${ext}`);
+      showToast(`Saved 360° turntable video (${formatBytes(blob.size)})`);
+      trackEvent('city3d_export_spin_video', { ext, look: area.look });
+    } catch (err) {
+      console.error('City 3D turntable recording failed:', err);
+      showToast('Could not record 360° video in this browser');
+    } finally {
+      dlSpinBtn.disabled = !modelReady;
+      dlSpinBtn.textContent = prev;
     }
   });
 
