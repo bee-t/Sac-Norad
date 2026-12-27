@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=138';
+import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=139';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -192,18 +192,17 @@ function buildStudioHtml() {
     <div class="m3d-span-bar">
       <div class="m3d-slider-head">
         <label for="m3d-span-slider">Selected Map Area</label>
-        <div class="m3d-span-chips" aria-label="Quick city block sizes">
-          <button type="button" class="m3d-span-chip" data-m3d-span="250">250 m</button>
+        <div class="m3d-span-chips" aria-label="Quick map area sizes">
           <button type="button" class="m3d-span-chip" data-m3d-span="400">400 m</button>
-          <button type="button" class="m3d-span-chip active" data-m3d-span="600">600 m</button>
           <button type="button" class="m3d-span-chip" data-m3d-span="1000">1 km</button>
-          <button type="button" class="m3d-span-chip" data-m3d-span="1600">1.6 km</button>
+          <button type="button" class="m3d-span-chip" data-m3d-span="4000">4 km</button>
+          <button type="button" class="m3d-span-chip" data-m3d-span="10000">10 km</button>
         </div>
         <strong id="m3d-span-val" class="tabular">600 m × 600 m</strong>
       </div>
       <input id="m3d-span-slider" class="range" type="range" min="200" max="16000" step="50" value="600" />
       <div class="m3d-span-foot">
-        <span id="m3d-layer-hint" class="m3d-hint">≤ 3.6 km includes pitched 3D buildings, parks, streets &amp; water. Wider areas focus on terrain + water + highways.</span>
+        <span id="m3d-layer-hint" class="m3d-hint">≤ 4.5 km includes 3D buildings, parks, streets &amp; water. Wider areas (up to 16 km) showcase terrain relief, rivers &amp; highways.</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" id="m3d-open-diorama-btn" class="btn btn-secondary btn-sm" title="Render this exact map spot in the Three.js City 3D Diorama engine">✦ Open in City 3D</button>
           <button type="button" id="m3d-generate-btn" class="btn btn-primary btn-sm">Generate 3D Model</button>
@@ -1045,7 +1044,10 @@ export function initMap3dStudio() {
   function slicerCity3dPrintOpts() {
     const tEx = Number(terrainExagIn.value) || 1.6;
     const bSc = Number(bldgScaleIn.value) || 1.3;
-    const heightScale = clamp(0.4 * (tEx / 1.6) + 0.6 * (bSc / 1.3), 0.45, 2.6);
+    const hasBuildings = (slicerC3d.model?.city?.blocks?.length ?? 1) > 0;
+    const heightScale = hasBuildings
+      ? clamp(0.4 * (tEx / 1.6) + 0.6 * (bSc / 1.3), 0.45, 2.8)
+      : clamp(tEx / 1.6, 0.45, 3.0);
     return {
       shape: state.shape || 'square',
       printWidthMm: Number(printSizeIn.value) || 120,
@@ -1224,10 +1226,11 @@ export function initMap3dStudio() {
     coordsPill.textContent = `${Math.abs(state.lat).toFixed(4)}° ${ns}, ${Math.abs(state.lon).toFixed(4)}° ${ew}`;
     const spanTxt = `${formatSpan(state.spanMeters)} × ${formatSpan(state.spanMeters)}`;
     spanVal.textContent = spanTxt;
-    const layers = state.spanMeters <= 3600
+    const layers = state.spanMeters <= 4600
       ? 'Terrain + 3D Buildings + Streets + Water'
-      : 'Terrain + Water + Major Highways';
+      : 'Terrain Relief + Water + Major Highways';
     scalePill.textContent = `${spanTxt} · ${layers}`;
+    syncSpanChips();
   }
 
   function getTileUrl(z, x, y) {
@@ -1641,9 +1644,7 @@ export function initMap3dStudio() {
 
   async function generateFromLiveMap() {
     if (state.busy) return;
-    const preferCity3d =
-      state.spanMeters <= 1600 &&
-      !window.location.search.includes('testRun=');
+    const preferCity3d = !window.location.search.includes('testRun=');
 
     if (!preferCity3d) {
       await generateWatertightMesh();
@@ -1672,7 +1673,7 @@ export function initMap3dStudio() {
         name: resolvedName,
         lat: state.lat,
         lon: state.lon,
-        size: Math.max(200, Math.min(1600, Math.round(state.spanMeters))),
+        size: Math.max(200, Math.min(16000, Math.round(state.spanMeters))),
         look: slicerC3d.look || 'sunset',
       };
       applySlicerCity3dTheme(area.look);
@@ -1707,8 +1708,12 @@ export function initMap3dStudio() {
       }
 
       statusBadge.className = 'badge badge-success';
+      const reliefM = Math.round(model.city?.terrain?.relief || 0);
+      const areaTxt = formatSpan(area.size);
       statusBadge.textContent = st
-        ? `City 3D ready · ${st.buildingCount} buildings${st.landmarkCount ? ` · ${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}` : ''}`
+        ? (st.buildingCount > 0
+          ? `City 3D ready · ${areaTxt} · ${st.buildingCount.toLocaleString()} buildings${st.landmarkCount ? ` · ${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}` : ''}`
+          : `City 3D ready · ${areaTxt}${reliefM > 2 ? ` · ${reliefM.toLocaleString()} m relief` : ''}`)
         : 'City 3D model ready';
       trackEvent('map3d_generate_city3d', { size: area.size, look: area.look });
     } catch (err) {

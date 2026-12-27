@@ -30,6 +30,7 @@ const DIORAMA_SIZES = [
   { value: 600, label: '600 m' },
   { value: 1000, label: '1 km' },
   { value: 1600, label: '1.6 km' },
+  { value: 4000, label: '4 km' },
 ];
 
 const FILAMENT_SWATCHES = [
@@ -43,7 +44,7 @@ const FILAMENT_SWATCHES = [
 let bundlePromise = null;
 export function loadCity3dEngine() {
   if (!bundlePromise) {
-    bundlePromise = import('./city3dBundle.js?v=138').catch((err) => {
+    bundlePromise = import('./city3dBundle.js?v=139').catch((err) => {
       bundlePromise = null;
       throw err;
     });
@@ -920,10 +921,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     activate(coordsOverride = null) {
       scene?.setPaused?.(false);
       if (coordsOverride) {
-        const snapSize = DIORAMA_SIZES.reduce(
-          (best, s) => (Math.abs(s.value - (coordsOverride.size || 400)) < Math.abs(best - (coordsOverride.size || 400)) ? s.value : best),
-          400
-        );
+        const chosenSize = Math.max(200, Math.min(16000, Math.round(coordsOverride.size || 400)));
         hasStarted = true;
         const rawName = (coordsOverride.name || '').trim();
         const looksLikeCoords = !rawName || /^[\d.\-_\s,°NSEW]+$/.test(rawName);
@@ -932,7 +930,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
           name: initialName,
           lat: coordsOverride.lat,
           lon: coordsOverride.lon,
-          size: snapSize,
+          size: chosenSize,
         }, { notifySync: false }).then(async () => {
           if (looksLikeCoords && eng?.nameAt && scene) {
             try {
