@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=146';
+import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=147';
 import {
   MAP_PRESETS,
   boundsFromCenter,
