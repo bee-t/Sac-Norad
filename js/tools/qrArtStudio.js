@@ -3,14 +3,14 @@
 // 100% browser-local: paint organic splatters, draw characters, upload logos/photos, and verify live scannability.
 
 import { downloadBlob, ensureJsQr, showToast, trackEvent } from '../utils.js';
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=155';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=156';
 import {
   drawGhostLightboxStencil,
   drawRebaneTargetOverlay,
   renderDoodleAnimFrame,
   renderTraceDoodleQr,
   solveAndRenderDoodleQr,
-} from './qrDoodleRenderer.js?v=155';
+} from './qrDoodleRenderer.js?v=156';
 
 const DEFAULT_DOODLE_NOTE = 'Hi!\nsac-norad.net';
 
@@ -1266,6 +1266,8 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
 
   canvas.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
+    clearTimeout(typingAnimTimer);
+    stopSelfDoodleAnim();
     canvas.setPointerCapture(ev.pointerId);
     pushUndo();
     state.healLevel = 0;

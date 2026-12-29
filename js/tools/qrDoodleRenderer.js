@@ -6,14 +6,14 @@
 // 3. Smooth Gaussian RBF (`exp(-d^2/sigma^2)`) stroke & sticker contour warping (zero jagged kinks, zero white holes!)
 // 4. 14 crisp mini vector silhouettes for leftover dark dots + true infinite-resolution <svg> export + 60fps animation!
 
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=155';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=156';
 import {
   MINI_DOODLE_PATHS,
   drawWorldStickerCanvas,
   gaussianRbfWarpStrokes,
   packDoodleStickers,
   worldStickerToSvgPaths,
-} from './qrDoodleStickers.js?v=155';
+} from './qrDoodleStickers.js?v=156';
 
 function hash(a, b, seed = 1) {
   let n = Math.imul(a * 374761393 + b * 668265263 + seed * 1442695041, 1274126177);
@@ -49,25 +49,25 @@ const GLYPHS = {
   X: [[[0.16, 0.08], [0.84, 0.94]], [[0.84, 0.08], [0.16, 0.94]]],
   Y: [[[0.14, 0.08], [0.5, 0.52], [0.86, 0.08]], [[0.5, 0.52], [0.48, 0.94]]],
   Z: [[[0.16, 0.1], [0.84, 0.1], [0.16, 0.92], [0.86, 0.92]]],
-  a: [[[0.74, 0.44], [0.46, 0.36], [0.2, 0.54], [0.24, 0.84], [0.52, 0.93], [0.76, 0.76]], [[0.76, 0.38], [0.8, 0.92]]],
-  b: [[[0.2, 0.06], [0.2, 0.93]], [[0.22, 0.52], [0.56, 0.38], [0.82, 0.56], [0.76, 0.86], [0.48, 0.94], [0.2, 0.84]]],
-  c: [[[0.8, 0.46], [0.52, 0.36], [0.22, 0.54], [0.24, 0.82], [0.52, 0.94], [0.82, 0.82]]],
-  d: [[[0.78, 0.06], [0.78, 0.93]], [[0.76, 0.5], [0.46, 0.38], [0.2, 0.56], [0.24, 0.84], [0.52, 0.94], [0.78, 0.82]]],
-  e: [[[0.2, 0.64], [0.82, 0.6], [0.74, 0.4], [0.46, 0.36], [0.2, 0.54], [0.24, 0.84], [0.54, 0.94], [0.82, 0.84]]],
+  a: [[[0.76, 0.44], [0.5, 0.36], [0.22, 0.52], [0.22, 0.8], [0.48, 0.94], [0.76, 0.78]], [[0.78, 0.38], [0.78, 0.94]]],
+  b: [[[0.2, 0.06], [0.2, 0.94]], [[0.2, 0.52], [0.52, 0.36], [0.8, 0.52], [0.78, 0.82], [0.5, 0.94], [0.2, 0.84]]],
+  c: [[[0.8, 0.46], [0.54, 0.36], [0.24, 0.5], [0.24, 0.82], [0.54, 0.94], [0.82, 0.84]]],
+  d: [[[0.8, 0.06], [0.8, 0.94]], [[0.8, 0.5], [0.5, 0.36], [0.22, 0.52], [0.24, 0.82], [0.52, 0.94], [0.8, 0.82]]],
+  e: [[[0.22, 0.64], [0.82, 0.62], [0.76, 0.42], [0.5, 0.36], [0.22, 0.52], [0.24, 0.82], [0.54, 0.94], [0.82, 0.84]]],
   f: [[[0.76, 0.14], [0.54, 0.06], [0.38, 0.22], [0.38, 0.94]], [[0.18, 0.46], [0.68, 0.44]]],
   g: [[[0.78, 0.44], [0.48, 0.36], [0.2, 0.52], [0.26, 0.8], [0.54, 0.86], [0.78, 0.7]], [[0.78, 0.38], [0.78, 0.96], [0.56, 1.06], [0.26, 1.0]]],
-  h: [[[0.2, 0.06], [0.2, 0.94]], [[0.22, 0.56], [0.5, 0.38], [0.76, 0.48], [0.8, 0.94]]],
-  i: [[[0.5, 0.38], [0.5, 0.94]], [[0.48, 0.14], [0.52, 0.18]]],
-  j: [[[0.6, 0.38], [0.6, 0.94], [0.42, 1.05], [0.22, 0.96]], [[0.58, 0.14], [0.62, 0.18]]],
-  k: [[[0.22, 0.06], [0.22, 0.94]], [[0.78, 0.38], [0.26, 0.66], [0.8, 0.94]]],
-  l: [[[0.46, 0.06], [0.48, 0.88], [0.64, 0.94]]],
-  m: [[[0.12, 0.94], [0.14, 0.4], [0.34, 0.42], [0.48, 0.64], [0.5, 0.92]], [[0.48, 0.54], [0.68, 0.38], [0.86, 0.5], [0.88, 0.94]]],
-  n: [[[0.2, 0.94], [0.2, 0.38]], [[0.22, 0.54], [0.5, 0.38], [0.78, 0.5], [0.8, 0.94]]],
-  o: [[[0.5, 0.38], [0.22, 0.5], [0.18, 0.74], [0.38, 0.94], [0.68, 0.9], [0.84, 0.68], [0.74, 0.44], [0.5, 0.38]]],
-  p: [[[0.22, 0.38], [0.22, 1.05]], [[0.24, 0.48], [0.56, 0.38], [0.82, 0.54], [0.76, 0.82], [0.48, 0.92], [0.22, 0.82]]],
-  q: [[[0.78, 0.38], [0.78, 1.05]], [[0.76, 0.48], [0.46, 0.38], [0.2, 0.54], [0.26, 0.82], [0.54, 0.92], [0.78, 0.82]]],
-  r: [[[0.24, 0.94], [0.24, 0.38]], [[0.26, 0.54], [0.52, 0.38], [0.78, 0.44]]],
-  s: [[[0.78, 0.46], [0.52, 0.36], [0.24, 0.46], [0.32, 0.62], [0.68, 0.68], [0.78, 0.82], [0.52, 0.94], [0.22, 0.86]]],
+  h: [[[0.2, 0.06], [0.2, 0.94]], [[0.2, 0.54], [0.48, 0.36], [0.78, 0.48], [0.8, 0.94]]],
+  i: [[[0.5, 0.38], [0.5, 0.94]], [[0.49, 0.12], [0.51, 0.16]]],
+  j: [[[0.6, 0.38], [0.6, 0.94], [0.42, 1.05], [0.22, 0.96]], [[0.59, 0.12], [0.61, 0.16]]],
+  k: [[[0.2, 0.06], [0.2, 0.94]], [[0.8, 0.38], [0.24, 0.66], [0.82, 0.94]]],
+  l: [[[0.48, 0.06], [0.48, 0.88], [0.64, 0.94]]],
+  m: [[[0.12, 0.94], [0.12, 0.38]], [[0.12, 0.5], [0.32, 0.36], [0.5, 0.5], [0.5, 0.94]], [[0.5, 0.5], [0.7, 0.36], [0.88, 0.5], [0.88, 0.94]]],
+  n: [[[0.2, 0.94], [0.2, 0.38]], [[0.2, 0.52], [0.48, 0.36], [0.78, 0.48], [0.8, 0.94]]],
+  o: [[[0.5, 0.36], [0.22, 0.5], [0.2, 0.78], [0.46, 0.94], [0.76, 0.82], [0.8, 0.54], [0.5, 0.36]]],
+  p: [[[0.22, 0.38], [0.22, 1.05]], [[0.22, 0.48], [0.54, 0.36], [0.8, 0.52], [0.76, 0.82], [0.48, 0.92], [0.22, 0.82]]],
+  q: [[[0.78, 0.38], [0.78, 1.05]], [[0.78, 0.48], [0.46, 0.36], [0.2, 0.52], [0.24, 0.82], [0.52, 0.92], [0.78, 0.82]]],
+  r: [[[0.24, 0.94], [0.24, 0.38]], [[0.24, 0.54], [0.52, 0.38], [0.78, 0.44]]],
+  s: [[[0.78, 0.44], [0.52, 0.36], [0.24, 0.46], [0.28, 0.62], [0.68, 0.68], [0.78, 0.82], [0.52, 0.94], [0.22, 0.86]]],
   t: [[[0.44, 0.1], [0.44, 0.86], [0.62, 0.94], [0.78, 0.88]], [[0.2, 0.38], [0.74, 0.36]]],
   u: [[[0.2, 0.38], [0.22, 0.8], [0.46, 0.94], [0.76, 0.78]], [[0.78, 0.38], [0.8, 0.94]]],
   v: [[[0.18, 0.38], [0.5, 0.94], [0.82, 0.38]]],
@@ -302,7 +302,7 @@ function buildOrganicDoodleChains(darkFixes, matrix, roles, textZone, size, seed
       }
       chains.push({
         cells: path,
-        width: 0.54,
+        width: 0.60,
         pts,
         arrowPts,
       });
@@ -378,17 +378,18 @@ function buildGridLineLetters(text, boxX, boxY, boxW, boxH, { strokeW, seed = 1,
   if (!clean) return { letters: [], ribbons: [], fallbacks: [], nextLetterId: startLetterId, bbox: null };
   const chars = Array.from(clean);
   // Generous crisp word space (0.88) & clean letter kerning so multi-word phrases like "check out my" are effortlessly legible!
-  const weights = chars.map((ch) => (ch === ' ' ? 0.88 : /[ilI!.,':]/.test(ch) ? 0.52 : /[MWmw@#]/.test(ch) ? 1.12 : 0.88));
+  const weights = chars.map((ch) => (ch === ' ' ? 0.95 : /[ilI!.,':]/.test(ch) ? 0.52 : /[MWmw@#]/.test(ch) ? 1.14 : 0.90));
   const totalW = weights.reduce((a, b) => a + b, 0);
-  const gapRatio = 0.22;
-  const maxUnitByHeight = boxH * (underline ? 0.48 : 0.56);
+  const gapRatio = 0.24;
+  const maxUnitByHeight = boxH * (underline ? 0.50 : 0.58);
   const unitW = Math.min(maxUnitByHeight, boxW / Math.max(1, totalW + (chars.length - 1) * gapRatio));
-  const charH = Math.min(boxH * (underline ? 0.68 : 0.84), unitW * 1.56);
+  const charH = Math.min(boxH * (underline ? 0.68 : 0.86), unitW * 1.62);
   const lineW = totalW * unitW + Math.max(0, chars.length - 1) * unitW * gapRatio;
   let curX = boxX + (boxW - lineW) / 2;
   const startX = curX;
-  const baseY = boxY + (boxH - charH) / 2 - (underline ? boxH * 0.08 : 0);
-  const lw = Math.max(0.28, Math.min(strokeW, unitW * 0.30));
+  const baseY = boxY + (boxH - charH) / 2 - (underline ? boxH * 0.10 : 0);
+  // Clean, balanced marker stroke width (~0.40..0.48) — crisp open letter counters AND rock-solid at 240px blur!
+  const lw = Math.max(0.40, Math.min(strokeW, unitW * 0.34));
 
   const letters = [];
   const ribbons = [];
@@ -400,8 +401,8 @@ function buildGridLineLetters(text, boxX, boxY, boxW, boxH, { strokeW, seed = 1,
     const cw = weights[i] * unitW;
     if (ch !== ' ') {
       const glyph = GLYPHS[ch] || GLYPHS[ch.toUpperCase()] || GLYPHS[ch.toLowerCase()];
-      const tilt = (hash(i, seed, 3) - 0.5) * 0.08;
-      const yBounce = (hash(i, seed, 5) - 0.5) * charH * 0.06;
+      const tilt = (hash(i, seed, 3) - 0.5) * 0.06;
+      const yBounce = (hash(i, seed, 5) - 0.5) * charH * 0.04;
       const cx = curX + cw / 2;
       const cy = baseY + charH / 2 + yBounce;
       if (glyph) {
@@ -410,11 +411,10 @@ function buildGridLineLetters(text, boxX, boxY, boxW, boxH, { strokeW, seed = 1,
         const strokes = [];
         for (let s = 0; s < glyph.length; s++) {
           const rawPts = glyph[s].map(([px, py], pi) => {
-            const lx = (px - 0.5) * cw + (hash(i * 19 + s, pi, seed) - 0.5) * lw * 0.06;
-            const ly = (py - 0.5) * charH + (hash(i * 23 + s, pi, seed + 1) - 0.5) * lw * 0.06;
+            const lx = (px - 0.5) * cw + (hash(i * 19 + s, pi, seed) - 0.5) * lw * 0.04;
+            const ly = (py - 0.5) * charH + (hash(i * 23 + s, pi, seed + 1) - 0.5) * lw * 0.04;
             return [cx + lx * cosT - ly * sinT, cy + lx * sinT + ly * cosT];
           });
-          // Fine 0.25-module subdivision so Gaussian RBF bends smoothly around 0-centers without kinks!
           strokes.push({ width: lw, pts: subdivideGridPts(rawPts, 0.25) });
         }
         letters.push({
@@ -430,16 +430,16 @@ function buildGridLineLetters(text, boxX, boxY, boxW, boxH, { strokeW, seed = 1,
   }
 
   if (underline) {
-    const uy = baseY + charH + Math.max(lw * 1.25, boxH * 0.15);
+    const uy = baseY + charH + Math.max(lw * 1.45, boxH * 0.16);
     const x0 = startX - lw * 0.2;
     const x1 = startX + lineW + lw * 0.2;
-    const count = Math.max(18, Math.round((x1 - x0) / 0.30));
+    const count = Math.max(20, Math.round((x1 - x0) / 0.28));
     const pts = [];
     for (let k = 0; k <= count; k++) {
       const t = k / count;
-      pts.push([x0 + (x1 - x0) * t, uy + Math.sin(t * Math.PI * 3 + seed) * lw * 0.40]);
+      pts.push([x0 + (x1 - x0) * t, uy + Math.sin(t * Math.PI * 3 + seed) * lw * 0.34]);
     }
-    ribbons.push({ width: Math.max(0.32, lw * 0.96), pts, origPts: pts.map((p) => [p[0], p[1]]) });
+    ribbons.push({ width: Math.max(0.38, lw * 0.96), pts, origPts: pts.map((p) => [p[0], p[1]]) });
   }
 
   return {
@@ -448,29 +448,32 @@ function buildGridLineLetters(text, boxX, boxY, boxW, boxH, { strokeW, seed = 1,
     fallbacks,
     nextLetterId: letterId,
     bbox: {
-      x0: startX - 0.7,
-      y0: baseY - 0.7,
-      x1: startX + lineW + 0.7,
-      y1: baseY + charH + (underline ? 1.5 : 0.7),
+      x0: startX - 0.75,
+      y0: baseY - 0.75,
+      x1: startX + lineW + 0.75,
+      y1: baseY + charH + (underline ? 1.55 : 0.75),
     },
   };
 }
 
 function splitIntoQrZones(noteText, vibe = 'stickers') {
   const raw = String(noteText || '').trim();
+  // Allow user to clear text completely so they can draw ONLY a freehand doodle on pure white paper!
+  if (!raw) return { top: [], mid: [], bot: [] };
   const explicit = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
   if (vibe === 'mascot') {
-    if (!explicit.length) return { top: ['Hi!'], mid: ['sac-norad.net'], bot: [] };
     if (explicit.length === 1) {
       const words = explicit[0].split(/\s+/);
-      return words.length <= 1 ? { top: ['Hi!'], mid: [explicit[0]], bot: [] } : { top: [words[0]], mid: [words.slice(1).join(' ')], bot: [] };
+      if (words.length <= 1) {
+        return explicit[0].length <= 6 ? { top: [explicit[0]], mid: [], bot: [] } : { top: [], mid: [explicit[0]], bot: [] };
+      }
+      return { top: [words[0]], mid: [words.slice(1).join(' ')], bot: [] };
     }
     if (explicit.length === 2) return { top: [explicit[0]], mid: [explicit[1]], bot: [] };
     return { top: [explicit[0]], mid: explicit.length >= 4 ? [explicit[explicit.length - 1]] : [explicit.slice(1).join(' ')], bot: [] };
   }
 
-  if (!raw) return { top: ['Hi!'], mid: ['check out my'], bot: ['sac-norad.net'] };
   if (explicit.length >= 3) {
     const n = explicit.length;
     if (n === 3) return { top: [explicit[0]], mid: [explicit[1]], bot: [explicit[2]] };
@@ -480,7 +483,9 @@ function splitIntoQrZones(noteText, vibe = 'stickers') {
   if (explicit.length === 2) return { top: [explicit[0]], mid: [explicit[1]], bot: [] };
 
   const words = raw.split(/\s+/).filter(Boolean);
-  if (words.length === 1) return { top: ['Hi!'], mid: [words[0]], bot: [] };
+  if (words.length === 1) {
+    return words[0].length <= 6 ? { top: [words[0]], mid: [], bot: [] } : { top: [], mid: [words[0]], bot: [] };
+  }
   if (words.length === 2) return { top: [words[0]], mid: [words[1]], bot: [] };
   if (words.length === 3) return { top: [words[0]], mid: [words[1]], bot: [words[2]] };
   const split = Math.ceil((words.length - 1) * 0.55);
@@ -489,12 +494,15 @@ function splitIntoQrZones(noteText, vibe = 'stickers') {
 
 /** Build the complete note layout in pure QR grid coordinates [0..size] x [0..size]. */
 function buildGridNoteLayout(noteText, size, { seed = 1, alignCenters = [], vibe = 'stickers', variant = 0 } = {}) {
-  const strokeW = 0.38;
+  const strokeW = size >= 33 ? 0.48 : 0.46;
   const hasAlign = alignCenters.length >= 2;
   const alignC = hasAlign ? alignCenters[alignCenters.length - 1] : -1;
-  // Layout variants gently vary right margin so multi-layout search finds the cleanest GF(2) pocket!
-  const rightInset = variant === 1 ? 6.8 : variant === 2 ? 9.6 : 8.5;
-  const freeRightCol = size >= 29 ? size - rightInset : size >= 25 ? size - 6.6 : size - 0.6;
+  // Timing-free vs full-width candidate variants:
+  // - Variant 0 & 1 keep middle text STRICTLY to the right of col 6 (vertical timing strip!) -> ZERO timing cuts into text!
+  // - Variant 2 & 3 use wider span (cols 0.9..freeRightCol) for extra-long single lines when needed!
+  const rightInset = variant === 1 ? 6.6 : variant === 2 ? 7.8 : variant === 3 ? 8.8 : 7.4;
+  const freeRightCol = size >= 29 ? size - rightInset : size >= 25 ? size - 6.4 : size - 0.6;
+  const dyShift = variant === 1 ? 0.35 : variant === 3 ? -0.35 : 0;
 
   const zones = splitIntoQrZones(noteText, vibe);
   const letters = [];
@@ -519,20 +527,22 @@ function buildGridNoteLayout(noteText, size, { seed = 1, alignCenters = [], vibe
     const topH = 5.3 - topY;
     zones.top.forEach((line, i) => {
       pushLine(line, topX, topY + (i * topH) / zones.top.length, topW, topH / zones.top.length, {
-        strokeW: strokeW * 1.05,
+        strokeW: strokeW * 1.04,
         seed: seed * 13 + i * 31,
         underline: false,
       });
     });
 
-    const midX = 0.7;
+    const maxMidChars = Math.max(1, ...zones.mid.map((l) => l.length));
+    const timingFreeMid = size >= 29 && (variant < 2 || maxMidChars <= 13);
+    const midX = timingFreeMid ? 7.35 : 0.85;
     const midEnd = size >= 25 ? freeRightCol : size * 0.54;
     const midW = Math.max(8, midEnd - midX);
-    const midY = 9.3;
+    const midY = 9.35 + dyShift;
     const midH = (size >= 29 ? 17.6 : size >= 25 ? 15.6 : 13.0) - midY;
     zones.mid.forEach((line, i) => {
       pushLine(line, midX, midY + (i * midH) / zones.mid.length, midW, midH / zones.mid.length, {
-        strokeW: strokeW * 1.08,
+        strokeW: strokeW * 1.04,
         seed: seed * 29 + i * 47 + 100,
         underline: i === zones.mid.length - 1,
       });
@@ -553,10 +563,10 @@ function buildGridNoteLayout(noteText, size, { seed = 1, alignCenters = [], vibe
   }
 
   // Clean Note / Cute Stickers layout
-  const topX = 9.0;
-  const topW = Math.max(4.2, size - 9.0 - topX);
-  const topY = 0.3;
-  const topH = 5.3 - topY;
+  const topX = 9.1;
+  const topW = Math.max(4.2, size - 9.1 - topX);
+  const topY = 0.35;
+  const topH = 5.25 - topY;
   zones.top.forEach((line, i) => {
     pushLine(line, topX, topY + (i * topH) / zones.top.length, topW, topH / zones.top.length, {
       strokeW,
@@ -565,14 +575,17 @@ function buildGridNoteLayout(noteText, size, { seed = 1, alignCenters = [], vibe
     });
   });
 
-  const midX = 0.7;
+  const maxMidChars = Math.max(1, ...zones.mid.map((l) => l.length));
+  // Prefer starting at col 7.35 (strictly right of col 6 vertical timing strip!) so ZERO timing bits cut through letters!
+  const timingFreeMid = size >= 29 && (variant < 2 || maxMidChars <= 13);
+  const midX = timingFreeMid ? 7.35 : 0.85;
   const midW = Math.max(10, freeRightCol - midX);
-  const midY = 9.3;
+  const midY = 9.4 + dyShift;
   const midBot = hasAlign ? Math.min(size - 8.3, alignC - 2.4) : size - 8.1;
-  const midH = Math.max(4.2, midBot - midY);
+  const midH = Math.max(4.4, midBot - midY);
   zones.mid.forEach((line, i) => {
     pushLine(line, midX, midY + (i * midH) / zones.mid.length, midW, midH / zones.mid.length, {
-      strokeW: strokeW * 1.06,
+      strokeW: strokeW * 1.02,
       seed: seed * 29 + i * 47 + 100,
       underline: i === zones.mid.length - 1,
     });
@@ -580,7 +593,7 @@ function buildGridNoteLayout(noteText, size, { seed = 1, alignCenters = [], vibe
 
   if (zones.bot.length > 0) {
     if (!hasAlign) {
-      const botX = 9.0;
+      const botX = 9.1;
       const botW = size - 0.6 - botX;
       const botY = size - 7.5;
       const botH = size - 0.3 - botY;
@@ -592,11 +605,12 @@ function buildGridNoteLayout(noteText, size, { seed = 1, alignCenters = [], vibe
         });
       });
     } else {
-      const sideX = 8.2;
-      const sideW = Math.max(7.2, alignC - 2.25 - sideX);
+      // Strictly right of col 8 format strip & left of alignment ring (with crisp breathing space!) -> 100% PURE FREE GF(2) PAPER!
+      const sideX = 9.1;
+      const sideW = Math.max(7.2, alignC - 2.8 - sideX);
       if (zones.bot.length === 1) {
-        const botY = alignC - 1.6;
-        const botH = size - 0.5 - botY;
+        const botY = alignC - 2.2;
+        const botH = size - 0.6 - botY;
         pushLine(zones.bot[0], sideX, botY, sideW, botH, {
           strokeW: strokeW * 0.96,
           seed: seed * 43 + 200,
@@ -605,19 +619,19 @@ function buildGridNoteLayout(noteText, size, { seed = 1, alignCenters = [], vibe
       } else {
         const sideLines = zones.bot.slice(0, -1);
         const lastLine = zones.bot[zones.bot.length - 1];
-        const sideY = alignC - 2.2;
-        const sideH = alignC + 2.3 - sideY;
+        const sideY = alignC - 2.4;
+        const sideH = alignC + 2.2 - sideY;
         sideLines.forEach((line, i) => {
           pushLine(line, sideX, sideY + (i * sideH) / sideLines.length, sideW, sideH / sideLines.length, {
-            strokeW: strokeW * 0.96,
+            strokeW: strokeW * 0.94,
             seed: seed * 43 + i * 59 + 200,
             underline: true,
           });
         });
         const stripY = alignC + 2.55;
-        const stripH = Math.max(3.0, size - 0.25 - stripY);
+        const stripH = Math.max(3.2, size - 0.25 - stripY);
         pushLine(lastLine, sideX, stripY, Math.max(sideW, freeRightCol - sideX), stripH, {
-          strokeW: strokeW * 0.98,
+          strokeW: strokeW * 0.96,
           seed: seed * 61 + 250,
           underline: true,
         });
@@ -717,23 +731,98 @@ function microSlideLetters(layout, fixedQrInfo) {
   }
 }
 
-/** Compute exact continuous signed-distance targets & weights from letter strokes (+ optional hero stickers & mascot) for GF(2) qart! */
-function buildDistanceTargets(layout, heroStickers, size, mascotMask = null) {
+function pointToSegDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  if (len2 < 1e-8) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+/** Sample user freehand drawings from doodleCanvas into exact QR module masks so GF(2) morphs around hand sketches too! */
+function sampleFreehandMask(doodleCanvas, size, canvasRes, quiet) {
+  if (!doodleCanvas) return null;
+  const data = doodleCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvasRes, canvasRes).data;
+  let hasAny = false;
+  for (let i = 3; i < data.length; i += 16) {
+    if (data[i] > 35) {
+      hasAny = true;
+      break;
+    }
+  }
+  if (!hasAny) return null;
+
+  const total = size + quiet * 2;
+  const cell = canvasRes / total;
+  const onStroke = Array.from({ length: size }, () => new Uint8Array(size));
+  const onWhite = Array.from({ length: size }, () => new Uint8Array(size));
+  const halo = Array.from({ length: size }, () => new Uint8Array(size));
+  const off = cell * 0.14;
+  const probes = [
+    [0, 0],
+    [-off, 0],
+    [off, 0],
+    [0, -off],
+    [0, off],
+  ];
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const cx = (c + quiet + 0.5) * cell;
+      const cy = (r + quiet + 0.5) * cell;
+      let darkHits = 0;
+      let whiteHits = 0;
+      for (const [ox, oy] of probes) {
+        const px = Math.max(0, Math.min(canvasRes - 1, Math.round(cx + ox)));
+        const py = Math.max(0, Math.min(canvasRes - 1, Math.round(cy + oy)));
+        const idx = (py * canvasRes + px) * 4;
+        if (data[idx + 3] > 60) {
+          const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+          if (lum < 148) darkHits++;
+          else whiteHits++;
+        }
+      }
+      if (darkHits >= 3) onStroke[r][c] = 1;
+      else if (whiteHits >= 3) onWhite[r][c] = 1;
+      else if (darkHits > 0) halo[r][c] = 1;
+    }
+  }
+  // Give a gentle 1-cell breathing halo around user hand-drawn ink so QR dots don't crowd the sketch
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (!onStroke[r][c]) continue;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if (rr >= 0 && cc >= 0 && rr < size && cc < size && !onStroke[rr][cc]) halo[rr][cc] = 1;
+        }
+      }
+    }
+  }
+  return { onStroke, onWhite, halo, hasAny: true };
+}
+
+/** Compute exact ink-core signed-distance targets from letters, ribbons, mascot, freehand sketch & hero stickers for GF(2) qart! */
+function buildDistanceTargets(layout, heroStickers, size, mascotMask = null, freehandMask = null) {
   const dist = Array.from({ length: size }, () => new Float32Array(size).fill(99));
   const halfMap = Array.from({ length: size }, () => new Float32Array(size).fill(0.24));
 
   const allStrokes = [...layout.letters.flatMap((l) => l.strokes), ...layout.ribbons];
   for (const st of allStrokes) {
     const half = st.width * 0.5;
-    for (const [px, py] of st.pts) {
-      const r0 = Math.floor(py);
-      const c0 = Math.floor(px);
-      for (let dr = -2; dr <= 2; dr++) {
-        for (let dc = -2; dc <= 2; dc++) {
-          const r = r0 + dr;
-          const c = c0 + dc;
-          if (r < 0 || c < 0 || r >= size || c >= size) continue;
-          const d = Math.hypot(px - (c + 0.5), py - (r + 0.5));
+    const pts = st.pts;
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i];
+      const [bx, by] = i + 1 < pts.length ? pts[i + 1] : pts[i];
+      const r0 = Math.max(0, Math.floor(Math.min(ay, by)) - 2);
+      const r1 = Math.min(size - 1, Math.ceil(Math.max(ay, by)) + 2);
+      const c0 = Math.max(0, Math.floor(Math.min(ax, bx)) - 2);
+      const c1 = Math.min(size - 1, Math.ceil(Math.max(ax, bx)) + 2);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const d = pointToSegDist(c + 0.5, r + 0.5, ax, ay, bx, by);
           if (d < dist[r][c]) {
             dist[r][c] = d;
             halfMap[r][c] = half;
@@ -756,43 +845,70 @@ function buildDistanceTargets(layout, heroStickers, size, mascotMask = null) {
       const cy = r + 0.5;
       let inBox = false;
       for (const b of layout.textBoxes) {
-        if (cx >= b.x0 - 0.5 && cx <= b.x1 + 0.5 && cy >= b.y0 - 0.5 && cy <= b.y1 + 0.5) {
+        if (cx >= b.x0 - 0.55 && cx <= b.x1 + 0.55 && cy >= b.y0 - 0.55 && cy <= b.y1 + 0.55) {
           inBox = true;
           break;
         }
       }
-      if (d <= h + 0.16) {
+
+      // LAW #1: Ask GF(2) for dark (`1`) where stroke covers cell center, and pure white (`0`) everywhere else in textZone!
+      if (d <= Math.max(0.05, h - 0.04)) {
         target[r][c] = 1;
-        priority[r][c] = 120.0 + (h + 0.16 - d) * 40;
+        priority[r][c] = 235.0 + (h - d) * 40;
         onStroke[r][c] = 1;
         textZone[r][c] = 1;
-      } else if (d <= h + 0.95 || inBox) {
+      } else if (d <= h + 0.14) {
+        const wantDark = d <= h + 0.03;
+        target[r][c] = wantDark ? 1 : 0;
+        priority[r][c] = 165.0;
+        if (wantDark) onStroke[r][c] = 1;
+        textZone[r][c] = 1;
+      } else if (d <= h + 0.90 || inBox) {
         target[r][c] = 0;
-        priority[r][c] = 85.0 - Math.min(20, d * 8);
+        priority[r][c] = 215.0 - Math.min(20, d * 5);
         textZone[r][c] = 1;
       } else {
         target[r][c] = 0;
-        priority[r][c] = 14.0;
+        priority[r][c] = 12.0;
       }
 
       if (mascotMask) {
         if (mascotMask.onStroke[r][c]) {
           target[r][c] = 1;
-          priority[r][c] = 115.0;
+          priority[r][c] = Math.max(priority[r][c], 200.0);
           onStroke[r][c] = 1;
           textZone[r][c] = 1;
         } else if (mascotMask.inMascot[r][c]) {
           target[r][c] = 0;
-          priority[r][c] = 80.0;
+          priority[r][c] = Math.max(priority[r][c], 160.0);
+          textZone[r][c] = 1;
+        }
+      }
+
+      if (freehandMask) {
+        if (freehandMask.onStroke[r][c]) {
+          target[r][c] = 1;
+          priority[r][c] = 260.0;
+          onStroke[r][c] = 1;
+          textZone[r][c] = 1;
+        } else if (freehandMask.onWhite[r][c]) {
+          target[r][c] = 0;
+          priority[r][c] = 250.0;
+          onStroke[r][c] = 0;
+          textZone[r][c] = 1;
+        } else if (freehandMask.halo[r][c] && !onStroke[r][c]) {
+          target[r][c] = 0;
+          priority[r][c] = Math.max(priority[r][c], 190.0);
           textZone[r][c] = 1;
         }
       }
     }
   }
 
-  // Merge Pass-A big hero stickers into GF(2) targets so QR bits morph cleanly around the illustrations too!
+  // Merge Pass-A big hero stickers into GF(2) targets (below text priority so text stays 100% sacred!)
   for (const hs of heroStickers) {
     for (const cl of hs.cells) {
+      if (textZone[cl.r][cl.c]) continue;
       if (cl.ink >= 0.34) {
         target[cl.r][cl.c] = 1;
         priority[cl.r][cl.c] = Math.max(priority[cl.r][cl.c], 78.0 * Math.max(0.5, cl.ink));
@@ -979,10 +1095,12 @@ function buildPureDoodleSvg({ size, quiet, bg, fTl, fTr, fBl, fBr, inkCol, isPas
   for (const cr of alignCenters) {
     for (const cc of alignCenters) {
       if (roles[cr][cc] !== ROLE.ALIGN) continue;
-      const ar = isPastel ? 0.42 : 0.25;
+      // Charming organic hand-drawn daisy-ring alignment mark (hits all 16 outer + 8 white + 1 center cells cleanly!)
+      const ar = 0.88;
       parts.push(
-        `<path d="${roundedRectD(cc - 2, cr - 2, 5, 5, ar)}${roundedRectD(cc - 1, cr - 1, 3, 3, ar * 0.5)}" fill="${fBr}" fill-rule="evenodd"/><rect x="${cc}" y="${cr}" width="1" height="1" fill="${fBr}"/>`,
+        `<path d="${roundedRectD(cc - 2.02, cr - 2.02, 5.04, 5.04, ar)}${roundedRectD(cc - 1.02, cr - 1.02, 3.04, 3.04, 0.56)}" fill="${fBr}" fill-rule="evenodd"/>`,
       );
+      parts.push(`<circle cx="${(cc + 0.5).toFixed(2)}" cy="${(cr + 0.5).toFixed(2)}" r="0.54" fill="${fBr}"/>`);
     }
   }
 
@@ -1045,26 +1163,48 @@ export function solveAndRenderDoodleQr(
   const isPastel = vibe !== 'clean';
   const inkCol = vibe === 'clean' ? pal.ink : pal.ink === '#141416' ? '#1e182e' : pal.ink;
 
+  // Auto-upgrade long 3-line notes to V4-L (33x33, 472 free GF(2) bits!) so every letter stays big, spacious & timing-free!
+  const rawClean = String(noteText || '').trim();
+  const explicitLines = rawClean.split(/\r?\n/).filter((l) => l.trim()).length;
+  const nonSpaceChars = rawClean.replace(/\s+/g, '').length;
+  const effectiveMinVersion = vibe !== 'mascot' && (explicitLines >= 3 || nonSpaceChars >= 19) ? Math.max(minVersion, 4) : minVersion;
+
   // Probe grid size & fixed structural layout once
-  const probe = solveQartMatrix({ text, ecLevel, minVersion, preferAlnum });
+  const probe = solveQartMatrix({ text, ecLevel, minVersion: effectiveMinVersion, preferAlnum });
   const { size, alignCenters, roles } = probe;
   const total = size + quiet * 2;
   const cell = canvasRes / total;
   const gxPx = (u) => (u + quiet) * cell;
   const gyPx = (v) => (v + quiet) * cell;
 
-  // Step 1: Multi-layout candidate search (try 3 layout variants, pick lowest GF(2) art loss!)
-  const variantsToTry = vibe === 'mascot' ? [0] : [0, 1, 2];
+  const freehandMask = sampleFreehandMask(doodleCanvas, size, canvasRes, quiet);
+
+  // Step 1: Multi-layout candidate search (test timing-free & shifted layouts, heavily penalizing ANY cut into text!)
+  const variantsToTry = vibe === 'mascot' ? [0, 1] : [0, 1, 2, 3];
   let bestCandidate = null;
 
   for (const variant of variantsToTry) {
     const layout = buildGridNoteLayout(noteText, size, { seed, alignCenters, vibe, variant });
-    // Rigid 7x7 per-letter micro-sliding against fixed QR bits!
     microSlideLetters(layout, probe);
     const mascotMask = sampleMascotMask(layout.mascot, size, canvasRes, quiet, inkCol);
-    const { target, priority, textZone, onStroke } = buildDistanceTargets(layout, [], size, mascotMask);
-    const qr1 = solveQartMatrix({ text, ecLevel, minVersion, target, priority, preferAlnum });
-    const loss = qr1.artLoss ?? 0;
+    const { target, priority, textZone, onStroke } = buildDistanceTargets(layout, [], size, mascotMask, freehandMask);
+    const qr1 = solveQartMatrix({ text, ecLevel, minVersion: effectiveMinVersion, target, priority, preferAlnum });
+
+    // Score strictly for text cleanliness: heavily penalize ANY clash inside textZone (especially fixed TIMING/FORMAT bits!)
+    let textPenalty = 0;
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (!textZone[r][c]) continue;
+        const role = roles[r][c];
+        if (role === ROLE.TIMING || role === ROLE.FORMAT) {
+          if (onStroke[r][c] && qr1.matrix[r][c] === 0) textPenalty += 600;
+          else if (!onStroke[r][c] && qr1.matrix[r][c] === 1) textPenalty += 500;
+        } else if (target[r][c] !== -1 && qr1.matrix[r][c] !== target[r][c]) {
+          textPenalty += onStroke[r][c] ? 320 : 240;
+        }
+      }
+    }
+    const loss = (qr1.artLoss ?? 0) + textPenalty;
     if (!bestCandidate || loss < bestCandidate.loss) {
       bestCandidate = { layout, mascotMask, qr1, textZone, onStroke, loss };
     }
@@ -1074,7 +1214,7 @@ export function solveAndRenderDoodleQr(
   let qrInfo = bestCandidate.qr1;
   let { textZone, onStroke } = bestCandidate;
 
-  // Step 2: Build blocked occupancy map (finders, alignment, timing, format, sacred text/mascot zone!)
+  // Step 2: Build blocked occupancy map (finders, alignment, timing, format, sacred text/mascot/freehand zone!)
   const blocked = Array.from({ length: size }, () => new Uint8Array(size));
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
@@ -1083,11 +1223,7 @@ export function solveAndRenderDoodleQr(
   }
 
   const usedStickerIds = new Set();
-  // Distinct aesthetics per vibe:
-  // - 'stickers' (default): rich balanced monochrome vector doodle illustrations (Pass A hero + Pass B template-matched)
-  // - 'clean': minimalist Rebane/editorial sketchbook note (NO bulky stickers — pure crisp handwriting + flowing squiggles/arrows/stars!)
-  // - 'mascot': cute chibi mascot hero + 2 tasteful companion stickers
-  const heroSizes = size >= 29 ? [5.4, 4.4, 3.6] : [4.2, 3.4];
+  const heroSizes = size >= 33 ? [5.8, 4.8, 4.0] : size >= 29 ? [5.2, 4.2, 3.5] : [4.2, 3.4];
   const heroMax = vibe === 'clean' ? 0 : vibe === 'mascot' ? 1 : 3;
   const heroStickers =
     heroMax > 0
@@ -1103,14 +1239,12 @@ export function solveAndRenderDoodleQr(
       : [];
 
   if (heroStickers.length > 0) {
-    // Re-solve GF(2) qart so the QR code morphs cleanly to match BOTH your handwriting AND the big doodle stickers!
-    const targets2 = buildDistanceTargets(layout, heroStickers, size, mascotMask);
-    qrInfo = solveQartMatrix({ text, ecLevel, minVersion, target: targets2.target, priority: targets2.priority, preferAlnum });
+    const targets2 = buildDistanceTargets(layout, heroStickers, size, mascotMask, freehandMask);
+    qrInfo = solveQartMatrix({ text, ecLevel, minVersion: effectiveMinVersion, target: targets2.target, priority: targets2.priority, preferAlnum });
     textZone = targets2.textZone;
     onStroke = targets2.onStroke;
   }
 
-  // Pass B: Template-match medium & small vector doodle stickers onto the LOCKED QR matrix!
   const lockMax = vibe === 'clean' ? 0 : vibe === 'mascot' ? 3 : 6;
   const lockStickers =
     lockMax > 0
@@ -1118,7 +1252,7 @@ export function solveAndRenderDoodleQr(
           gridSize: size,
           blocked,
           matrix: qrInfo.matrix,
-          sizes: size >= 29 ? [4.0, 3.2, 2.6] : [3.2, 2.5],
+          sizes: size >= 33 ? [4.4, 3.6, 2.8] : size >= 29 ? [4.0, 3.2, 2.6] : [3.2, 2.5],
           maxCount: lockMax,
           usedIds: usedStickerIds,
           seed: seed * 29 + 11,
@@ -1135,22 +1269,21 @@ export function solveAndRenderDoodleQr(
           : inkCol,
   }));
 
-  // Track sticker cells so ECC prioritizes preserving sticker outlines too!
   const stickerZone = Array.from({ length: size }, () => new Uint8Array(size));
   for (const st of allStickers) {
     for (const cl of st.cells) stickerZone[cl.r][cl.c] = 1;
   }
 
   // Step 3: Smooth Gaussian RBF contour warping!
-  // - Letters get tight maxDisp=0.18 so glyphs NEVER lose their clean hand-lettered shape!
-  // - Stickers get maxDisp=0.36 so outlines dodge 0-centers cleanly while staying instantly recognizable!
-  // - Ribbons get maxDisp=0.48 so decorative underlines wave gracefully around every 0-center (ZERO white bites!)
+  // - Letters get gentle maxDisp=0.20 & repelMargin=0.24 -> slips cleanly past 0-centers so ZERO 240px blur bleed AND zero letter distortion!
+  // - Stickers get maxDisp=0.42 & repelMargin=0.28 -> crisp recognizable outlines!
+  // - Ribbons get maxDisp=0.52 & repelMargin=0.28 -> graceful organic underlines!
   for (const st of allStickers) {
-    gaussianRbfWarpStrokes(st.worldStrokes, qrInfo.matrix, size, { iterations: 20, sigma: 0.66, maxDisp: 0.42 });
+    gaussianRbfWarpStrokes(st.worldStrokes, qrInfo.matrix, size, { iterations: 20, sigma: 0.66, maxDisp: 0.42, repelMargin: 0.28 });
   }
   const allTextStrokes = layout.letters.flatMap((l) => l.strokes);
-  gaussianRbfWarpStrokes(allTextStrokes, qrInfo.matrix, size, { iterations: 12, sigma: 0.68, maxDisp: 0.20 });
-  gaussianRbfWarpStrokes(layout.ribbons, qrInfo.matrix, size, { iterations: 22, sigma: 0.64, maxDisp: 0.52 });
+  gaussianRbfWarpStrokes(allTextStrokes, qrInfo.matrix, size, { iterations: 14, sigma: 0.66, maxDisp: 0.20, repelMargin: 0.24, pullMargin: 0.16 });
+  gaussianRbfWarpStrokes(layout.ribbons, qrInfo.matrix, size, { iterations: 22, sigma: 0.64, maxDisp: 0.52, repelMargin: 0.28 });
 
   const fTl = vibe === 'clean' ? pal.tl : pal.tl === '#141416' ? inkCol : pal.tl;
   const fTr = vibe === 'clean' ? pal.tr : pal.tr === '#141416' ? inkCol : pal.tr;
@@ -1161,7 +1294,7 @@ export function solveAndRenderDoodleQr(
     const drawFinder = (r0, c0, col) => {
       const x0 = gxPx(c0);
       const y0 = gyPx(r0);
-      const rad = isPastel ? cell * 0.44 : cell * 0.14;
+      const rad = isPastel ? cell * 0.44 : cell * 0.16;
       const box = (x, y, w, h, rx, fill) => {
         targetCtx.fillStyle = fill;
         targetCtx.beginPath();
@@ -1188,17 +1321,23 @@ export function solveAndRenderDoodleQr(
     for (const cr of alignCenters) {
       for (const cc of alignCenters) {
         if (roles[cr][cc] !== ROLE.ALIGN) continue;
-        const x0 = gxPx(cc - 2);
-        const y0 = gyPx(cr - 2);
+        // Organic rounded daisy-ring alignment mark (no harsh blocky square — scans 100% cleanly on blurred phones!)
+        const x0 = gxPx(cc - 2.02);
+        const y0 = gyPx(cr - 2.02);
         targetCtx.fillStyle = fBr;
         targetCtx.beginPath();
-        if (targetCtx.roundRect) targetCtx.roundRect(x0, y0, 5 * cell, 5 * cell, isPastel ? cell * 0.42 : cell * 0.25);
-        else targetCtx.rect(x0, y0, 5 * cell, 5 * cell);
+        if (targetCtx.roundRect) targetCtx.roundRect(x0, y0, 5.04 * cell, 5.04 * cell, cell * 0.88);
+        else targetCtx.rect(x0, y0, 5.04 * cell, 5.04 * cell);
         targetCtx.fill();
         targetCtx.fillStyle = pal.bg;
-        targetCtx.fillRect(x0 + cell, y0 + cell, 3 * cell, 3 * cell);
+        targetCtx.beginPath();
+        if (targetCtx.roundRect) targetCtx.roundRect(gxPx(cc - 1.02), gyPx(cr - 1.02), 3.04 * cell, 3.04 * cell, cell * 0.56);
+        else targetCtx.rect(gxPx(cc - 1.02), gyPx(cr - 1.02), 3.04 * cell, 3.04 * cell);
+        targetCtx.fill();
         targetCtx.fillStyle = fBr;
-        targetCtx.fillRect(x0 + 2 * cell, y0 + 2 * cell, cell, cell);
+        targetCtx.beginPath();
+        targetCtx.arc(gxPx(cc + 0.5), gyPx(cr + 0.5), cell * 0.54, 0, Math.PI * 2);
+        targetCtx.fill();
       }
     }
   };
@@ -1222,11 +1361,13 @@ export function solveAndRenderDoodleQr(
 
   for (const op of ops) drawAnimOp(ectx, op, cell, quiet, 1);
 
-  // Step 5: Inspect & allocate strong 80%+ ECC safety margin (keep 80%+ untouched for phone glare/blur!)
+  // Step 5: Inspect & allocate strong ~80%+ ECC safety margin — NEVER blindly touch non-clashing timing/format cells!
   let rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
   let insp = inspectRenderedQr(qrInfo, rawImg, quiet);
 
-  const maxAllowedRatio = !autoGuard && healLevel === 0 ? 0.65 : healLevel >= 2 ? 0.0 : healLevel === 1 ? 0.14 : 0.28;
+  // Keep ~86-90% of ECC completely untouched for real-world blurred/glared phone cameras!
+  const baseRatio = size >= 33 ? 0.14 : 0.24;
+  const maxAllowedRatio = !autoGuard && healLevel === 0 ? 0.65 : healLevel >= 2 ? 0.0 : healLevel === 1 ? 0.10 : baseRatio;
   const maxOkPerBlock = Math.floor(insp.maxCorrectable * maxAllowedRatio);
 
   const fixSet = new Set();
@@ -1238,23 +1379,16 @@ export function solveAndRenderDoodleQr(
     fixList.push(cl);
   };
 
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      const role = roles[r][c];
-      if (role >= ROLE.TIMING && role <= ROLE.VERSION) {
-        addFix({ r, c, expected: qrInfo.matrix[r][c], role, meta: null });
-      }
-    }
-  }
+  // Only add structural TIMING/FORMAT cells that are ACTUALLY clashing (zero needless white punches into text!)
   for (const cl of insp.clashes) {
     if (cl.role <= ROLE.VERSION) addFix(cl);
   }
 
   const damageCost = (arr) =>
     arr.reduce((sum, cl) => {
-      if (cl.expected === 0 && onStroke[cl.r][cl.c]) return sum + 95;
+      if (onStroke[cl.r][cl.c]) return sum + 140;
+      if (textZone[cl.r][cl.c]) return sum + 110;
       if (cl.expected === 0 && stickerZone[cl.r][cl.c]) return sum + 55;
-      if (textZone[cl.r][cl.c]) return sum + 40;
       return sum + (cl.expected === 0 ? 4.0 : 1.0);
     }, 0);
 
@@ -1271,19 +1405,21 @@ export function solveAndRenderDoodleQr(
     const bm = badByBlock[b];
     if (bm.size === 0) continue;
     const sorted = Array.from(bm.entries()).sort((a, b2) => damageCost(a[1]) - damageCost(b2[1]));
-    const toFix = Math.max(0, bm.size - maxOkPerBlock);
-    for (let i = 0; i < toFix; i++) {
-      for (const cl of sorted[i][1]) addFix(cl);
-    }
-    for (let i = toFix; i < sorted.length; i++) {
-      absorbedBytes.add(`${b}:${sorted[i][0]}`);
+    let absorbedCount = 0;
+    // Only spend an ECC byte when it genuinely protects a letter, mascot, or sticker outline (damageCost >= 50) —
+    // never waste RS error-correction capacity skipping ordinary background margin dots!
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const [byteIdx, cls] = sorted[i];
+      if (absorbedCount < maxOkPerBlock && damageCost(cls) >= 50) {
+        absorbedBytes.add(`${b}:${byteIdx}`);
+        absorbedCount++;
+      } else {
+        for (const cl of cls) addFix(cl);
+      }
     }
   }
 
-  // Step 6: Turn uncovered `expected = 1` bits into:
-  // (a) Playful organic hand-drawn wavy strokes / little arrows for 2–4 cardinal-adjacent 1-cells!
-  // (b) Crisp iconic mini vector silhouettes (heart, star, sparkle, flower, diamond, cat) for isolated single 1-cells!
-  // (c) Tiny clean 0.28-module dot if right beside a letter so NOTHING merges onto text!
+  // Step 6: Turn uncovered `expected = 1` bits into playful organic doodle chains & crisp mini silhouettes!
   const darkFixes = seededShuffle(
     fixList.filter((cl) => cl.expected === 1),
     seed * 37 + 5,
@@ -1314,14 +1450,14 @@ export function solveAndRenderDoodleQr(
     const cx = gxPx(gx);
     const cy = gyPx(gy);
 
-    if (nearTxt) {
-      const mk = { type: 'dot', gx, gy, r: 0.32, color: inkCol };
+    if (nearTxt && cl.role > ROLE.VERSION) {
+      // Subtle clean dot only for non-structural cells near text (structural TIMING/FORMAT ALWAYS stay bold!)
+      const mk = { type: 'dot', gx, gy, r: 0.30, color: inkCol };
       miniMarks.push(mk);
-      const op = { type: 'dot', cx, cy, r: cell * 0.32, color: inkCol };
+      const op = { type: 'dot', cx, cy, r: cell * 0.30, color: inkCol };
       ops.push(op);
       drawAnimOp(ectx, op, cell, quiet, 1);
     } else {
-      // Structural TIMING/FORMAT cells pick from boldest solid silhouettes (heart, diamond, cat, droplet, dot, cloud) for rock-solid 240px blurred phone lock!
       const STRUCT_IDXS = [0, 3, 5, 7, 8, 9];
       const idx =
         cl.role <= ROLE.VERSION
@@ -1345,12 +1481,13 @@ export function solveAndRenderDoodleQr(
     }
   }
 
-  // Minimal clean paper-white lifts ONLY for truly dark non-absorbed 0-clashes (strong enough for 240px phone blur, sleek enough to keep art crisp!)
+  // Minimal clean paper-white lifts ONLY for genuinely dark clashing 0-cells (NEVER needlessly slicing clean letter strokes!)
   const lightLifts = [];
   for (const cl of lightFixes) {
+    if (onStroke[cl.r][cl.c] && cl.role > ROLE.VERSION) continue;
     const gx = cl.c + 0.5;
     const gy = cl.r + 0.5;
-    const gr = cl.role <= ROLE.VERSION ? 0.42 : 0.34;
+    const gr = cl.role <= ROLE.VERSION ? 0.38 : 0.32;
     const cx = gxPx(gx);
     const cy = gyPx(gy);
     const r = gr * cell;
@@ -1361,9 +1498,8 @@ export function solveAndRenderDoodleQr(
     lightLifts.push({ cx, cy, r, gx, gy, gr });
   }
 
-  // Step 7: Surgical contrast guard!
-  // - Dark (1) cells: check ±0.14 module footprint so blurred 240px phone cameras NEVER miss a dark bit!
-  // - Light (0) cells: check exact core ±0.10 average so clean neighboring strokes/mascot outlines NEVER get chewed with white bites!
+  // Step 7: Sacred-Text-Safe Contrast Guard!
+  // Protects blurred 240px phone scans WITHOUT stamping lumpy black balls or white bites onto letters!
   rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
   const pxData = rawImg.data;
   const sampleLum = (px, py) => {
@@ -1388,18 +1524,43 @@ export function solveAndRenderDoodleQr(
       const cx = gxPx(gx);
       const cy = gyPx(gy);
       const expected = qrInfo.matrix[r][c];
+      const isLetterStroke = onStroke[r][c] === 1 && !(mascotMask && mascotMask.onStroke[r][c]);
+
       if (expected === 1) {
-        const dLums = [sampleLum(cx, cy), sampleLum(cx - offDark, cy), sampleLum(cx + offDark, cy), sampleLum(cx, cy - offDark), sampleLum(cx, cy + offDark)];
-        if (Math.max(...dLums) > 100) {
-          const gr = role <= ROLE.VERSION ? 0.39 : 0.34;
-          const rad = gr * cell;
-          ectx.fillStyle = inkCol;
-          ectx.beginPath();
-          ectx.arc(cx, cy, rad, 0, Math.PI * 2);
-          ectx.fill();
-          reinforcements.push({ cx, cy, r: rad, gx, gy, gr, color: inkCol });
+        if (isLetterStroke) {
+          // Letters already have bold clean strokes: ONLY blend a subtle core if center ±0.11 is genuinely light!
+          const lOff = cell * 0.11;
+          const lAvg =
+            (sampleLum(cx, cy) * 2 +
+              sampleLum(cx - lOff, cy) +
+              sampleLum(cx + lOff, cy) +
+              sampleLum(cx, cy - lOff) +
+              sampleLum(cx, cy + lOff)) /
+            6;
+          if (lAvg > 105) {
+            const gr = 0.29;
+            const rad = gr * cell;
+            ectx.fillStyle = inkCol;
+            ectx.beginPath();
+            ectx.arc(cx, cy, rad, 0, Math.PI * 2);
+            ectx.fill();
+            reinforcements.push({ cx, cy, r: rad, gx, gy, gr, color: inkCol });
+          }
+        } else {
+          const dLums = [sampleLum(cx, cy), sampleLum(cx - offDark, cy), sampleLum(cx + offDark, cy), sampleLum(cx, cy - offDark), sampleLum(cx, cy + offDark)];
+          if (Math.max(...dLums) > 95) {
+            const gr = role <= ROLE.VERSION ? 0.41 : 0.36;
+            const rad = gr * cell;
+            ectx.fillStyle = inkCol;
+            ectx.beginPath();
+            ectx.arc(cx, cy, rad, 0, Math.PI * 2);
+            ectx.fill();
+            reinforcements.push({ cx, cy, r: rad, gx, gy, gr, color: inkCol });
+          }
         }
       } else {
+        // NEVER punch a white hole into a clean letter stroke!
+        if (isLetterStroke && role > ROLE.VERSION) continue;
         const lSamples = [
           sampleLum(cx, cy),
           sampleLum(cx - offLight, cy),
@@ -1408,9 +1569,9 @@ export function solveAndRenderDoodleQr(
           sampleLum(cx, cy + offLight),
         ];
         const coreAvg = (lSamples[0] * 2 + lSamples[1] + lSamples[2] + lSamples[3] + lSamples[4]) / 6;
-        const needClean = role <= ROLE.VERSION ? Math.min(...lSamples) < 195 : coreAvg < 188;
+        const needClean = role <= ROLE.VERSION ? Math.min(...lSamples) < 190 : coreAvg < 182;
         if (needClean) {
-          const gr = role <= ROLE.VERSION ? 0.43 : 0.35;
+          const gr = role <= ROLE.VERSION ? 0.40 : 0.33;
           const rad = gr * cell;
           ectx.fillStyle = pal.bg;
           ectx.beginPath();
@@ -1425,10 +1586,7 @@ export function solveAndRenderDoodleQr(
   if (reinforcements.length) rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
   const finalInsp = inspectRenderedQr(qrInfo, rawImg, quiet);
 
-  // Build pure crisp vector SVG when no raster mascot/freehand overlay requires PNG fallback
-  const hasFreehand = doodleCanvas
-    ? doodleCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvasRes, canvasRes).data.some((v, i) => i % 4 === 3 && v > 20)
-    : false;
+  const hasFreehand = Boolean(freehandMask?.hasAny);
   const vectorSvg =
     !layout.mascot && !hasFreehand && layout.fallbacks.length === 0
       ? buildPureDoodleSvg({

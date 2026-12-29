@@ -582,7 +582,7 @@ export function stickerToWorldStrokes(sticker, { x, y, size: stSize, turn }) {
  * Gently curves strokes cleanly around 0-centers and onto nearby 1-centers with a per-point displacement cap
  * (`maxDisp`) so letters stay 100% legible and illustrations keep their recognizable charming proportions!
  */
-export function gaussianRbfWarpStrokes(strokes, matrix, gridSize, { iterations = 16, sigma = 0.68, maxDisp = 0.44, absorbed = null } = {}) {
+export function gaussianRbfWarpStrokes(strokes, matrix, gridSize, { iterations = 16, sigma = 0.68, maxDisp = 0.44, repelMargin = 0.28, pullMargin = 0.22, absorbed = null } = {}) {
   // Record original coordinates so no vertex ever drifts past maxDisp from its clean artwork shape!
   const orig = strokes.map((st) => st.pts.map((p) => [p[0], p[1]]));
 
@@ -608,19 +608,17 @@ export function gaussianRbfWarpStrokes(strokes, matrix, gridSize, { iterations =
             const dist = Math.hypot(dx, dy);
 
             if (want === 0) {
-              // Repel cleanly past half + 0.30 so 0-centers stay spotless even under 240px phone camera blur!
-              const need = half + 0.30;
+              const need = half + repelMargin;
               if (dist < need - 0.01) {
                 const safeD = Math.max(0.04, dist);
                 const push = (need - safeD) / safeD;
-                pulls.push({ x: px, y: py, dx: dx * push * 0.56, dy: dy * push * 0.56 });
+                pulls.push({ x: px, y: py, dx: dx * push * 0.54, dy: dy * push * 0.54 });
               }
             } else if (want === 1 && !st.fill) {
-              // Gently pull stroke edge onto very close 1-centers
-              const targetD = Math.max(0.04, half - 0.08);
-              if (dist > targetD && dist < half + 0.22) {
+              const targetD = Math.max(0.02, half - 0.10);
+              if (dist > targetD && dist < half + pullMargin) {
                 const pull = (dist - targetD) / Math.max(0.05, dist);
-                pulls.push({ x: px, y: py, dx: -dx * pull * 0.28, dy: -dy * pull * 0.28 });
+                pulls.push({ x: px, y: py, dx: -dx * pull * 0.34, dy: -dy * pull * 0.34 });
               }
             }
           }
