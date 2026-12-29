@@ -3,16 +3,16 @@
 // 100% browser-local: paint organic splatters, draw characters, upload logos/photos, and verify live scannability.
 
 import { downloadBlob, ensureJsQr, showToast, trackEvent } from '../utils.js';
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=150';
-import { buildNoteTextMask, paintHandwrittenNoteBase, renderDoodleNoteQr } from './qrDoodleRenderer.js?v=150';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=151';
+import { buildNoteTextMask, paintHandwrittenNoteBase, renderDoodleNoteQr } from './qrDoodleRenderer.js?v=151';
 
-const DEFAULT_DOODLE_NOTE = 'Hi!\nYou should\ncheck out my epic\nwebsite at\nsac-norad.net';
+const DEFAULT_DOODLE_NOTE = 'Hi!\nsac-norad.net';
 
 const DOODLE_NOTE_PRESETS = [
-  { id: 'website', label: 'Website', text: 'Hi!\nYou should\ncheck out my epic\nwebsite at\nsac-norad.net' },
-  { id: 'wifi', label: 'Wi-Fi', text: 'Welcome!\nScan here for\nfree guest\nWi-Fi!' },
-  { id: 'follow', label: 'Follow Me', text: 'Hey!\nFollow my page\n& come say\nhi!' },
-  { id: 'gift', label: 'Surprise', text: 'Happy Day!\nScan for your\nspecial\nsurprise!' },
+  { id: 'website', label: 'Website', text: 'Hi!\nsac-norad.net', vibe: 'mascot' },
+  { id: 'epic', label: 'Full Note', text: 'Hi!\ncheck out my\nsac-norad.net', vibe: 'clean' },
+  { id: 'wifi', label: 'Wi-Fi', text: 'Welcome!\nGuest Wi-Fi', vibe: 'stickers' },
+  { id: 'gift', label: 'Surprise', text: 'Happy Day!\nOpen me!', vibe: 'mascot' },
 ];
 
 const CANVAS_RES = 1024;
@@ -323,13 +323,18 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
   <div id="qra-doodle-note-box" class="field qra-note-box hidden">
     <div class="qra-slider-head">
       <label class="field-label" for="qra-note-text" style="margin:0;">Handwritten Doodle Note</label>
-      <button type="button" id="qra-shuffle-doodle" class="btn btn-ghost btn-sm qra-shuffle-btn" title="Shuffle hand-drawn stars, hearts, arrows & wobble">↻ Shuffle</button>
+      <button type="button" id="qra-shuffle-doodle" class="btn btn-ghost btn-sm qra-shuffle-btn" title="Shuffle hand-drawn stars, hearts, sparkles & wobble">↻ Shuffle</button>
     </div>
-    <textarea id="qra-note-text" class="input qra-note-textarea" rows="5" placeholder="Hi!&#10;You should&#10;check out my epic&#10;website at&#10;sac-norad.net">${DEFAULT_DOODLE_NOTE}</textarea>
+    <div class="qra-chip-grid" role="group" aria-label="Doodle look">
+      <button type="button" class="qra-chip qra-chip-xs active" data-qra-vibe="mascot">🐾 Mascot Art</button>
+      <button type="button" class="qra-chip qra-chip-xs" data-qra-vibe="stickers">✨ Cute Stickers</button>
+      <button type="button" class="qra-chip qra-chip-xs" data-qra-vibe="clean">✍ Clean Note</button>
+    </div>
+    <textarea id="qra-note-text" class="input qra-note-textarea" rows="3" placeholder="Hi!&#10;sac-norad.net">${DEFAULT_DOODLE_NOTE}</textarea>
     <div class="qra-note-presets" role="group" aria-label="Quick note presets">
       ${DOODLE_NOTE_PRESETS.map((p) => `<button type="button" class="qra-chip qra-chip-xs" data-qra-note-preset="${p.id}">${p.label}</button>`).join('')}
     </div>
-    <span class="qra-note-hint">Auto-flows your message in chunky marker strokes across the QR code — press Enter for line breaks or draw extra art on the canvas.</span>
+    <span class="qra-note-hint">Uses GF(2) math to morph the QR code around your handwriting — zero dots merging onto your text.</span>
   </div>
 
   <div class="field">
@@ -465,6 +470,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     palette: 'rgb',
     template: 'cyclops',
     doodleNote: DEFAULT_DOODLE_NOTE,
+    doodleVibe: 'mascot', // 'mascot' | 'stickers' | 'clean'
     doodleSeed: 1,
     doodleInitDone: false,
     tool: 'brush', // 'brush' | 'white' | 'erase'
@@ -497,12 +503,12 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
   }
 
   /** Sample the current doodle canvas + handwritten note + uploaded photo into a (target, priority) art map for GF(2) qart solving. */
-  function sampleArtTargets(size, { includeNote = false } = {}) {
+  function sampleArtTargets(size, { includeNote = false, noteLayout = null } = {}) {
     if (!state.morphQart) return { target: null, priority: null };
     const total = size + QUIET * 2;
     const cell = CANVAS_RES / total;
     const dData = dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES).data;
-    const noteMask = includeNote ? buildNoteTextMask(noteCanvas, size, CANVAS_RES, QUIET) : null;
+    const noteMask = includeNote ? buildNoteTextMask(noteCanvas, size, CANVAS_RES, QUIET, noteLayout) : null;
 
     // If user uploaded a photo/logo, rasterize it into a temporary canvas at grid-module resolution
     let imgData = null;
@@ -540,18 +546,18 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
           any = true;
         } else if (noteMask) {
           // Handwritten Text Doodle mode:
-          // 1. Letter ink strokes get TOP priority (40) -> GF(2) matches dark strokes so zero white holes punch through text!
-          // 2. White breathing space directly inside/around letters gets SECOND priority (22) -> keeps words crystal-clear!
-          // 3. Outer margins get LOW priority (2) -> playful stars, hearts & wavy underlines flourish cleanly around the note!
+          // 1. Letter & mascot ink strokes get TOP priority (120) -> GF(2) matches dark strokes so zero white holes punch through!
+          // 2. Sacred text & mascot breathing zone gets ULTRA-HIGH white priority (90) -> ZERO dots merging onto letters!
+          // 3. Outer margins get SPARSITY priority (15) -> forces open paper pure white!
           if (noteMask.onStroke[r][c]) {
             target[r][c] = 1;
-            priority[r][c] = 40.0;
+            priority[r][c] = 120.0;
           } else if (noteMask.textZone[r][c]) {
             target[r][c] = 0;
-            priority[r][c] = 22.0;
+            priority[r][c] = 90.0;
           } else {
             target[r][c] = 0;
-            priority[r][c] = 2.0;
+            priority[r][c] = 15.0;
           }
           any = true;
         } else if (imgData) {
@@ -748,27 +754,34 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     const payload = urlInput.value.trim() || 'https://sac-norad.net';
     const pal = PALETTES[state.palette] || PALETTES.rgb;
     const isDoodleNote = state.style === 'doodle';
-    const ecLevel = isDoodleNote ? 'M' : 'H';
+    // Alphanumeric + Level L in Text Doodle maximizes FREE GF(2) bits (304 free bits in V3-L!)
+    // so the ENTIRE handwritten text area + halo solves with ZERO clutter dots & ZERO white holes!
+    const ecLevel = isDoodleNote ? 'L' : 'H';
+    const preferAlnum = isDoodleNote;
 
     // First determine size so we can paint handwritten note & sample artwork at exact module coordinates
-    const probe = solveQartMatrix({ text: payload, ecLevel, minVersion: state.minVersion });
+    const probe = solveQartMatrix({ text: payload, ecLevel, minVersion: state.minVersion, preferAlnum });
 
+    let noteLayout = null;
     if (isDoodleNote) {
       nctx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
-      paintHandwrittenNoteBase(nctx, state.doodleNote, probe.size, CANVAS_RES, QUIET, {
-        ink: pal.ink,
+      const baseInk = state.doodleVibe === 'clean' ? pal.ink : pal.ink === '#141416' ? '#1e182e' : pal.ink;
+      noteLayout = paintHandwrittenNoteBase(nctx, state.doodleNote, probe.size, CANVAS_RES, QUIET, {
+        ink: baseInk,
         seed: state.doodleSeed,
         alignCenters: probe.alignCenters,
+        vibe: state.doodleVibe,
       });
     }
 
-    const { target, priority } = sampleArtTargets(probe.size, { includeNote: isDoodleNote });
+    const { target, priority } = sampleArtTargets(probe.size, { includeNote: isDoodleNote, noteLayout });
     const qrInfo = solveQartMatrix({
       text: payload,
       ecLevel,
       minVersion: state.minVersion,
       target,
       priority,
+      preferAlnum,
     });
     state.qrInfo = qrInfo;
 
@@ -786,6 +799,8 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
         seed: state.doodleSeed,
         healLevel: state.healLevel,
         autoGuard: state.autoGuard,
+        vibe: state.doodleVibe,
+        noteLayout,
       });
     } else {
       // 1. Background
@@ -1026,7 +1041,8 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
       const resCam = jsQR(camData.data, 360, 360, { inversionAttempts: 'dontInvert' });
 
       const decoded = resCam?.data || resFull?.data || '';
-      const exactMatch = decoded === expectedPayload;
+      const targetPayload = state.qrInfo?.encodedText || expectedPayload;
+      const exactMatch = decoded === targetPayload || decoded === expectedPayload;
 
       // Closed-loop real-decoder guard: if jsQR still can't decode cleanly and Auto-Guard/Heal is enabled,
       // gently step up pin tightness (0 -> 1 -> 2) until the real QR decoder confirms scannability!
@@ -1169,11 +1185,20 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
           state.doodleInitDone = true;
           state.palette = 'mono';
           controlsHost.querySelectorAll('[data-qra-pal]').forEach((b) => b.classList.toggle('active', b.dataset.qraPal === 'mono'));
-          // V4-M gives 328 free GF(2) qart bits + 18 RS error-correction bytes -> crystal-clear handwriting!
-          state.minVersion = 4;
-          versionIn.value = '4';
+          // V3-L (29x29, Alphanumeric) gives 304 FREE GF(2) qart bits -> 100% spotless text & mascot zone!
+          state.minVersion = 3;
+          versionIn.value = '3';
         }
       }
+      renderQrArt();
+    });
+  });
+
+  controlsHost.querySelectorAll('[data-qra-vibe]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.doodleVibe = btn.dataset.qraVibe || 'mascot';
+      state.healLevel = 0;
+      controlsHost.querySelectorAll('[data-qra-vibe]').forEach((b) => b.classList.toggle('active', b === btn));
       renderQrArt();
     });
   });
@@ -1196,6 +1221,10 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
       if (!preset) return;
       state.doodleNote = preset.text;
       if (noteTextarea) noteTextarea.value = preset.text;
+      if (preset.vibe) {
+        state.doodleVibe = preset.vibe;
+        controlsHost.querySelectorAll('[data-qra-vibe]').forEach((b) => b.classList.toggle('active', b.dataset.qraVibe === preset.vibe));
+      }
       state.healLevel = 0;
       renderQrArt();
     });

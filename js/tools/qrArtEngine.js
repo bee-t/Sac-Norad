@@ -119,15 +119,41 @@ function computeVersionBits(version) {
   return (version << 12) | rem;
 }
 
-/** Pick the minimum QR version (1..10) that fits `byteLen` in byte mode, respecting `minVersion`. */
-export function chooseVersion(byteLen, ecLevel, minVersion = 3) {
+const ALNUM_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+const ALNUM_MAP = new Map(Array.from(ALNUM_CHARS).map((ch, i) => [ch, i]));
+
+/**
+ * Check if `text` can be encoded cleanly in compact QR Alphanumeric mode (5.5 bits/char vs 8 bits/char).
+ * When `allowUrlUppercase` is true, pure origin URLs (scheme + host + optional trailing slash, no case-sensitive path/query)
+ * are uppercased because RFC 3986 defines scheme & host as case-insensitive — unlocking ultra-clean V1 (21x21) / V2 (25x25) grids!
+ */
+export function normalizeCompactAlnum(text, allowUrlUppercase = false) {
+  const raw = String(text || '');
+  const isAlnum = (s) => s.length > 0 && Array.from(s).every((ch) => ALNUM_MAP.has(ch));
+  if (isAlnum(raw)) return raw;
+  if (allowUrlUppercase) {
+    // Only uppercase scheme+host URLs (e.g. https://sac-norad.net or sac-norad.net/) where case is RFC-insensitive
+    if (/^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}\/?$/i.test(raw)) {
+      const upper = raw.toUpperCase();
+      if (isAlnum(upper)) return upper;
+    }
+  }
+  return null;
+}
+
+function alnumBitLength(charLen, version) {
+  const countBits = version >= 10 ? 11 : 9;
+  return 4 + countBits + Math.floor(charLen / 2) * 11 + (charLen % 2) * 6;
+}
+
+/** Pick the minimum QR version (1..10) that fits `payload`, using Alphanumeric when eligible. */
+export function chooseVersion(byteLen, ecLevel, minVersion = 3, alnumLen = 0) {
   const start = Math.max(1, Math.min(10, minVersion));
   for (let v = start; v <= 10; v++) {
     const [, g1c, g1d, g2c, g2d] = EC_SPEC[v][ecLevel];
-    const capBytes = g1c * g1d + g2c * g2d;
-    const headerBits = 4 + (v >= 10 ? 16 : 8);
-    const neededBytes = Math.ceil((headerBits + byteLen * 8) / 8);
-    if (neededBytes <= capBytes) return v;
+    const capBits = (g1c * g1d + g2c * g2d) * 8;
+    const neededBits = alnumLen > 0 ? alnumBitLength(alnumLen, v) : 4 + (v >= 10 ? 16 : 8) + byteLen * 8;
+    if (neededBits <= capBits) return v;
   }
   return 10;
 }
@@ -263,24 +289,45 @@ export function solveQartMatrix({
   forcedMask = -1,
   target = null,
   priority = null,
+  preferAlnum = false,
 }) {
   const payload = String(text || 'https://sac-norad.net');
+  const alnumStr = normalizeCompactAlnum(payload, preferAlnum);
   const utf8 = new TextEncoder().encode(payload);
-  const version = chooseVersion(utf8.length, ecLevel, minVersion);
+  const useAlnum = Boolean(alnumStr);
+  const version = chooseVersion(utf8.length, ecLevel, minVersion, useAlnum ? alnumStr.length : 0);
   const [ecPerBlock, g1c, g1d, g2c, g2d] = EC_SPEC[version][ecLevel];
   const totalBlocks = g1c + g2c;
   const totalDataBytes = g1c * g1d + g2c * g2d;
 
-  // Build message bit stream (Byte mode 0100 + length + UTF-8 bytes + 0000 terminator)
-  const lenBits = version >= 10 ? 16 : 8;
-  const maxBytes = Math.min(utf8.length, Math.floor((totalDataBytes * 8 - 4 - lenBits) / 8));
+  // Build message bit stream (Alphanumeric 0010 when eligible for maximum free art bits, else Byte mode 0100)
   const msgBits = [];
   const pushBits = (val, n) => {
     for (let i = n - 1; i >= 0; i--) msgBits.push((val >> i) & 1);
   };
-  pushBits(0b0100, 4);
-  pushBits(maxBytes, lenBits);
-  for (let i = 0; i < maxBytes; i++) pushBits(utf8[i], 8);
+
+  let encodedText = payload;
+  if (useAlnum) {
+    const countBits = version >= 10 ? 11 : 9;
+    const availBits = totalDataBytes * 8 - 4 - countBits;
+    const maxChars = Math.min(alnumStr.length, Math.floor(availBits / 11) * 2 + (availBits % 11 >= 6 ? 1 : 0));
+    encodedText = alnumStr.slice(0, maxChars);
+    pushBits(0b0010, 4);
+    pushBits(maxChars, countBits);
+    for (let i = 0; i < maxChars; i += 2) {
+      if (i + 1 < maxChars) {
+        pushBits(ALNUM_MAP.get(encodedText[i]) * 45 + ALNUM_MAP.get(encodedText[i + 1]), 11);
+      } else {
+        pushBits(ALNUM_MAP.get(encodedText[i]), 6);
+      }
+    }
+  } else {
+    const lenBits = version >= 10 ? 16 : 8;
+    const maxBytes = Math.min(utf8.length, Math.floor((totalDataBytes * 8 - 4 - lenBits) / 8));
+    pushBits(0b0100, 4);
+    pushBits(maxBytes, lenBits);
+    for (let i = 0; i < maxBytes; i++) pushBits(utf8[i], 8);
+  }
   const termLen = Math.min(4, totalDataBytes * 8 - msgBits.length);
   pushBits(0, termLen);
   while (msgBits.length % 8 !== 0) msgBits.push(0);
@@ -523,6 +570,8 @@ export function solveQartMatrix({
         controlledBits: controlledCount,
         artMatchPct: totalWeight > 0 ? Math.round((matchedWeight / totalWeight) * 100) : 100,
         alignCenters: ALIGN_CENTERS[version] || [],
+        encodedText,
+        mode: useAlnum ? 'alnum' : 'byte',
       };
     }
   }
