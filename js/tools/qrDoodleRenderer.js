@@ -9,7 +9,7 @@
 //    white sample dots!), continuous flowing wavy underlines that thread through 1s and dodge 0s,
 //    and sparse hand-drawn accents — zero chunky barcode blocks!
 
-import { ROLE, inspectRenderedQr } from './qrArtEngine.js?v=152';
+import { ROLE, inspectRenderedQr } from './qrArtEngine.js?v=153';
 
 function hash(a, b, seed = 1) {
   let n = Math.imul(a * 374761393 + b * 668265263 + seed * 1442695041, 1274126177);
@@ -199,10 +199,18 @@ export function renderTraceDoodleQr(
   ectx.fillStyle = pal.bg;
   ectx.fillRect(0, 0, canvasRes, canvasRes);
 
-  // 2. Crisp corner Finder Patterns (clean squares or gently rounded marker corners like mikira.id!)
+  // 2. User's 100% pure hand-drawn artwork (ZERO background QR pixels!)
+  ectx.drawImage(doodleCanvas, 0, 0);
+
+  // 3. Draw 1-module protective white separator + crisp Corner Finders ON TOP of user strokes
+  //    so a stray brushstroke can NEVER break phone-camera finder detection!
   const drawFinder = (r0, c0, col) => {
     const x0 = gx(c0);
     const y0 = gy(r0);
+    // Protective 1-module quiet separator around the 7x7 finder
+    ectx.fillStyle = pal.bg;
+    ectx.fillRect(gx(Math.max(-1, c0 - 1)), gy(Math.max(-1, r0 - 1)), 9 * cell, 9 * cell);
+
     const rad = roundedFinders ? cell * 0.42 : 0;
     const box = (x, y, w, h, rx, fill) => {
       ectx.fillStyle = fill;
@@ -218,9 +226,6 @@ export function renderTraceDoodleQr(
   drawFinder(0, 0, pal.tl);
   drawFinder(0, size - 7, pal.tr);
   drawFinder(size - 7, 0, pal.bl);
-
-  // 3. User's 100% pure hand-drawn artwork ON TOP (ZERO background QR pixels!)
-  ectx.drawImage(doodleCanvas, 0, 0);
 
   // 4. Clean Alignment box ONLY if V2+ (V1 21x21 has ZERO alignment box!)
   for (const cr of qrInfo.alignCenters) {
@@ -240,9 +245,9 @@ export function renderTraceDoodleQr(
   let rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
   let insp = inspectRenderedQr(qrInfo, rawImg, quiet);
 
-  // ONLY apply subtle auto-heal dots if the user explicitly clicked `✦ Auto-Heal` (healLevel > 0)!
+  // ONLY apply clean phone-grade heal dots if the user explicitly clicked `✦ Auto-Heal` (healLevel > 0)!
   if (healLevel > 0) {
-    const maxOkPerBlock = Math.floor(insp.maxCorrectable * (healLevel >= 2 ? 0.0 : 0.25));
+    const maxOkPerBlock = Math.floor(insp.maxCorrectable * (healLevel >= 2 ? 0.0 : 0.15));
     const need = [];
     for (const cl of insp.clashes) {
       if (cl.role <= ROLE.VERSION) need.push(cl);
@@ -268,7 +273,7 @@ export function renderTraceDoodleQr(
       const cy = gy(cl.r + 0.5);
       ectx.fillStyle = cl.expected ? pal.ink : pal.bg;
       ectx.beginPath();
-      ectx.arc(cx, cy, cl.expected ? cell * 0.31 : cell * 0.36, 0, Math.PI * 2);
+      ectx.arc(cx, cy, cl.expected ? cell * 0.39 : cell * 0.43, 0, Math.PI * 2);
       ectx.fill();
     }
     rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);

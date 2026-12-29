@@ -1,5 +1,5 @@
 import { sanitizeFilename, downloadBlob, showToast, ensureQrCode, ensurePdfLib, trackEvent } from '../utils.js';
-import { mountQrArtStudio } from './qrArtStudio.js?v=152';
+import { mountQrArtStudio } from './qrArtStudio.js?v=153';
 import { initUtilitiesPro } from './utilitiesPro.js';
 
 function escapeWifiField(val) {

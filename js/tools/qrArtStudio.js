@@ -3,7 +3,7 @@
 // 100% browser-local: paint organic splatters, draw characters, upload logos/photos, and verify live scannability.
 
 import { downloadBlob, ensureJsQr, showToast, trackEvent } from '../utils.js';
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=152';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=153';
 import {
   buildNoteTextMask,
   drawGhostLightboxStencil,
@@ -11,7 +11,7 @@ import {
   paintHandwrittenNoteBase,
   renderDoodleNoteQr,
   renderTraceDoodleQr,
-} from './qrDoodleRenderer.js?v=152';
+} from './qrDoodleRenderer.js?v=153';
 
 const DEFAULT_DOODLE_NOTE = 'Hi!\nsac-norad.net';
 
@@ -526,6 +526,8 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     doodleSeed: 1,
     doodleInitDone: false,
     traceInitDone: false,
+    traceVersion: 1,
+    doodleVersion: 3,
     traceMask: -1, // -1 = Auto best, 0..7 = user-selected pattern
     traceGhostText: '',
     traceGhostImg: null,
@@ -1291,12 +1293,13 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
         }
         state.showGuides = true;
         showGuidesCb.checked = true;
+        // Always restore compact Trace grid density (default V1 = 21x21, ~115 dots, ZERO alignment box!)
+        state.minVersion = state.traceVersion;
+        versionIn.value = String(state.traceVersion);
         if (!state.traceInitDone) {
           state.traceInitDone = true;
           state.palette = 'mono';
           controlsHost.querySelectorAll('[data-qra-pal]').forEach((b) => b.classList.toggle('active', b.dataset.qraPal === 'mono'));
-          state.minVersion = 1;
-          versionIn.value = '1';
           // Sleek marker brush (~0.36*cell) glides effortlessly between hollow white dots like Rebane's pen!
           state.brushSize = 0.9;
           brushSizeIn.value = '0.9';
@@ -1312,17 +1315,20 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
           state.showGuides = false;
           showGuidesCb.checked = false;
         }
+        state.minVersion = state.doodleVersion;
+        versionIn.value = String(state.doodleVersion);
         if (!state.doodleInitDone) {
           state.doodleInitDone = true;
           state.palette = 'mono';
           controlsHost.querySelectorAll('[data-qra-pal]').forEach((b) => b.classList.toggle('active', b.dataset.qraPal === 'mono'));
-          // V3-L (29x29, Alphanumeric) gives 304 FREE GF(2) qart bits -> 100% spotless text & mascot zone!
-          state.minVersion = 3;
-          versionIn.value = '3';
         }
       } else if (prev === 'trace' && next !== 'trace') {
         state.showGuides = false;
         showGuidesCb.checked = false;
+        if (state.minVersion < 4) {
+          state.minVersion = 4;
+          versionIn.value = '4';
+        }
       }
       renderQrArt();
     });
@@ -1437,6 +1443,8 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
 
   versionIn.addEventListener('input', () => {
     state.minVersion = Number(versionIn.value) || 4;
+    if (state.style === 'trace') state.traceVersion = state.minVersion;
+    else if (state.style === 'doodle') state.doodleVersion = state.minVersion;
     state.healLevel = 0;
     if (state.template !== 'none' && undoStack.length === 0) applyTemplate(state.template);
     renderQrArt();
@@ -1462,8 +1470,13 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     state.healLevel = 1;
     state.autoGuard = true;
     guardCb.checked = true;
+    if (state.style === 'trace') {
+      // Hide red target boxes automatically after Auto-Heal so phone cameras can scan straight off the screen!
+      state.showGuides = false;
+      showGuidesCb.checked = false;
+    }
     renderQrArt();
-    showToast('Auto-Healed critical sample centers for reliable scanning!');
+    showToast('Auto-Healed & ready to scan with your phone camera!');
   });
 
   undoBtn.addEventListener('click', () => {
