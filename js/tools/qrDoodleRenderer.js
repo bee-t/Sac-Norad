@@ -9,7 +9,7 @@
 //    white sample dots!), continuous flowing wavy underlines that thread through 1s and dodge 0s,
 //    and sparse hand-drawn accents — zero chunky barcode blocks!
 
-import { ROLE, inspectRenderedQr } from './qrArtEngine.js?v=153';
+import { ROLE, inspectRenderedQr } from './qrArtEngine.js?v=154';
 
 function hash(a, b, seed = 1) {
   let n = Math.imul(a * 374761393 + b * 668265263 + seed * 1442695041, 1274126177);
@@ -115,6 +115,312 @@ function strokeSmoothPolyline(ctx, pts) {
   ctx.stroke();
 }
 
+/** Stroke a fraction `t` in [0..1] of a smooth polyline (for live pen self-doodling animation!). */
+function strokePartialPolyline(ctx, pts, t = 1) {
+  if (pts.length < 2 || t <= 0) return;
+  if (t >= 0.999) {
+    strokeSmoothPolyline(ctx, pts);
+    return;
+  }
+  const segLens = [];
+  let totalLen = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    segLens.push(d);
+    totalLen += d;
+  }
+  if (totalLen < 0.001) return;
+  const target = totalLen * t;
+  const sub = [pts[0]];
+  let acc = 0;
+  for (let i = 0; i < segLens.length; i++) {
+    if (acc + segLens[i] >= target) {
+      const rem = (target - acc) / Math.max(0.001, segLens[i]);
+      sub.push([
+        pts[i][0] + (pts[i + 1][0] - pts[i][0]) * rem,
+        pts[i][1] + (pts[i + 1][1] - pts[i][1]) * rem,
+      ]);
+      break;
+    }
+    acc += segLens[i];
+    sub.push(pts[i + 1]);
+  }
+  strokeSmoothPolyline(ctx, sub);
+}
+
+/** Deterministic Fisher-Yates shuffle using our fast hash so every `seed` creates a totally unique random doodle! */
+function seededShuffle(arr, seed) {
+  const out = arr.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(hash(i, seed, 71) * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+/**
+ * Group uncovered `expected=1` cells into playful randomized 8-neighbor connected hand-drawn strokes!
+ * - Horizontal, vertical & diagonal steps (0.707*cell clearance from adjacent 0-centers!) become organic
+ *   squiggles, curved arrows, vines, chevrons, spirals, stars, hearts & sparkles!
+ * - Returns an ordered list of drawable `ops` so we can BOTH render instantaneously to `exportCanvas`
+ *   AND play a smooth 60fps stroke-by-stroke "doodles itself" animation on the live canvas!
+ */
+function buildRandomFillOps(darkFixes, { cell, quiet, inkCol, pal, seed, isPastel, textZone }) {
+  const gx = (c) => (c + quiet + 0.5) * cell;
+  const gy = (r) => (r + quiet + 0.5) * cell;
+  const darkMap = new Map(darkFixes.map((cl) => [`${cl.r},${cl.c}`, cl]));
+  const visited = new Set();
+  const ops = [];
+
+  // Process cells in randomized order so every click of "Doodle Again" connects totally different organic strokes!
+  const shuffled = seededShuffle(darkFixes, seed * 19 + 7);
+  const dirs8 = [
+    [0, 1], [0, -1], [1, 0], [-1, 0],
+    [1, 1], [1, -1], [-1, 1], [-1, -1],
+  ];
+
+  for (const start of shuffled) {
+    const sk = `${start.r},${start.c}`;
+    if (visited.has(sk)) continue;
+    const startNearTxt = textZone ? textZone[start.r]?.[start.c] === 1 : false;
+
+    // Row 6 timing between top finders -> intentional decorative sparkle row
+    if (start.role === ROLE.TIMING && start.r === 6) {
+      visited.add(sk);
+      ops.push({
+        type: 'accent',
+        kind: 'sparkle',
+        cx: gx(start.c),
+        cy: gy(start.r),
+        color: inkCol,
+        seed: start.r * 97 + start.c * 13 + seed,
+        pastel: isPastel,
+        compact: true,
+      });
+      continue;
+    }
+
+    // Outside the sacred text zone, walk a randomized 8-neighbor organic doodle chain (2..7 dots!)
+    if (!startNearTxt && start.role !== ROLE.TIMING) {
+      const chain = [start];
+      visited.add(sk);
+      const maxLen = 3 + Math.floor(hash(start.r, start.c, seed * 31) * 5); // 3..7 dots per random stroke
+      let cur = start;
+      let prevDr = 0;
+      let prevDc = 0;
+
+      while (chain.length < maxLen) {
+        const candidates = [];
+        for (const [dr, dc] of dirs8) {
+          const nr = cur.r + dr;
+          const nc = cur.c + dc;
+          const nk = `${nr},${nc}`;
+          const next = darkMap.get(nk);
+          if (!next || visited.has(nk)) continue;
+          if (next.role === ROLE.TIMING) continue;
+          if (textZone && textZone[nr]?.[nc] === 1) continue;
+          // Prefer smooth momentum (slight bonus for continuing in a similar direction) + random variety!
+          const momentum = prevDr || prevDc ? (dr === prevDr && dc === prevDc ? 1.8 : dr * prevDr + dc * prevDc > 0 ? 1.2 : 0.4) : 1.0;
+          const rnd = hash(nr * 17 + chain.length, nc * 23 + seed, seed + 5);
+          candidates.push({ next, dr, dc, score: momentum + rnd * 1.4 });
+        }
+        if (!candidates.length) break;
+        candidates.sort((a, b) => b.score - a.score);
+        const pick = candidates[0];
+        visited.add(`${pick.next.r},${pick.next.c}`);
+        chain.push(pick.next);
+        prevDr = pick.dr;
+        prevDc = pick.dc;
+        cur = pick.next;
+      }
+
+      if (chain.length >= 2) {
+        const pts = chain.map((item, idx) => [
+          gx(item.c) + (hash(item.r, item.c, seed + idx) - 0.5) * cell * 0.14,
+          gy(item.r) + (hash(item.r, item.c, seed + idx + 11) - 0.5) * cell * 0.14,
+        ]);
+        const styleRoll = hash(start.r, start.c, seed * 43);
+        const col =
+          styleRoll < 0.16 && pal.tl !== pal.ink
+            ? pal.tl
+            : styleRoll < 0.28 && pal.tr !== pal.ink
+              ? pal.tr
+              : inkCol;
+        const addArrowTip = chain.length >= 3 && styleRoll > 0.62;
+        ops.push({
+          type: 'chain',
+          pts,
+          width: Math.max(5.5, cell * 0.48),
+          color: col,
+          arrowTip: addArrowTip,
+        });
+        continue;
+      }
+    }
+
+    // Isolated cell -> playful randomized doodle icon (sparkle, heart, star, arrow, swirl/tick, or neat marker dot)
+    visited.add(sk);
+    const hVal = hash(start.r, start.c, seed * 53);
+    const kind = startNearTxt
+      ? 'dot'
+      : start.role <= ROLE.VERSION
+        ? hVal < 0.42
+          ? 'sparkle'
+          : 'dot'
+        : hVal < 0.28
+          ? 'sparkle'
+          : hVal < 0.48
+            ? 'heart'
+            : hVal < 0.66
+              ? 'star'
+              : hVal < 0.80
+                ? 'arrow'
+                : hVal < 0.90
+                  ? 'tick'
+                  : 'dot';
+    const accentCol =
+      startNearTxt || start.role <= ROLE.VERSION
+        ? inkCol
+        : kind === 'heart' && isPastel
+          ? '#be1250'
+          : hVal < 0.34 && pal.tl !== pal.ink
+            ? pal.tl
+            : inkCol;
+
+    ops.push({
+      type: 'accent',
+      kind,
+      cx: gx(start.c),
+      cy: gy(start.r),
+      color: accentCol,
+      seed: start.r * 97 + start.c * 13 + seed,
+      pastel: isPastel && !startNearTxt,
+      compact: startNearTxt || start.role <= ROLE.VERSION,
+    });
+  }
+
+  return ops;
+}
+
+/** Execute one drawable doodle op at animation progress `t` in [0..1]. */
+function drawDoodleOp(ctx, op, cell, t = 1) {
+  if (t <= 0) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (op.type === 'stroke' || op.type === 'chain') {
+    ctx.strokeStyle = op.color;
+    ctx.lineWidth = op.width;
+    strokePartialPolyline(ctx, op.pts, t);
+    // For random connected doodle chains, reinforce exact vertex cores so curved turns never miss 240px phone cameras!
+    if (op.type === 'chain' && t >= 0.99) {
+      ctx.fillStyle = op.color;
+      for (const p of op.pts) {
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], cell * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Cute hand-drawn arrowhead tip at end of random doodle chains when finished!
+    if (op.arrowTip && t > 0.88 && op.pts.length >= 2) {
+      const p1 = op.pts[op.pts.length - 1];
+      const p0 = op.pts[op.pts.length - 2];
+      const ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+      const head = cell * 0.34 * Math.min(1, (t - 0.88) / 0.12);
+      ctx.lineWidth = Math.max(3, op.width * 0.56);
+      ctx.beginPath();
+      ctx.moveTo(p1[0] - Math.cos(ang - 0.58) * head, p1[1] - Math.sin(ang - 0.58) * head);
+      ctx.lineTo(p1[0], p1[1]);
+      ctx.lineTo(p1[0] - Math.cos(ang + 0.58) * head, p1[1] - Math.sin(ang + 0.58) * head);
+      ctx.stroke();
+    }
+  } else if (op.type === 'accent') {
+    const scalePop = t < 1 ? 0.35 + 0.65 * Math.min(1, t * 1.15) : 1;
+    ctx.translate(op.cx, op.cy);
+    ctx.scale(scalePop, scalePop);
+    ctx.translate(-op.cx, -op.cy);
+    drawMarginAccent(ctx, op.cx, op.cy, cell, op.color, op.seed, op.kind, {
+      pastel: op.pastel,
+      compact: op.compact,
+    });
+  } else if (op.type === 'fallback') {
+    ctx.globalAlpha = Math.min(1, t * 1.5);
+    ctx.fillStyle = op.color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${op.size}px "Comic Sans MS", "Bradley Hand", "Segoe Print", cursive, sans-serif`;
+    ctx.fillText(op.ch, op.cx, op.cy);
+  }
+
+  ctx.restore();
+}
+
+/** Paint a single animation frame (progress 0..1) of the self-doodling QR code! */
+export function renderDoodleAnimFrame(ctx, animPlan, progress) {
+  if (!animPlan) return;
+  const { canvasRes, bg, cell, drawBase, ops, lightLifts, reinforcements } = animPlan;
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvasRes, canvasRes);
+
+  // Base layer (clean finders + alignment + user brush strokes + optional mascot)
+  drawBase(ctx, progress);
+
+  const totalOps = ops.length;
+  if (totalOps > 0) {
+    const exact = Math.max(0, Math.min(1, progress)) * totalOps;
+    const fullCount = Math.floor(exact);
+    const frac = exact - fullCount;
+    for (let i = 0; i < fullCount && i < totalOps; i++) {
+      drawDoodleOp(ctx, ops[i], cell, 1);
+    }
+    if (fullCount < totalOps && frac > 0.01) {
+      drawDoodleOp(ctx, ops[fullCount], cell, frac);
+      // Cute subtle marker nib highlight at the active pen position while self-doodling!
+      const curOp = ops[fullCount];
+      let tipX = null;
+      let tipY = null;
+      if ((curOp.type === 'stroke' || curOp.type === 'chain') && curOp.pts.length >= 2) {
+        const idx = Math.min(curOp.pts.length - 1, Math.max(1, Math.floor(frac * (curOp.pts.length - 1))));
+        tipX = curOp.pts[idx][0];
+        tipY = curOp.pts[idx][1];
+      } else if (curOp.type === 'accent') {
+        tipX = curOp.cx;
+        tipY = curOp.cy;
+      }
+      if (tipX !== null && progress < 0.98) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 113, 227, 0.25)';
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, cell * 0.52, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0071e3';
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, Math.max(4, cell * 0.2), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // Apply clean white lifts & final contrast guard as the pen finishes so the final frame matches exportCanvas 1:1
+  if (progress >= 0.98) {
+    for (const lift of lightLifts) {
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(lift.cx, lift.cy, lift.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const rf of reinforcements) {
+      ctx.fillStyle = rf.color;
+      ctx.beginPath();
+      ctx.arc(rf.cx, rf.cy, rf.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
 /**
  * Draw Rebane's EXACT interactive Target-Dot Overlay onto the visible display canvas (never exported!).
  * - Dark target (expected=1): tiny filled center square with red ring; turns subtle green when cleanly hit!
@@ -187,7 +493,7 @@ export function renderTraceDoodleQr(
   ectx,
   qrInfo,
   doodleCanvas,
-  { canvasRes = 1024, quiet = 4, pal, roundedFinders = false, healLevel = 0 } = {},
+  { canvasRes = 1024, quiet = 4, pal, roundedFinders = false, healLevel = 0, seed = 1, randomAutoFill = false } = {},
 ) {
   const { size, roles, blocks } = qrInfo;
   const total = size + quiet * 2;
@@ -204,49 +510,53 @@ export function renderTraceDoodleQr(
 
   // 3. Draw 1-module protective white separator + crisp Corner Finders ON TOP of user strokes
   //    so a stray brushstroke can NEVER break phone-camera finder detection!
-  const drawFinder = (r0, c0, col) => {
-    const x0 = gx(c0);
-    const y0 = gy(r0);
-    // Protective 1-module quiet separator around the 7x7 finder
-    ectx.fillStyle = pal.bg;
-    ectx.fillRect(gx(Math.max(-1, c0 - 1)), gy(Math.max(-1, r0 - 1)), 9 * cell, 9 * cell);
+  const drawBase = (targetCtx) => {
+    targetCtx.drawImage(doodleCanvas, 0, 0);
+    const drawFinder = (r0, c0, col) => {
+      const x0 = gx(c0);
+      const y0 = gy(r0);
+      targetCtx.fillStyle = pal.bg;
+      targetCtx.fillRect(gx(Math.max(-1, c0 - 1)), gy(Math.max(-1, r0 - 1)), 9 * cell, 9 * cell);
 
-    const rad = roundedFinders ? cell * 0.42 : 0;
-    const box = (x, y, w, h, rx, fill) => {
-      ectx.fillStyle = fill;
-      ectx.beginPath();
-      if (rx > 0 && ectx.roundRect) ectx.roundRect(x, y, w, h, rx);
-      else ectx.rect(x, y, w, h);
-      ectx.fill();
+      const rad = roundedFinders ? cell * 0.42 : 0;
+      const box = (x, y, w, h, rx, fill) => {
+        targetCtx.fillStyle = fill;
+        targetCtx.beginPath();
+        if (rx > 0 && targetCtx.roundRect) targetCtx.roundRect(x, y, w, h, rx);
+        else targetCtx.rect(x, y, w, h);
+        targetCtx.fill();
+      };
+      box(x0, y0, 7 * cell, 7 * cell, rad, col);
+      box(x0 + cell, y0 + cell, 5 * cell, 5 * cell, rad * 0.65, pal.bg);
+      box(x0 + 2 * cell, y0 + 2 * cell, 3 * cell, 3 * cell, rad * 0.45, col);
     };
-    box(x0, y0, 7 * cell, 7 * cell, rad, col);
-    box(x0 + cell, y0 + cell, 5 * cell, 5 * cell, rad * 0.65, pal.bg);
-    box(x0 + 2 * cell, y0 + 2 * cell, 3 * cell, 3 * cell, rad * 0.45, col);
-  };
-  drawFinder(0, 0, pal.tl);
-  drawFinder(0, size - 7, pal.tr);
-  drawFinder(size - 7, 0, pal.bl);
+    drawFinder(0, 0, pal.tl);
+    drawFinder(0, size - 7, pal.tr);
+    drawFinder(size - 7, 0, pal.bl);
 
-  // 4. Clean Alignment box ONLY if V2+ (V1 21x21 has ZERO alignment box!)
-  for (const cr of qrInfo.alignCenters) {
-    for (const cc of qrInfo.alignCenters) {
-      if (roles[cr][cc] !== ROLE.ALIGN) continue;
-      const x0 = gx(cc - 2);
-      const y0 = gy(cr - 2);
-      ectx.fillStyle = pal.br;
-      ectx.fillRect(x0, y0, 5 * cell, 5 * cell);
-      ectx.fillStyle = pal.bg;
-      ectx.fillRect(x0 + cell, y0 + cell, 3 * cell, 3 * cell);
-      ectx.fillStyle = pal.br;
-      ectx.fillRect(x0 + 2 * cell, y0 + 2 * cell, cell, cell);
+    for (const cr of qrInfo.alignCenters) {
+      for (const cc of qrInfo.alignCenters) {
+        if (roles[cr][cc] !== ROLE.ALIGN) continue;
+        const x0 = gx(cc - 2);
+        const y0 = gy(cr - 2);
+        targetCtx.fillStyle = pal.br;
+        targetCtx.fillRect(x0, y0, 5 * cell, 5 * cell);
+        targetCtx.fillStyle = pal.bg;
+        targetCtx.fillRect(x0 + cell, y0 + cell, 3 * cell, 3 * cell);
+        targetCtx.fillStyle = pal.br;
+        targetCtx.fillRect(x0 + 2 * cell, y0 + 2 * cell, cell, cell);
+      }
     }
-  }
+  };
+  drawBase(ectx);
 
   let rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
   let insp = inspectRenderedQr(qrInfo, rawImg, quiet);
 
-  // ONLY apply clean phone-grade heal dots if the user explicitly clicked `✦ Auto-Heal` (healLevel > 0)!
-  if (healLevel > 0) {
+  let animPlan = null;
+
+  // Apply random connected doodle auto-fill OR explicit Auto-Heal!
+  if (randomAutoFill || healLevel > 0) {
     const maxOkPerBlock = Math.floor(insp.maxCorrectable * (healLevel >= 2 ? 0.0 : 0.15));
     const need = [];
     for (const cl of insp.clashes) {
@@ -268,18 +578,57 @@ export function renderTraceDoodleQr(
         for (const cl of sorted[i]) need.push(cl);
       }
     }
-    for (const cl of need) {
+
+    const darkFixes = need.filter((cl) => cl.expected === 1);
+    const lightFixes = need.filter((cl) => cl.expected === 0);
+    const ops = buildRandomFillOps(darkFixes, {
+      cell,
+      quiet,
+      inkCol: pal.ink,
+      pal,
+      seed,
+      isPastel: roundedFinders,
+      textZone: null,
+    });
+    for (const op of ops) drawDoodleOp(ectx, op, cell, 1);
+
+    const lightLifts = [];
+    for (const cl of lightFixes) {
       const cx = gx(cl.c + 0.5);
       const cy = gy(cl.r + 0.5);
-      ectx.fillStyle = cl.expected ? pal.ink : pal.bg;
+      const r = cell * 0.43;
+      ectx.fillStyle = pal.bg;
       ectx.beginPath();
-      ectx.arc(cx, cy, cl.expected ? cell * 0.39 : cell * 0.43, 0, Math.PI * 2);
+      ectx.arc(cx, cy, r, 0, Math.PI * 2);
       ectx.fill();
+      lightLifts.push({ cx, cy, r });
     }
+
+    // Surgical contrast check for phone cameras
+    rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
+    const pxData = rawImg.data;
+    const reinforcements = [];
+    for (const cl of darkFixes) {
+      const cx = gx(cl.c + 0.5);
+      const cy = gy(cl.r + 0.5);
+      const idx = (Math.round(cy) * canvasRes + Math.round(cx)) * 4;
+      const lum = 0.299 * pxData[idx] + 0.587 * pxData[idx + 1] + 0.114 * pxData[idx + 2];
+      if (lum > 85) {
+        const r = cell * 0.36;
+        ectx.fillStyle = pal.ink;
+        ectx.beginPath();
+        ectx.arc(cx, cy, r, 0, Math.PI * 2);
+        ectx.fill();
+        reinforcements.push({ cx, cy, r, color: pal.ink });
+      }
+    }
+
     rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
     insp = inspectRenderedQr(qrInfo, rawImg, quiet);
+    animPlan = { canvasRes, bg: pal.bg, cell, drawBase, ops, lightLifts, reinforcements };
   }
 
+  insp.animPlan = animPlan;
   return insp;
 }
 
@@ -913,7 +1262,8 @@ export function renderDoodleNoteQr(
   const inkCol = vibe === 'clean' ? pal.ink : pal.ink === '#141416' ? '#1e182e' : pal.ink;
 
   const { onStroke, textZone } = buildNoteTextMask(noteCanvas, size, canvasRes, quiet, noteLayout);
-  const maxAllowedRatio = !autoGuard && healLevel === 0 ? 0.80 : healLevel >= 2 ? 0.05 : healLevel === 1 ? 0.25 : 0.52;
+  // Keep strong ~72% real-world ECC safety margin at healLevel=0 so real phone cameras scan reliably through screen glare & blur!
+  const maxAllowedRatio = !autoGuard && healLevel === 0 ? 0.72 : healLevel >= 2 ? 0.0 : healLevel === 1 ? 0.14 : 0.28;
 
   ectx.fillStyle = pal.bg;
   ectx.fillRect(0, 0, canvasRes, canvasRes);
@@ -955,78 +1305,77 @@ export function renderDoodleNoteQr(
   }));
   waveRibbonsToMatrix(ribbons, qrInfo, cell, quiet, preAbsorbedCells);
 
-  ectx.fillStyle = pal.bg;
-  ectx.fillRect(0, 0, canvasRes, canvasRes);
-
-  const drawFinder = (r0, c0, col) => {
-    const x0 = gx(c0);
-    const y0 = gy(r0);
-    const rad = isPastel ? cell * 0.44 : cell * 0.14;
-    const drawBox = (x, y, w, h, rx, fill) => {
-      ectx.fillStyle = fill;
-      ectx.beginPath();
-      if (ectx.roundRect) ectx.roundRect(x, y, w, h, rx);
-      else ectx.rect(x, y, w, h);
-      ectx.fill();
-    };
-    drawBox(x0, y0, 7 * cell, 7 * cell, rad, col);
-    drawBox(x0 + cell, y0 + cell, 5 * cell, 5 * cell, rad * 0.65, pal.bg);
-    drawBox(x0 + 2 * cell, y0 + 2 * cell, 3 * cell, 3 * cell, rad * 0.45, col);
-  };
   const fTl = vibe === 'clean' ? pal.tl : pal.tl === '#141416' ? inkCol : pal.tl;
   const fTr = vibe === 'clean' ? pal.tr : pal.tr === '#141416' ? inkCol : pal.tr;
   const fBl = vibe === 'clean' ? pal.bl : pal.bl === '#141416' ? inkCol : pal.bl;
   const fBr = vibe === 'clean' ? pal.br : pal.br === '#141416' ? inkCol : pal.br;
-  drawFinder(0, 0, fTl);
-  drawFinder(0, size - 7, fTr);
-  drawFinder(size - 7, 0, fBl);
 
-  if (noteLayout?.mascot) {
-    drawCuteMascotArt(ectx, noteLayout.mascot.cx, noteLayout.mascot.cy, noteLayout.mascot.u, inkCol);
-  }
+  const drawBase = (targetCtx, progress = 1) => {
+    const drawFinder = (r0, c0, col) => {
+      const x0 = gx(c0);
+      const y0 = gy(r0);
+      const rad = isPastel ? cell * 0.44 : cell * 0.14;
+      const drawBox = (x, y, w, h, rx, fill) => {
+        targetCtx.fillStyle = fill;
+        targetCtx.beginPath();
+        if (targetCtx.roundRect) targetCtx.roundRect(x, y, w, h, rx);
+        else targetCtx.rect(x, y, w, h);
+        targetCtx.fill();
+      };
+      drawBox(x0, y0, 7 * cell, 7 * cell, rad, col);
+      drawBox(x0 + cell, y0 + cell, 5 * cell, 5 * cell, rad * 0.65, pal.bg);
+      drawBox(x0 + 2 * cell, y0 + 2 * cell, 3 * cell, 3 * cell, rad * 0.45, col);
+    };
+    drawFinder(0, 0, fTl);
+    drawFinder(0, size - 7, fTr);
+    drawFinder(size - 7, 0, fBl);
 
+    if (noteLayout?.mascot) {
+      targetCtx.save();
+      targetCtx.globalAlpha = Math.min(1, progress * 3.5);
+      drawCuteMascotArt(targetCtx, noteLayout.mascot.cx, noteLayout.mascot.cy, noteLayout.mascot.u, inkCol);
+      targetCtx.restore();
+    }
+
+    targetCtx.drawImage(doodleCanvas, 0, 0);
+
+    for (const cr of qrInfo.alignCenters) {
+      for (const cc of qrInfo.alignCenters) {
+        if (roles[cr][cc] !== ROLE.ALIGN) continue;
+        const x0 = gx(cc - 2);
+        const y0 = gy(cr - 2);
+        targetCtx.fillStyle = fBr;
+        targetCtx.beginPath();
+        if (targetCtx.roundRect) targetCtx.roundRect(x0, y0, 5 * cell, 5 * cell, isPastel ? cell * 0.42 : cell * 0.25);
+        else targetCtx.rect(x0, y0, 5 * cell, 5 * cell);
+        targetCtx.fill();
+        targetCtx.fillStyle = pal.bg;
+        targetCtx.fillRect(x0 + cell, y0 + cell, 3 * cell, 3 * cell);
+        targetCtx.fillStyle = fBr;
+        targetCtx.fillRect(x0 + 2 * cell, y0 + 2 * cell, cell, cell);
+      }
+    }
+  };
+
+  ectx.fillStyle = pal.bg;
+  ectx.fillRect(0, 0, canvasRes, canvasRes);
+  drawBase(ectx, 1);
+
+  // Build ordered text + underline stroke ops (drawn FIRST in the self-doodling animation!)
+  const textOps = [];
   if (noteLayout) {
-    ectx.save();
-    ectx.strokeStyle = inkCol;
-    ectx.fillStyle = inkCol;
-    ectx.lineCap = 'round';
-    ectx.lineJoin = 'round';
     for (const s of noteLayout.letterStrokes) {
-      ectx.lineWidth = s.width;
-      strokeSmoothPolyline(ectx, s.pts);
+      textOps.push({ type: 'stroke', pts: s.pts, width: s.width, color: inkCol });
     }
     for (const r of ribbons) {
-      ectx.lineWidth = r.width;
-      strokeSmoothPolyline(ectx, r.pts);
+      textOps.push({ type: 'stroke', pts: r.pts, width: r.width, color: inkCol });
     }
     for (const fb of noteLayout.fallbacks || []) {
-      ectx.textAlign = 'center';
-      ectx.textBaseline = 'middle';
-      ectx.font = `800 ${fb.size}px "Comic Sans MS", "Bradley Hand", "Segoe Print", cursive, sans-serif`;
-      ectx.fillText(fb.ch, fb.cx, fb.cy);
+      textOps.push({ type: 'fallback', ch: fb.ch, cx: fb.cx, cy: fb.cy, size: fb.size, color: inkCol });
     }
-    ectx.restore();
+    for (const op of textOps) drawDoodleOp(ectx, op, cell, 1);
   } else {
     ectx.drawImage(noteCanvas, 0, 0);
-  }
-
-  ectx.drawImage(doodleCanvas, 0, 0);
-
-  for (const cr of qrInfo.alignCenters) {
-    for (const cc of qrInfo.alignCenters) {
-      if (roles[cr][cc] !== ROLE.ALIGN) continue;
-      const x0 = gx(cc - 2);
-      const y0 = gy(cr - 2);
-      ectx.fillStyle = fBr;
-      ectx.beginPath();
-      if (ectx.roundRect) ectx.roundRect(x0, y0, 5 * cell, 5 * cell, isPastel ? cell * 0.42 : cell * 0.25);
-      else ectx.rect(x0, y0, 5 * cell, 5 * cell);
-      ectx.fill();
-      ectx.fillStyle = pal.bg;
-      ectx.fillRect(x0 + cell, y0 + cell, 3 * cell, 3 * cell);
-      ectx.fillStyle = fBr;
-      ectx.fillRect(x0 + 2 * cell, y0 + 2 * cell, cell, cell);
-    }
   }
 
   let rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
@@ -1078,79 +1427,20 @@ export function renderDoodleNoteQr(
 
   const darkFixes = fixList.filter((cl) => cl.expected === 1);
   const lightFixes = fixList.filter((cl) => cl.expected === 0);
-  const darkMap = new Map(darkFixes.map((cl) => [`${cl.r},${cl.c}`, cl]));
-  const visited = new Set();
 
-  ectx.save();
-  ectx.lineCap = 'round';
-  ectx.lineJoin = 'round';
-  for (const cl of darkFixes) {
-    const k = `${cl.r},${cl.c}`;
-    if (visited.has(k)) continue;
-    const nearTxt = textZone[cl.r][cl.c] === 1;
+  // Randomly connect remaining dark dots into playful 8-neighbor organic squiggles, curved arrows, hearts & sparkles!
+  const fillOps = buildRandomFillOps(darkFixes, {
+    cell,
+    quiet,
+    inkCol,
+    pal,
+    seed,
+    isPastel,
+    textZone,
+  });
+  for (const op of fillOps) drawDoodleOp(ectx, op, cell, 1);
 
-    if (cl.role === ROLE.TIMING && cl.r === 6) {
-      visited.add(k);
-      drawComicSparkle(ectx, gx(cl.c + 0.5), gy(cl.r + 0.5), cell, inkCol, { pastel: isPastel, scale: 0.78 });
-      continue;
-    }
-
-    if (!nearTxt && cl.role !== ROLE.TIMING) {
-      const hRun = [cl];
-      let nc = cl.c + 1;
-      while (darkMap.has(`${cl.r},${nc}`) && !visited.has(`${cl.r},${nc}`) && !textZone[cl.r][nc] && hRun.length < 6) {
-        hRun.push(darkMap.get(`${cl.r},${nc}`));
-        nc++;
-      }
-      if (hRun.length >= 3) {
-        hRun.forEach((item) => visited.add(`${item.r},${item.c}`));
-        ectx.strokeStyle = inkCol;
-        ectx.lineWidth = Math.max(5.5, cell * 0.50);
-        const pts = hRun.map((item, idx) => [
-          gx(item.c + 0.5),
-          gy(item.r + 0.5) + (idx % 2 === 0 ? -1 : 1) * cell * 0.08,
-        ]);
-        strokeSmoothPolyline(ectx, pts);
-        continue;
-      }
-    }
-
-    visited.add(k);
-    const hVal = hash(cl.r, cl.c, seed * 53);
-    const kind = nearTxt
-      ? 'dot'
-      : cl.role <= ROLE.VERSION
-        ? hVal < 0.40
-          ? 'sparkle'
-          : 'dot'
-        : hVal < 0.34
-          ? 'sparkle'
-          : hVal < 0.54
-            ? 'heart'
-            : hVal < 0.70
-              ? 'star'
-              : hVal < 0.82
-                ? 'tick'
-                : hVal < 0.90
-                  ? 'arrow'
-                  : 'dot';
-
-    const accentCol =
-      nearTxt || cl.role <= ROLE.VERSION
-        ? inkCol
-        : kind === 'heart' && isPastel
-          ? '#be1250'
-          : hVal < 0.35 && pal.tl !== pal.ink
-            ? pal.tl
-            : inkCol;
-
-    drawMarginAccent(ectx, gx(cl.c + 0.5), gy(cl.r + 0.5), cell, accentCol, cl.r * 97 + cl.c * 13 + seed, kind, {
-      pastel: isPastel && !nearTxt,
-      compact: nearTxt || cl.role <= ROLE.VERSION,
-    });
-  }
-  ectx.restore();
-
+  const lightLifts = [];
   for (const cl of lightFixes) {
     const cx = gx(cl.c + 0.5);
     const cy = gy(cl.r + 0.5);
@@ -1159,6 +1449,7 @@ export function renderDoodleNoteQr(
     ectx.beginPath();
     ectx.arc(cx, cy, r, 0, Math.PI * 2);
     ectx.fill();
+    lightLifts.push({ cx, cy, r });
   }
 
   rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
@@ -1170,7 +1461,7 @@ export function renderDoodleNoteQr(
     return 0.299 * pxData[idx] + 0.587 * pxData[idx + 1] + 0.114 * pxData[idx + 2];
   };
 
-  let reinforced = false;
+  const reinforcements = [];
   const off = cell * 0.15;
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
@@ -1190,21 +1481,33 @@ export function renderDoodleNoteQr(
         sampleLum(cx, cy + off),
       ];
       if (expected === 1 && Math.max(...lums) > 95) {
+        const rad = role <= ROLE.VERSION ? cell * 0.39 : cell * 0.35;
         ectx.fillStyle = inkCol;
         ectx.beginPath();
-        ectx.arc(cx, cy, role <= ROLE.VERSION ? cell * 0.36 : cell * 0.31, 0, Math.PI * 2);
+        ectx.arc(cx, cy, rad, 0, Math.PI * 2);
         ectx.fill();
-        reinforced = true;
+        reinforcements.push({ cx, cy, r: rad, color: inkCol });
       } else if (expected === 0 && Math.min(...lums) < 185) {
+        const rad = role <= ROLE.VERSION ? cell * 0.44 : cell * 0.39;
         ectx.fillStyle = pal.bg;
         ectx.beginPath();
-        ectx.arc(cx, cy, role <= ROLE.VERSION ? cell * 0.41 : cell * 0.35, 0, Math.PI * 2);
+        ectx.arc(cx, cy, rad, 0, Math.PI * 2);
         ectx.fill();
-        reinforced = true;
+        reinforcements.push({ cx, cy, r: rad, color: pal.bg });
       }
     }
   }
 
-  if (reinforced) rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
-  return inspectRenderedQr(qrInfo, rawImg, quiet);
+  if (reinforcements.length) rawImg = ectx.getImageData(0, 0, canvasRes, canvasRes);
+  const finalInsp = inspectRenderedQr(qrInfo, rawImg, quiet);
+  finalInsp.animPlan = {
+    canvasRes,
+    bg: pal.bg,
+    cell,
+    drawBase,
+    ops: [...textOps, ...fillOps],
+    lightLifts,
+    reinforcements,
+  };
+  return finalInsp;
 }

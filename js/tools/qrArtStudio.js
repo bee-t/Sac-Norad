@@ -3,15 +3,16 @@
 // 100% browser-local: paint organic splatters, draw characters, upload logos/photos, and verify live scannability.
 
 import { downloadBlob, ensureJsQr, showToast, trackEvent } from '../utils.js';
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=153';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=154';
 import {
   buildNoteTextMask,
   drawGhostLightboxStencil,
   drawRebaneTargetOverlay,
   paintHandwrittenNoteBase,
+  renderDoodleAnimFrame,
   renderDoodleNoteQr,
   renderTraceDoodleQr,
-} from './qrDoodleRenderer.js?v=153';
+} from './qrDoodleRenderer.js?v=154';
 
 const DEFAULT_DOODLE_NOTE = 'Hi!\nsac-norad.net';
 
@@ -356,6 +357,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
         <button type="button" id="qra-ghost-clear" class="btn btn-ghost btn-sm hidden" title="Remove reference image">Clear Ref</button>
       </div>
     </div>
+    <button type="button" id="qra-trace-autofill" class="btn btn-primary btn-sm" style="width:100%;">✨ Auto-Doodle Remaining Dots</button>
     <div class="toggle-row" style="margin-top:2px;">
       <span style="font-size:12px;">Rounded Sticker Finders</span>
       <label class="switch">
@@ -363,13 +365,13 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
         <span class="switch-slider"></span>
       </label>
     </div>
-    <span class="qra-note-hint">Pure white paper + 3 finders + tiny target dots (Rebane style). Draw letters or art across the dark boxes &amp; around hollow boxes — uncheck <em>Show sample dots</em> anytime for a spotless preview!</span>
+    <span class="qra-note-hint">Draw by hand across the dark boxes — or hit <strong>Auto-Doodle Remaining Dots</strong> to watch it randomly sketch playful strokes through every remaining dot!</span>
   </div>
 
   <div id="qra-doodle-note-box" class="field qra-note-box hidden">
     <div class="qra-slider-head">
-      <label class="field-label" for="qra-note-text" style="margin:0;">Handwritten Doodle Note</label>
-      <button type="button" id="qra-shuffle-doodle" class="btn btn-ghost btn-sm qra-shuffle-btn" title="Shuffle hand-drawn stars, hearts, sparkles & wobble">↻ Shuffle</button>
+      <label class="field-label" for="qra-note-text" style="margin:0;">Type Note → Auto-Doodles Itself</label>
+      <button type="button" id="qra-replay-doodle" class="btn btn-ghost btn-sm qra-shuffle-btn" title="Watch the pen doodle your QR code again">▶ Replay</button>
     </div>
     <div class="qra-chip-grid" role="group" aria-label="Doodle look">
       <button type="button" class="qra-chip qra-chip-xs active" data-qra-vibe="mascot">🐾 Mascot Art</button>
@@ -377,10 +379,13 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
       <button type="button" class="qra-chip qra-chip-xs" data-qra-vibe="clean">✍ Clean Note</button>
     </div>
     <textarea id="qra-note-text" class="input qra-note-textarea" rows="3" placeholder="Hi!&#10;sac-norad.net">${DEFAULT_DOODLE_NOTE}</textarea>
+    <div class="qra-doodle-cta-row">
+      <button type="button" id="qra-shuffle-doodle" class="btn btn-primary btn-sm" style="flex:1;" title="Randomly sketch a brand-new set of doodles through all the QR dots">🎲 Auto-Doodle (New Random)</button>
+    </div>
     <div class="qra-note-presets" role="group" aria-label="Quick note presets">
       ${DOODLE_NOTE_PRESETS.map((p) => `<button type="button" class="qra-chip qra-chip-xs" data-qra-note-preset="${p.id}">${p.label}</button>`).join('')}
     </div>
-    <span class="qra-note-hint">Uses GF(2) math to morph the QR code around your handwriting — zero dots merging onto your text.</span>
+    <span class="qra-note-hint">Just type your message — Sac-Norad writes it in hand-drawn marker and randomly doodles wavy arrows, hearts, stars &amp; sparkles through all remaining dots!</span>
   </div>
 
   <div class="field">
@@ -476,10 +481,12 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
   const ghostTextarea = controlsHost.querySelector('#qra-ghost-text');
   const ghostImgIn = controlsHost.querySelector('#qra-ghost-img');
   const ghostClearBtn = controlsHost.querySelector('#qra-ghost-clear');
+  const traceAutoFillBtn = controlsHost.querySelector('#qra-trace-autofill');
   const traceRoundedCb = controlsHost.querySelector('#qra-trace-rounded');
   const doodleNoteBox = controlsHost.querySelector('#qra-doodle-note-box');
   const noteTextarea = controlsHost.querySelector('#qra-note-text');
   const shuffleDoodleBtn = controlsHost.querySelector('#qra-shuffle-doodle');
+  const replayDoodleBtn = controlsHost.querySelector('#qra-replay-doodle');
   const starterField = controlsHost.querySelector('#qra-starter-field');
   const brushSizeIn = controlsHost.querySelector('#qra-brush-size');
   const brushSizeVal = controlsHost.querySelector('#qra-brush-val');
@@ -532,6 +539,8 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     traceGhostText: '',
     traceGhostImg: null,
     traceRounded: false,
+    traceAutoFilled: false,
+    lastAnimPlan: null,
     tool: 'brush', // 'brush' | 'white' | 'erase'
     inkHex: '#141416',
     brushSize: 3.5,
@@ -808,8 +817,82 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     drawWobblyBox(x0 + 2 * cell, y0 + 2 * cell, w3, w3, cell * 0.35, color);
   }
 
-  /** Render the complete QR Art artwork onto exportCanvas (and display with optional guides on main canvas). */
-  function renderQrArt({ skipScan = false } = {}) {
+  let animRaf = 0;
+  let typingAnimTimer = 0;
+
+  function stopSelfDoodleAnim() {
+    if (animRaf) {
+      cancelAnimationFrame(animRaf);
+      animRaf = 0;
+    }
+  }
+
+  function blitFinalDisplay(qrInfo, insp) {
+    const isTrace = state.style === 'trace';
+    const { size } = qrInfo;
+    const cell = CANVAS_RES / (size + QUIET * 2);
+    ctx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
+    ctx.drawImage(exportCanvas, 0, 0);
+
+    if (isTrace && state.traceGhostImg) {
+      const im = state.traceGhostImg;
+      const drawW = size * cell;
+      const scale = Math.min(drawW / im.width, drawW / im.height);
+      const iw = im.width * scale;
+      const ih = im.height * scale;
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      ctx.drawImage(im, (CANVAS_RES - iw) / 2, (CANVAS_RES - ih) / 2, iw, ih);
+      ctx.restore();
+    }
+
+    if (isTrace && state.traceGhostText.trim()) {
+      drawGhostLightboxStencil(ctx, state.traceGhostText, size, CANVAS_RES, QUIET);
+    }
+
+    if (state.showGuides) {
+      drawRebaneTargetOverlay(ctx, qrInfo, insp, {
+        canvasRes: CANVAS_RES,
+        quiet: QUIET,
+        highlightMode: isTrace ? 'trace' : 'inspect',
+      });
+    }
+  }
+
+  /** Play a buttery 60fps stroke-by-stroke "doodles itself" animation on the visible canvas! */
+  function playSelfDoodleAnim(durationMs = 1350) {
+    stopSelfDoodleAnim();
+    const plan = state.lastAnimPlan;
+    const qrInfo = state.qrInfo;
+    const insp = state.lastInspection;
+    if (!plan || !qrInfo || !insp) return;
+
+    const startTs = performance.now();
+    const step = (now) => {
+      const rawT = Math.min(1, (now - startTs) / durationMs);
+      // Smooth ease-out-cubic so lettering & playful random doodles feel natural and lively
+      const eased = 1 - Math.pow(1 - rawT, 2.2);
+      renderDoodleAnimFrame(ctx, plan, eased);
+      if (state.showGuides) {
+        drawRebaneTargetOverlay(ctx, qrInfo, insp, {
+          canvasRes: CANVAS_RES,
+          quiet: QUIET,
+          highlightMode: state.style === 'trace' ? 'trace' : 'inspect',
+        });
+      }
+      if (rawT < 1) {
+        animRaf = requestAnimationFrame(step);
+      } else {
+        animRaf = 0;
+        blitFinalDisplay(qrInfo, insp);
+      }
+    };
+    animRaf = requestAnimationFrame(step);
+  }
+
+  /** Render the complete QR Art artwork onto exportCanvas (and display with optional guides or live self-doodling animation). */
+  function renderQrArt({ skipScan = false, animate = false } = {}) {
+    stopSelfDoodleAnim();
     const payload = urlInput.value.trim() || 'https://sac-norad.net';
     const pal = PALETTES[state.palette] || PALETTES.rgb;
     const isTrace = state.style === 'trace';
@@ -859,6 +942,8 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
         pal,
         roundedFinders: state.traceRounded,
         healLevel: state.healLevel,
+        seed: state.doodleSeed,
+        randomAutoFill: state.traceAutoFilled,
       });
     } else if (isDoodleNote) {
       insp = renderDoodleNoteQr(ectx, qrInfo, noteCanvas, doodleCanvas, {
@@ -1059,33 +1144,13 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     }
 
     state.lastInspection = insp;
+    state.lastAnimPlan = insp?.animPlan || null;
 
-    // 8. Blit clean export image to visible canvas + optional tracing lightbox & Rebane target-dot guide!
-    ctx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
-    ctx.drawImage(exportCanvas, 0, 0);
-
-    if (isTrace && state.traceGhostImg) {
-      const im = state.traceGhostImg;
-      const drawW = size * cell;
-      const scale = Math.min(drawW / im.width, drawW / im.height);
-      const iw = im.width * scale;
-      const ih = im.height * scale;
-      ctx.save();
-      ctx.globalAlpha = 0.24;
-      ctx.drawImage(im, (CANVAS_RES - iw) / 2, (CANVAS_RES - ih) / 2, iw, ih);
-      ctx.restore();
-    }
-
-    if (isTrace && state.traceGhostText.trim()) {
-      drawGhostLightboxStencil(ctx, state.traceGhostText, size, CANVAS_RES, QUIET);
-    }
-
-    if (state.showGuides) {
-      drawRebaneTargetOverlay(ctx, qrInfo, insp, {
-        canvasRes: CANVAS_RES,
-        quiet: QUIET,
-        highlightMode: isTrace ? 'trace' : 'inspect',
-      });
+    // 8. Blit clean export image (or play smooth live self-doodling animation!)
+    if (animate && state.lastAnimPlan) {
+      playSelfDoodleAnim();
+    } else {
+      blitFinalDisplay(qrInfo, insp);
     }
 
     // Update Trace & Doodle live dot counter HUD
@@ -1226,6 +1291,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     canvas.setPointerCapture(ev.pointerId);
     pushUndo();
     state.healLevel = 0;
+    state.traceAutoFilled = false;
     drawing = true;
     lastPt = canvasCoords(ev);
     strokeDoodle(lastPt, [lastPt[0] + 0.1, lastPt[1] + 0.1]);
@@ -1330,7 +1396,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
           versionIn.value = '4';
         }
       }
-      renderQrArt();
+      renderQrArt({ animate: next === 'doodle' && prev !== 'doodle' });
     });
   });
 
@@ -1338,9 +1404,20 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     btn.addEventListener('click', () => {
       state.traceMask = Number(btn.dataset.qraMask);
       state.healLevel = 0;
+      state.traceAutoFilled = false;
       controlsHost.querySelectorAll('[data-qra-mask]').forEach((b) => b.classList.toggle('active', b === btn));
       renderQrArt();
     });
+  });
+
+  traceAutoFillBtn?.addEventListener('click', () => {
+    state.doodleSeed++;
+    state.traceAutoFilled = true;
+    state.healLevel = 1;
+    state.showGuides = false;
+    showGuidesCb.checked = false;
+    renderQrArt({ animate: true });
+    showToast('Auto-doodling all remaining dots — ready to scan!');
   });
 
   ghostTextarea?.addEventListener('input', () => {
@@ -1382,7 +1459,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
       state.doodleVibe = btn.dataset.qraVibe || 'mascot';
       state.healLevel = 0;
       controlsHost.querySelectorAll('[data-qra-vibe]').forEach((b) => b.classList.toggle('active', b === btn));
-      renderQrArt();
+      renderQrArt({ animate: true });
     });
   });
 
@@ -1390,12 +1467,22 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     state.doodleNote = noteTextarea.value;
     state.healLevel = 0;
     renderQrArt();
+    // Gently auto-doodle itself ~550ms after user pauses typing!
+    clearTimeout(typingAnimTimer);
+    typingAnimTimer = setTimeout(() => {
+      if (state.style === 'doodle' && state.lastAnimPlan) playSelfDoodleAnim(1150);
+    }, 550);
   });
 
   shuffleDoodleBtn?.addEventListener('click', () => {
     state.doodleSeed++;
     state.healLevel = 0;
-    renderQrArt();
+    renderQrArt({ animate: true });
+  });
+
+  replayDoodleBtn?.addEventListener('click', () => {
+    if (state.lastAnimPlan) playSelfDoodleAnim(1500);
+    else renderQrArt({ animate: true });
   });
 
   controlsHost.querySelectorAll('[data-qra-note-preset]').forEach((btn) => {
@@ -1409,7 +1496,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
         controlsHost.querySelectorAll('[data-qra-vibe]').forEach((b) => b.classList.toggle('active', b.dataset.qraVibe === preset.vibe));
       }
       state.healLevel = 0;
-      renderQrArt();
+      renderQrArt({ animate: true });
     });
   });
 
@@ -1500,6 +1587,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     state.template = 'none';
     state.uploadedImg = null;
     state.healLevel = 0;
+    state.traceAutoFilled = false;
     dctx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
     controlsHost.querySelectorAll('[data-qra-tpl]').forEach((b) => b.classList.toggle('active', b.dataset.qraTpl === 'none'));
     renderQrArt();

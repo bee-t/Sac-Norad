@@ -3586,6 +3586,12 @@ input[type="checkbox"]:disabled {
   cursor: pointer;
 }
 
+.qra-doodle-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .qra-palette-row {
   display: flex;
   flex-wrap: wrap;
