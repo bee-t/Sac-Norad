@@ -3232,6 +3232,279 @@ input[type="checkbox"]:disabled {
   white-space: nowrap;
 }
 
+/* QR Art & Doodle Studio */
+.qra-stage-host {
+  width: 100%;
+  max-width: 480px;
+}
+
+.qra-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.qra-canvas-frame {
+  width: 100%;
+  max-width: 430px;
+  aspect-ratio: 1 / 1;
+  background: #ffffff;
+  border-radius: 26px;
+  padding: 12px;
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-lg);
+}
+
+.qra-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.qra-scan-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.qra-scan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+.qra-scan-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9ca3af;
+  flex-shrink: 0;
+}
+
+.qra-scan-badge.is-ok {
+  color: #15803d;
+  background: rgba(22, 163, 74, 0.1);
+  border-color: rgba(22, 163, 74, 0.25);
+}
+.qra-scan-badge.is-ok .qra-scan-dot { background: #16a34a; }
+
+.qra-scan-badge.is-warn {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.28);
+}
+.qra-scan-badge.is-warn .qra-scan-dot { background: #f59e0b; }
+
+.qra-scan-badge.is-fail {
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+.qra-scan-badge.is-fail .qra-scan-dot { background: #ef4444; }
+
+[data-theme="dark"] .qra-scan-badge.is-ok { color: #4ade80; }
+[data-theme="dark"] .qra-scan-badge.is-warn { color: #fbbf24; }
+[data-theme="dark"] .qra-scan-badge.is-fail { color: #f87171; }
+
+.qra-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  width: 100%;
+  max-width: 456px;
+}
+
+.qra-tool-group {
+  display: inline-flex;
+  background: var(--bg-subtle);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.qra-tool-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.qra-tool-btn.active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.qra-brush-colors {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.qra-color-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.qra-color-dot.is-white {
+  border-color: rgba(128, 128, 128, 0.45);
+}
+
+.qra-color-dot.active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 4px var(--accent);
+}
+
+.qra-mini-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.qra-meta-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 430px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.qra-guide-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 500;
+}
+
+.qra-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qra-chip {
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.qra-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.qra-chip.active {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+.qra-palette-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qra-pal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.qra-pal-btn.active {
+  color: var(--text-primary);
+  border-color: var(--accent);
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.qra-pal-tri {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.qra-upload-btn {
+  margin-top: 8px;
+  width: 100%;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.qra-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+}
+
+.qra-exports {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qra-export-row2 {
+  display: flex;
+  gap: 8px;
+}
+
 .wifi-card-preview {
   width: 100%;
   max-width: 380px;

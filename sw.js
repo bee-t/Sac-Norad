@@ -1,6 +1,6 @@
 // Sac-Norad Service Worker — Full Offline PWA Support (sac-norad.net)
 
-const APP_CACHE = 'sac-norad-app-v148';
+const APP_CACHE = 'sac-norad-app-v149';
 const CDN_CACHE = 'sac-norad-cdn-v1';
 
 const APP_ASSETS = [
@@ -12,9 +12,9 @@ const APP_ASSETS = [
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './css/styles.css',
-  './css/styles.css?v=148',
+  './css/styles.css?v=149',
   './js/app.js',
-  './js/app.js?v=148',
+  './js/app.js?v=149',
   './js/customSelect.js',
   './js/uxEnhancements.js',
   './js/uxEnhancements.js?v=119',
@@ -69,6 +69,8 @@ const APP_ASSETS = [
   './js/tools/designCssPro.js',
   './js/tools/textSocialPro.js',
   './js/tools/qrStudio.js',
+  './js/tools/qrArtEngine.js',
+  './js/tools/qrArtStudio.js',
   './js/tools/calcEngine.js',
   './js/tools/utilitiesPro.js',
   './js/tools/studentTools.js',
@@ -81,6 +83,7 @@ const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
   'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js',
   'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
+  'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs',
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs',
   'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js',

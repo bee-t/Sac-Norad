@@ -1,4 +1,5 @@
 import { sanitizeFilename, downloadBlob, showToast, ensureQrCode, ensurePdfLib, trackEvent } from '../utils.js';
+import { mountQrArtStudio } from './qrArtStudio.js?v=149';
 import { initUtilitiesPro } from './utilitiesPro.js';
 
 function escapeWifiField(val) {
@@ -16,8 +17,12 @@ export function buildWifiPayload({ ssid, password, security, hidden }) {
 export function initQrStudio() {
   const modeQrBtn = document.getElementById('qr-mode-standard');
   const modeWifiBtn = document.getElementById('qr-mode-wifi');
+  const modeArtBtn = document.getElementById('qr-mode-art');
   const standardFields = document.getElementById('qr-standard-fields');
   const wifiFields = document.getElementById('qr-wifi-fields');
+  const sharedStyleFields = document.getElementById('qr-shared-style-fields');
+  const artControlsHost = document.getElementById('qr-art-controls');
+  const previewArtHost = document.getElementById('qr-preview-art');
 
   const textInput = document.getElementById('qr-text');
   const styleSelect = document.getElementById('qr-style');
@@ -54,23 +59,46 @@ export function initQrStudio() {
   let mode = 'standard';
   let currentSvg = '';
   let currentMatrix = null;
+  let artStudio = null;
 
   function setMode(next) {
     mode = next;
     const isWifi = mode === 'wifi';
-    modeQrBtn.classList.toggle('active', !isWifi);
+    const isArt = mode === 'art';
+    const isStd = !isWifi && !isArt;
+
+    modeQrBtn.classList.toggle('active', isStd);
     modeWifiBtn.classList.toggle('active', isWifi);
-    standardFields.classList.toggle('hidden', isWifi);
+    modeArtBtn?.classList.toggle('active', isArt);
+
+    standardFields.classList.toggle('hidden', !isStd);
     wifiFields.classList.toggle('hidden', !isWifi);
-    previewQrCard.classList.toggle('hidden', isWifi);
+    sharedStyleFields?.classList.toggle('hidden', isArt);
+    artControlsHost?.classList.toggle('hidden', !isArt);
+
+    previewQrCard.classList.toggle('hidden', !isStd);
     previewWifiCard.classList.toggle('hidden', !isWifi);
-    standardActions.classList.toggle('hidden', isWifi);
+    previewArtHost?.classList.toggle('hidden', !isArt);
+    payloadPreview?.classList.toggle('hidden', isArt);
+
+    standardActions.classList.toggle('hidden', !isStd);
     wifiActions.classList.toggle('hidden', !isWifi);
+
+    if (isArt) {
+      if (!artStudio && previewArtHost && artControlsHost) {
+        artStudio = mountQrArtStudio(previewArtHost, artControlsHost, {
+          getExternalPayload: () => textInput?.value?.trim() || 'https://sac-norad.net',
+        });
+      }
+      artStudio?.activate();
+      return;
+    }
     render();
   }
 
   modeQrBtn.addEventListener('click', () => setMode('standard'));
   modeWifiBtn.addEventListener('click', () => setMode('wifi'));
+  modeArtBtn?.addEventListener('click', () => setMode('art'));
 
   colorSwatches.forEach((btn) => {
     btn.addEventListener('click', () => {

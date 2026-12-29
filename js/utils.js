@@ -24,6 +24,11 @@ export const CDN_LIBS = {
     integrity: 'sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz',
     ready: () => typeof window.qrcode === 'function',
   },
+  jsQr: {
+    url: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+    integrity: 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx',
+    ready: () => typeof window.jsQR === 'function',
+  },
   tesseract: {
     url: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
     integrity: 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F',
@@ -110,6 +115,11 @@ export async function ensureLameJs() {
 export async function ensureQrCode() {
   await loadScriptVerified(CDN_LIBS.qrCode);
   return window.qrcode;
+}
+
+export async function ensureJsQr() {
+  await loadScriptVerified(CDN_LIBS.jsQr);
+  return window.jsQR;
 }
 
 export async function ensureTesseract() {

@@ -47,7 +47,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./css/styles.css?v=148" />
+  <link rel="stylesheet" href="./css/styles.css?v=149" />
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -105,7 +105,7 @@
     }
   </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="aa63709d-91ff-4b77-9ef5-622b5053cced" data-domains="sac-norad.net,www.sac-norad.net"></script>
-  <script type="module" src="./js/app.js?v=148"></script>
+  <script type="module" src="./js/app.js?v=149"></script>
 </head>
 <body>
   <!-- Optical Edge-Lensing SVG Filter (Activated only in Liquid Glass modes) -->
@@ -1878,6 +1878,8 @@
               </div>
             </div>
 
+            <div id="qr-preview-art" class="qra-stage-host hidden"></div>
+
             <div id="qr-payload-preview" class="qr-payload-tag" title="Encoded QR payload">https://sac-norad.net</div>
           </div>
 
@@ -1887,9 +1889,12 @@
             <div class="field">
               <div class="segmented">
                 <button type="button" id="qr-mode-standard" class="active">QR Code</button>
-                <button type="button" id="qr-mode-wifi">Wi-Fi Card</button>
+                <button type="button" id="qr-mode-wifi">Wi-Fi</button>
+                <button type="button" id="qr-mode-art">✦ QR Art</button>
               </div>
             </div>
+
+            <div id="qr-art-controls" class="hidden"></div>
 
             <div id="qr-standard-fields">
               <div class="field">
@@ -1934,6 +1939,7 @@
               </div>
             </div>
 
+            <div id="qr-shared-style-fields">
             <div class="divider"></div>
 
             <div class="field">
@@ -1976,6 +1982,7 @@
             </div>
 
             <div class="divider"></div>
+            </div>
 
             <div id="qr-standard-actions" style="display:flex;flex-direction:column;gap:10px;">
               <button type="button" id="qr-dl-svg" class="btn btn-primary" style="width:100%;">Download Vector SVG</button>
