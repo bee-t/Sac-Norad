@@ -3,24 +3,22 @@
 // 100% browser-local: paint organic splatters, draw characters, upload logos/photos, and verify live scannability.
 
 import { downloadBlob, ensureJsQr, showToast, trackEvent } from '../utils.js';
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=154';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=155';
 import {
-  buildNoteTextMask,
   drawGhostLightboxStencil,
   drawRebaneTargetOverlay,
-  paintHandwrittenNoteBase,
   renderDoodleAnimFrame,
-  renderDoodleNoteQr,
   renderTraceDoodleQr,
-} from './qrDoodleRenderer.js?v=154';
+  solveAndRenderDoodleQr,
+} from './qrDoodleRenderer.js?v=155';
 
 const DEFAULT_DOODLE_NOTE = 'Hi!\nsac-norad.net';
 
 const DOODLE_NOTE_PRESETS = [
-  { id: 'website', label: 'Website', text: 'Hi!\nsac-norad.net', vibe: 'mascot' },
-  { id: 'epic', label: 'Full Note', text: 'Hi!\ncheck out my\nsac-norad.net', vibe: 'clean' },
-  { id: 'wifi', label: 'Wi-Fi', text: 'Welcome!\nGuest Wi-Fi', vibe: 'stickers' },
-  { id: 'gift', label: 'Surprise', text: 'Happy Day!\nOpen me!', vibe: 'mascot' },
+  { id: 'website', label: 'Website', text: 'Hi!\nsac-norad.net', vibe: 'stickers' },
+  { id: 'epic', label: 'Full Note', text: 'Hi!\ncheck out my\nsac-norad.net', vibe: 'stickers' },
+  { id: 'wifi', label: 'Wi-Fi', text: 'Welcome!\nGuest Wi-Fi', vibe: 'clean' },
+  { id: 'gift', label: 'Mascot', text: 'Hi!\nsac-norad.net', vibe: 'mascot' },
 ];
 
 const CANVAS_RES = 1024;
@@ -374,9 +372,9 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
       <button type="button" id="qra-replay-doodle" class="btn btn-ghost btn-sm qra-shuffle-btn" title="Watch the pen doodle your QR code again">▶ Replay</button>
     </div>
     <div class="qra-chip-grid" role="group" aria-label="Doodle look">
-      <button type="button" class="qra-chip qra-chip-xs active" data-qra-vibe="mascot">🐾 Mascot Art</button>
-      <button type="button" class="qra-chip qra-chip-xs" data-qra-vibe="stickers">✨ Cute Stickers</button>
+      <button type="button" class="qra-chip qra-chip-xs active" data-qra-vibe="stickers">✨ Cute Stickers</button>
       <button type="button" class="qra-chip qra-chip-xs" data-qra-vibe="clean">✍ Clean Note</button>
+      <button type="button" class="qra-chip qra-chip-xs" data-qra-vibe="mascot">🐾 Mascot Art</button>
     </div>
     <textarea id="qra-note-text" class="input qra-note-textarea" rows="3" placeholder="Hi!&#10;sac-norad.net">${DEFAULT_DOODLE_NOTE}</textarea>
     <div class="qra-doodle-cta-row">
@@ -385,7 +383,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     <div class="qra-note-presets" role="group" aria-label="Quick note presets">
       ${DOODLE_NOTE_PRESETS.map((p) => `<button type="button" class="qra-chip qra-chip-xs" data-qra-note-preset="${p.id}">${p.label}</button>`).join('')}
     </div>
-    <span class="qra-note-hint">Just type your message — Sac-Norad writes it in hand-drawn marker and randomly doodles wavy arrows, hearts, stars &amp; sparkles through all remaining dots!</span>
+    <span class="qra-note-hint">Just type your message — Sac-Norad micro-aligns your handwriting, packs matching vector doodle stickers into empty QR zones, and exports crisp pure SVG!</span>
   </div>
 
   <div class="field">
@@ -505,12 +503,6 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
   doodleCanvas.height = CANVAS_RES;
   const dctx = doodleCanvas.getContext('2d', { willReadFrequently: true });
 
-  // Offscreen handwritten marker note layer (for 'doodle' Text Doodle style)
-  const noteCanvas = document.createElement('canvas');
-  noteCanvas.width = CANVAS_RES;
-  noteCanvas.height = CANVAS_RES;
-  const nctx = noteCanvas.getContext('2d', { willReadFrequently: true });
-
   // Offscreen clean composite (without guide overlay) for scanner + PNG export
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = CANVAS_RES;
@@ -529,7 +521,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     palette: 'rgb',
     template: 'cyclops',
     doodleNote: DEFAULT_DOODLE_NOTE,
-    doodleVibe: 'mascot', // 'mascot' | 'stickers' | 'clean'
+    doodleVibe: 'stickers', // 'stickers' | 'clean' | 'mascot'
     doodleSeed: 1,
     doodleInitDone: false,
     traceInitDone: false,
@@ -541,6 +533,7 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     traceRounded: false,
     traceAutoFilled: false,
     lastAnimPlan: null,
+    lastVectorSvg: null,
     tool: 'brush', // 'brush' | 'white' | 'erase'
     inkHex: '#141416',
     brushSize: 3.5,
@@ -570,17 +563,16 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     redoBtn.disabled = redoStack.length === 0;
   }
 
-  /** Sample the current doodle canvas + handwritten note + uploaded photo into a (target, priority) art map for GF(2) qart solving. */
-  function sampleArtTargets(size, { includeNote = false, noteLayout = null } = {}) {
+  /** Sample the current doodle canvas + uploaded photo into a (target, priority) art map for GF(2) qart solving. */
+  function sampleArtTargets(size) {
     if (!state.morphQart) return { target: null, priority: null };
     const total = size + QUIET * 2;
     const cell = CANVAS_RES / total;
     const dData = dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES).data;
-    const noteMask = includeNote ? buildNoteTextMask(noteCanvas, size, CANVAS_RES, QUIET, noteLayout) : null;
 
     // If user uploaded a photo/logo, rasterize it into a temporary canvas at grid-module resolution
     let imgData = null;
-    if (state.uploadedImg && !includeNote) {
+    if (state.uploadedImg) {
       const tmp = document.createElement('canvas');
       tmp.width = size;
       tmp.height = size;
@@ -611,22 +603,6 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
           target[r][c] = lum < 148 ? 1 : 0;
           const distCenter = Math.hypot((r - size / 2) / size, (c - size / 2) / size);
           priority[r][c] = 12.0 + (1 - distCenter) * 3.0;
-          any = true;
-        } else if (noteMask) {
-          // Handwritten Text Doodle mode:
-          // 1. Letter & mascot ink strokes get TOP priority (120) -> GF(2) matches dark strokes so zero white holes punch through!
-          // 2. Sacred text & mascot breathing zone gets ULTRA-HIGH white priority (90) -> ZERO dots merging onto letters!
-          // 3. Outer margins get SPARSITY priority (15) -> forces open paper pure white!
-          if (noteMask.onStroke[r][c]) {
-            target[r][c] = 1;
-            priority[r][c] = 120.0;
-          } else if (noteMask.textZone[r][c]) {
-            target[r][c] = 0;
-            priority[r][c] = 90.0;
-          } else {
-            target[r][c] = 0;
-            priority[r][c] = 15.0;
-          }
           any = true;
         } else if (imgData) {
           const pi = (r * size + c) * 4;
@@ -897,56 +873,23 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
     const pal = PALETTES[state.palette] || PALETTES.rgb;
     const isTrace = state.style === 'trace';
     const isDoodleNote = state.style === 'doodle';
-    // Alphanumeric + Level L in Trace & Text Doodle unlocks compact V1 (21x21, ZERO alignment box!) & 304-bit V3-L!
+    // Alphanumeric + Hybrid URL + Level L in Trace & Text Doodle unlocks compact V1 (21x21) & 304-bit V3-L!
     const ecLevel = isTrace || isDoodleNote ? 'L' : 'H';
     const preferAlnum = isTrace || isDoodleNote;
     const forcedMask = isTrace ? state.traceMask : -1;
 
-    // First determine size so we can paint handwritten note & sample artwork at exact module coordinates
-    const probe = solveQartMatrix({ text: payload, ecLevel, minVersion: state.minVersion, preferAlnum, forcedMask });
-
-    let noteLayout = null;
-    if (isDoodleNote) {
-      nctx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
-      const baseInk = state.doodleVibe === 'clean' ? pal.ink : pal.ink === '#141416' ? '#1e182e' : pal.ink;
-      noteLayout = paintHandwrittenNoteBase(nctx, state.doodleNote, probe.size, CANVAS_RES, QUIET, {
-        ink: baseInk,
-        seed: state.doodleSeed,
-        alignCenters: probe.alignCenters,
-        vibe: state.doodleVibe,
-      });
-    }
-
-    const { target, priority } = sampleArtTargets(probe.size, { includeNote: isDoodleNote, noteLayout });
-    const qrInfo = solveQartMatrix({
-      text: payload,
-      ecLevel,
-      minVersion: state.minVersion,
-      forcedMask,
-      target,
-      priority,
-      preferAlnum,
-    });
-    state.qrInfo = qrInfo;
-
-    const { size, matrix, roles, alignCenters } = qrInfo;
-    const total = size + QUIET * 2;
-    const cell = CANVAS_RES / total;
-
+    let qrInfo = null;
     let insp = null;
 
-    if (isTrace) {
-      insp = renderTraceDoodleQr(ectx, qrInfo, doodleCanvas, {
-        canvasRes: CANVAS_RES,
-        quiet: QUIET,
-        pal,
-        roundedFinders: state.traceRounded,
-        healLevel: state.healLevel,
-        seed: state.doodleSeed,
-        randomAutoFill: state.traceAutoFilled,
-      });
-    } else if (isDoodleNote) {
-      insp = renderDoodleNoteQr(ectx, qrInfo, noteCanvas, doodleCanvas, {
+    if (isDoodleNote) {
+      // Unified multi-layout + rigid 7x7 letter micro-slide + 2-pass vector sticker + GF(2) + Gaussian RBF pipeline!
+      insp = solveAndRenderDoodleQr(ectx, {
+        text: payload,
+        ecLevel,
+        minVersion: state.minVersion,
+        preferAlnum,
+        noteText: state.doodleNote,
+        doodleCanvas,
         canvasRes: CANVAS_RES,
         quiet: QUIET,
         pal,
@@ -954,9 +897,40 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
         healLevel: state.healLevel,
         autoGuard: state.autoGuard,
         vibe: state.doodleVibe,
-        noteLayout,
       });
+      qrInfo = insp.qrInfo;
+      state.qrInfo = qrInfo;
+      state.lastVectorSvg = insp.vectorSvg || null;
     } else {
+      state.lastVectorSvg = null;
+      const probe = solveQartMatrix({ text: payload, ecLevel, minVersion: state.minVersion, preferAlnum, forcedMask });
+      const { target, priority } = sampleArtTargets(probe.size);
+      qrInfo = solveQartMatrix({
+        text: payload,
+        ecLevel,
+        minVersion: state.minVersion,
+        forcedMask,
+        target,
+        priority,
+        preferAlnum,
+      });
+      state.qrInfo = qrInfo;
+
+      const { size, matrix, roles, alignCenters } = qrInfo;
+      const total = size + QUIET * 2;
+      const cell = CANVAS_RES / total;
+
+      if (isTrace) {
+        insp = renderTraceDoodleQr(ectx, qrInfo, doodleCanvas, {
+          canvasRes: CANVAS_RES,
+          quiet: QUIET,
+          pal,
+          roundedFinders: state.traceRounded,
+          healLevel: state.healLevel,
+          seed: state.doodleSeed,
+          randomAutoFill: state.traceAutoFilled,
+        });
+      } else {
       // 1. Background
       ectx.fillStyle = pal.bg;
       ectx.fillRect(0, 0, CANVAS_RES, CANVAS_RES);
@@ -1142,7 +1116,9 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
         }
       }
     }
+    }
 
+    const { size, matrix, roles } = qrInfo;
     state.lastInspection = insp;
     state.lastAnimPlan = insp?.animPlan || null;
 
@@ -1179,7 +1155,9 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
 
     // Update technical readout
     const freeInfo = state.morphQart ? ` · ${qrInfo.controlledBits} qart bits` : '';
-    metaInfoEl.textContent = `V${qrInfo.version} (${size}×${size}) · Mask ${qrInfo.maskId}${freeInfo} · ECC ${insp.eccHealthPct}%`;
+    const stickerInfo = isDoodleNote && insp?.stickerCount ? ` · ${insp.stickerCount} stickers` : '';
+    const modeInfo = qrInfo.mode === 'hybrid' ? ' · Hybrid URL' : '';
+    metaInfoEl.textContent = `V${qrInfo.version} (${size}×${size}) · Mask ${qrInfo.maskId}${freeInfo}${stickerInfo}${modeInfo} · ECC ${insp.eccHealthPct}%`;
     versionVal.textContent = `V${qrInfo.version} (${size}×${size})`;
 
     if (!skipScan) scheduleScanCheck(payload);
@@ -1643,6 +1621,12 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
   });
 
   dlSvgBtn.addEventListener('click', () => {
+    if (state.lastVectorSvg) {
+      downloadBlob(new Blob([state.lastVectorSvg], { type: 'image/svg+xml;charset=utf-8' }), 'sac-norad-qr-doodle.svg');
+      trackEvent('export_qr_art', { format: 'vector_svg', style: state.style });
+      showToast('Downloaded crisp pure-vector sac-norad-qr-doodle.svg!');
+      return;
+    }
     const dataUrl = exportCanvas.toDataURL('image/png');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS_RES} ${CANVAS_RES}" width="${CANVAS_RES}" height="${CANVAS_RES}"><image href="${dataUrl}" width="${CANVAS_RES}" height="${CANVAS_RES}"/></svg>`;
     downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), 'sac-norad-qr-art.svg');
@@ -1682,6 +1666,9 @@ export function mountQrArtStudio(stageHost, controlsHost, { getExternalPayload }
       eccHealthPct: state.lastInspection?.eccHealthPct ?? 0,
       version: state.qrInfo?.version ?? 0,
       controlledBits: state.qrInfo?.controlledBits ?? 0,
+      stickerCount: state.lastInspection?.stickerCount ?? 0,
+      hasVectorSvg: Boolean(state.lastVectorSvg),
+      vectorSvg: state.lastVectorSvg,
     }),
   };
 }

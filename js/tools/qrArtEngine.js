@@ -123,36 +123,79 @@ const ALNUM_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
 const ALNUM_MAP = new Map(Array.from(ALNUM_CHARS).map((ch, i) => [ch, i]));
 
 /**
- * Check if `text` can be encoded cleanly in compact QR Alphanumeric mode (5.5 bits/char vs 8 bits/char).
- * When `allowUrlUppercase` is true, pure origin URLs (scheme + host + optional trailing slash, no case-sensitive path/query)
- * are uppercased because RFC 3986 defines scheme & host as case-insensitive — unlocking ultra-clean V1 (21x21) / V2 (25x25) grids!
+ * Normalize a URL for compact QR encoding when `allowUrlUppercase` is true:
+ * RFC 3986 defines scheme & hostname as case-insensitive, so uppercasing ONLY the origin
+ * (`HTTPS://SAC-NORAD.NET` + untouched `/Path`) lets QR encode the origin at 5.5 bits/char (Alphanumeric)
+ * and only switch to 8-bit Byte mode if there is a case-sensitive path tail!
  */
-export function normalizeCompactAlnum(text, allowUrlUppercase = false) {
+export function normalizeCompactUrl(text, allowUrlUppercase = false) {
   const raw = String(text || '');
-  const isAlnum = (s) => s.length > 0 && Array.from(s).every((ch) => ALNUM_MAP.has(ch));
-  if (isAlnum(raw)) return raw;
-  if (allowUrlUppercase) {
-    // Only uppercase scheme+host URLs (e.g. https://sac-norad.net or sac-norad.net/) where case is RFC-insensitive
-    if (/^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}\/?$/i.test(raw)) {
-      const upper = raw.toUpperCase();
-      if (isAlnum(upper)) return upper;
+  if (!allowUrlUppercase) return raw;
+  const m = raw.match(/^(https?:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?)(.*)$/i);
+  if (m) {
+    const tail = m[2] === '/' ? '' : m[2];
+    return `${m[1].toUpperCase()}${tail}`;
+  }
+  if (/^[a-z0-9.-]+\.[a-z]{2,}\/?$/i.test(raw)) {
+    return raw.replace(/\/$/, '').toUpperCase();
+  }
+  return raw;
+}
+
+/** Build the shortest valid ISO/IEC 18004 data bit stream (Alphanumeric, Byte, or Hybrid Alnum+Byte). */
+function buildOptimalBitStream(text, version) {
+  const alnumCountBits = version >= 10 ? 11 : 9;
+  const byteCountBits = version >= 10 ? 16 : 8;
+  const pushBits = (arr, val, n) => {
+    for (let i = n - 1; i >= 0; i--) arr.push((val >> i) & 1);
+  };
+
+  const encodeAlnum = (s) => {
+    const bits = [];
+    pushBits(bits, 0b0010, 4);
+    pushBits(bits, s.length, alnumCountBits);
+    for (let i = 0; i < s.length; i += 2) {
+      if (i + 1 < s.length) pushBits(bits, ALNUM_MAP.get(s[i]) * 45 + ALNUM_MAP.get(s[i + 1]), 11);
+      else pushBits(bits, ALNUM_MAP.get(s[i]), 6);
+    }
+    return bits;
+  };
+
+  const encodeByte = (s) => {
+    const utf8 = new TextEncoder().encode(s);
+    const bits = [];
+    pushBits(bits, 0b0100, 4);
+    pushBits(bits, utf8.length, byteCountBits);
+    for (let i = 0; i < utf8.length; i++) pushBits(bits, utf8[i], 8);
+    return bits;
+  };
+
+  const firstNonAlnum = Array.from(text).findIndex((ch) => !ALNUM_MAP.has(ch));
+  if (firstNonAlnum === -1 && text.length > 0) {
+    return { bits: encodeAlnum(text), mode: 'alnum' };
+  }
+  const pureByte = encodeByte(text);
+  if (firstNonAlnum >= 6) {
+    const prefix = text.slice(0, firstNonAlnum);
+    const suffix = text.slice(firstNonAlnum);
+    const hybrid = [...encodeAlnum(prefix), ...encodeByte(suffix)];
+    if (hybrid.length < pureByte.length) {
+      return { bits: hybrid, mode: 'hybrid' };
     }
   }
-  return null;
+  return { bits: pureByte, mode: 'byte' };
 }
 
-function alnumBitLength(charLen, version) {
-  const countBits = version >= 10 ? 11 : 9;
-  return 4 + countBits + Math.floor(charLen / 2) * 11 + (charLen % 2) * 6;
-}
-
-/** Pick the minimum QR version (1..10) that fits `payload`, using Alphanumeric when eligible. */
-export function chooseVersion(byteLen, ecLevel, minVersion = 3, alnumLen = 0) {
+/** Pick the minimum QR version (1..10) that fits `text` with optimal segment encoding. */
+export function chooseVersion(byteLen, ecLevel, minVersion = 3, optimalText = null) {
   const start = Math.max(1, Math.min(10, minVersion));
   for (let v = start; v <= 10; v++) {
     const [, g1c, g1d, g2c, g2d] = EC_SPEC[v][ecLevel];
     const capBits = (g1c * g1d + g2c * g2d) * 8;
-    const neededBits = alnumLen > 0 ? alnumBitLength(alnumLen, v) : 4 + (v >= 10 ? 16 : 8) + byteLen * 8;
+    const neededBits =
+      optimalText !== null
+        ? buildOptimalBitStream(optimalText, v).bits.length
+        : 4 + (v >= 10 ? 16 : 8) + byteLen * 8;
     if (neededBits <= capBits) return v;
   }
   return 10;
@@ -291,45 +334,25 @@ export function solveQartMatrix({
   priority = null,
   preferAlnum = false,
 }) {
-  const payload = String(text || 'https://sac-norad.net');
-  const alnumStr = normalizeCompactAlnum(payload, preferAlnum);
-  const utf8 = new TextEncoder().encode(payload);
-  const useAlnum = Boolean(alnumStr);
-  const version = chooseVersion(utf8.length, ecLevel, minVersion, useAlnum ? alnumStr.length : 0);
+  const rawPayload = String(text || 'https://sac-norad.net');
+  const encodedCandidate = normalizeCompactUrl(rawPayload, preferAlnum);
+  const utf8 = new TextEncoder().encode(encodedCandidate);
+  const version = chooseVersion(utf8.length, ecLevel, minVersion, encodedCandidate);
   const [ecPerBlock, g1c, g1d, g2c, g2d] = EC_SPEC[version][ecLevel];
   const totalBlocks = g1c + g2c;
   const totalDataBytes = g1c * g1d + g2c * g2d;
 
-  // Build message bit stream (Alphanumeric 0010 when eligible for maximum free art bits, else Byte mode 0100)
-  const msgBits = [];
-  const pushBits = (val, n) => {
-    for (let i = n - 1; i >= 0; i--) msgBits.push((val >> i) & 1);
-  };
-
-  let encodedText = payload;
-  if (useAlnum) {
-    const countBits = version >= 10 ? 11 : 9;
-    const availBits = totalDataBytes * 8 - 4 - countBits;
-    const maxChars = Math.min(alnumStr.length, Math.floor(availBits / 11) * 2 + (availBits % 11 >= 6 ? 1 : 0));
-    encodedText = alnumStr.slice(0, maxChars);
-    pushBits(0b0010, 4);
-    pushBits(maxChars, countBits);
-    for (let i = 0; i < maxChars; i += 2) {
-      if (i + 1 < maxChars) {
-        pushBits(ALNUM_MAP.get(encodedText[i]) * 45 + ALNUM_MAP.get(encodedText[i + 1]), 11);
-      } else {
-        pushBits(ALNUM_MAP.get(encodedText[i]), 6);
-      }
-    }
-  } else {
-    const lenBits = version >= 10 ? 16 : 8;
-    const maxBytes = Math.min(utf8.length, Math.floor((totalDataBytes * 8 - 4 - lenBits) / 8));
-    pushBits(0b0100, 4);
-    pushBits(maxBytes, lenBits);
-    for (let i = 0; i < maxBytes; i++) pushBits(utf8[i], 8);
+  // Build optimal segment bit stream (Alphanumeric, Hybrid Alnum+Byte, or Byte) and safely clamp if over capacity
+  let encodedText = encodedCandidate;
+  let stream = buildOptimalBitStream(encodedText, version);
+  while (stream.bits.length > totalDataBytes * 8 && encodedText.length > 1) {
+    encodedText = encodedText.slice(0, -1);
+    stream = buildOptimalBitStream(encodedText, version);
   }
+  const msgBits = stream.bits.slice();
+  const mode = stream.mode;
   const termLen = Math.min(4, totalDataBytes * 8 - msgBits.length);
-  pushBits(0, termLen);
+  for (let i = 0; i < termLen; i++) msgBits.push(0);
   while (msgBits.length % 8 !== 0) msgBits.push(0);
 
   const lockedByteCount = msgBits.length / 8;
@@ -551,6 +574,21 @@ export function solveQartMatrix({
 
     writeFormat(grid, size, ecLevel, maskId);
 
+    // Also include format-info cell match in mask scoring so the solver chooses the mask whose format bits clash least with letters!
+    if (hasTarget) {
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (roles[r][c] !== ROLE.FORMAT) continue;
+          const want = target[r][c];
+          if (want === 0 || want === 1) {
+            const w = priority ? Math.max(0.1, priority[r][c]) : 1;
+            totalWeight += w;
+            if (grid[r][c] === want) matchedWeight += w;
+          }
+        }
+      }
+    }
+
     // Score: artwork match quality (primary) minus gentle QR visual penalty (tiebreaker)
     const artScore = totalWeight > 0 ? (matchedWeight / totalWeight) * 1000 : 0;
     const score = hasTarget ? artScore : -maskId;
@@ -569,9 +607,10 @@ export function solveQartMatrix({
         freeBits: (totalDataBytes - lockedByteCount) * 8,
         controlledBits: controlledCount,
         artMatchPct: totalWeight > 0 ? Math.round((matchedWeight / totalWeight) * 100) : 100,
+        artLoss: Math.max(0, totalWeight - matchedWeight),
         alignCenters: ALIGN_CENTERS[version] || [],
         encodedText,
-        mode: useAlnum ? 'alnum' : 'byte',
+        mode,
       };
     }
   }
