@@ -26,7 +26,7 @@ import { initMap3dStudio } from './tools/map3dStudio.js?v=148';
 import { initPdfReader } from './tools/pdfReader.js';
 import { initImageOptimizer } from './tools/imageOptimizer.js';
 import { initAudioStudio } from './tools/audioStudio.js';
-import { initQrStudio } from './tools/qrStudio.js?v=149';
+import { initQrStudio } from './tools/qrStudio.js?v=150';
 import { initOcrStudio } from './tools/ocrStudio.js';
 import { initInvoiceStudio } from './tools/invoiceStudio.js';
 import { initScreenRecorder } from './tools/screenRecorder.js';

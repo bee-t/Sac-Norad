@@ -3444,6 +3444,51 @@ input[type="checkbox"]:disabled {
   border-color: var(--accent);
 }
 
+.qra-chip-xs {
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+
+.qra-note-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.qra-note-textarea {
+  height: auto;
+  min-height: 108px;
+  padding: 9px 11px;
+  font-family: var(--font-text);
+  font-size: 13px;
+  line-height: 1.42;
+  resize: vertical;
+}
+
+.qra-note-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.qra-shuffle-btn {
+  padding: 3px 8px;
+  font-size: 11.5px;
+  min-height: 0;
+  height: auto;
+}
+
+.qra-note-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+}
+
 .qra-palette-row {
   display: flex;
   flex-wrap: wrap;
