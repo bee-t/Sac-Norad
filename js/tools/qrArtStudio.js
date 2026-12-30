@@ -4,14 +4,14 @@
 // multi-format high-res export (PNG/2048px/Transparent/JPEG/Pure Vector SVG), and local Project Manager.
 
 import { downloadBlob, ensureJsQr, showToast, trackEvent } from '../utils.js';
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=160';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=161';
 import {
   drawGhostLightboxStencil,
   drawRebaneTargetOverlay,
   renderDoodleAnimFrame,
   renderTraceDoodleQr,
   solveAndRenderDoodleQr,
-} from './qrDoodleRenderer.js?v=160';
+} from './qrDoodleRenderer.js?v=161';
 import {
   DOODLE_FIRST_MS,
   DOODLE_INKS,
@@ -27,8 +27,8 @@ import {
   rasterizeDoodleSvg,
   renderDoodleArtSvg,
   searchDoodlePages,
-} from './doodleQrEngine.js?v=160';
-import { AI_PROMPT_PRESETS, ART_STYLE_META, renderArtisticStyle, renderPromptArt } from './qrArtStyles.js?v=160';
+} from './doodleQrEngine.js?v=161';
+import { AI_PROMPT_PRESETS, ART_STYLE_META, renderArtisticStyle, renderPromptArt } from './qrArtStyles.js?v=161';
 import {
   EXAMPLE_PROJECTS,
   buildStructuralQrCanvas,
@@ -40,7 +40,7 @@ import {
   requestExternalAiArtwork,
   runMultiPassValidation,
   saveProjectRecord,
-} from './qrValidatorAi.js?v=160';
+} from './qrValidatorAi.js?v=161';
 
 const DEFAULT_DOODLE_NOTE = 'hi! visit sac-norad.net';
 
@@ -612,6 +612,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
             <button type="button" id="qra-run-val" class="btn btn-ghost btn-sm qra-shuffle-btn">↻ Re-test</button>
           </div>
           <div id="qra-val-summary" class="qra-val-summary is-checking">Checking with ZXing &amp; jsQR…</div>
+          <button type="button" id="qra-val-heal-btn" class="btn btn-primary btn-sm qra-val-heal-btn hidden">✦ Auto-Heal QR (Keep Drawing)</button>
           <div class="qra-val-list" id="qra-val-list">
             <div class="qra-val-row" data-val-k="full"><span>Full Resolution (1024px)</span><b class="qra-val-pill">…</b></div>
             <div class="qra-val-row" data-val-k="reduced"><span>Small Print (320px)</span><b class="qra-val-pill">…</b></div>
@@ -823,6 +824,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
 
   const runValBtn = $('#qra-run-val');
   const valSummaryEl = $('#qra-val-summary');
+  const valHealBtn = $('#qra-val-heal-btn');
   const valListEl = $('#qra-val-list');
   const valDecodedEl = $('#qra-val-decoded');
   const expFmtSel = $('#qra-exp-fmt');
@@ -1540,6 +1542,65 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     if (!skipScan) scheduleValidation(fullValidation);
   }
 
+  /** Non-destructively heal user drawings over Arman's Doodle QR / Doodle Icons by punching minimal contrast pins only on conflicting drawn modules. */
+  function applyArmanDrawHeal(targetCtx, art, ink, bg, healLevel) {
+    if (!art || healLevel <= 0) return;
+    const size = art.size;
+    const quiet = art.quiet ?? DOODLE_QUIET;
+    const cell = CANVAS_RES / (size + quiet * 2);
+    const drawData = dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES).data;
+    const compData = targetCtx.getImageData(0, 0, CANVAS_RES, CANVAS_RES).data;
+    const offsets = [
+      [0, 0],
+      [-0.28, 0],
+      [0.28, 0],
+      [0, -0.28],
+      [0, 0.28],
+    ];
+    const inBox = (r, c, r0, c0, w) => r >= r0 && c >= c0 && r < r0 + w && c < c0 + w;
+    const isStructural = (r, c) =>
+      inBox(r, c, 0, 0, 8) ||
+      inBox(r, c, 0, size - 8, 8) ||
+      inBox(r, c, size - 8, 0, 8) ||
+      r === 6 ||
+      c === 6 ||
+      (size > 21 && inBox(r, c, size - 9, size - 9, 5));
+
+    const dataPinR = healLevel >= 2 ? cell * 0.45 : cell * 0.37;
+    const structPinR = cell * 0.47;
+
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const cx = (c + quiet + 0.5) * cell;
+        const cy = (r + quiet + 0.5) * cell;
+        // Check if user's drawing layer actually touched this module
+        let touched = false;
+        for (const [ox, oy] of offsets) {
+          const px = Math.max(0, Math.min(CANVAS_RES - 1, Math.round(cx + ox * cell)));
+          const py = Math.max(0, Math.min(CANVAS_RES - 1, Math.round(cy + oy * cell)));
+          if (drawData[(py * CANVAS_RES + px) * 4 + 3] > 24) {
+            touched = true;
+            break;
+          }
+        }
+        if (!touched) continue;
+
+        const px0 = Math.max(0, Math.min(CANVAS_RES - 1, Math.round(cx)));
+        const py0 = Math.max(0, Math.min(CANVAS_RES - 1, Math.round(cy)));
+        const ci = (py0 * CANVAS_RES + px0) * 4;
+        const lum = 0.299 * compData[ci] + 0.587 * compData[ci + 1] + 0.114 * compData[ci + 2];
+        const isDarkNow = lum < 142;
+        const expectedDark = Boolean(art.matrix[r][c]);
+        if (isDarkNow === expectedDark) continue;
+
+        targetCtx.fillStyle = expectedDark ? ink : bg;
+        targetCtx.beginPath();
+        targetCtx.arc(cx, cy, isStructural(r, c) ? structPinR : dataPinR, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+    }
+  }
+
   /** Render Arman Khan's MIT Doodle QR / Doodle Icons art object onto canvas (instant re-ink & compositing). */
   async function renderCurrentDoodleArt({ animate = false, fullValidation = true, skipScan = false } = {}) {
     const art = state.doodleArt;
@@ -1560,6 +1621,9 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES).data.some((v, idx) => idx % 4 === 3 && v > 20);
     if (hasUserDraw) {
       ectx.drawImage(doodleCanvas, 0, 0);
+      if (state.healLevel > 0) {
+        applyArmanDrawHeal(ectx, art, state.doodleInk, state.bg, state.healLevel);
+      }
     }
 
     const qrInfo = buildArmanQrInfo(art, payload);
@@ -1771,25 +1835,29 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       valSummaryEl.classList.add('is-ok');
       scanText.textContent = `✓ Ready to scan`;
       healBtn.classList.add('hidden');
+      valHealBtn?.classList.add('hidden');
       valSummaryEl.textContent = `✓ Ready to scan — passed ${res.passedCount}/${res.totalChecks} decoder tests (${res.hasZxing ? 'ZXing + jsQR' : 'jsQR'})`;
     } else if (res.status === 'needs_adjustment') {
       scanBadge.classList.add('is-warn');
       valSummaryEl.classList.add('is-warn');
       scanText.textContent = `⚠ Needs adjustment`;
       healBtn.classList.remove('hidden');
+      valHealBtn?.classList.remove('hidden');
       valSummaryEl.textContent = `⚠ Needs adjustment — click Auto-Heal for stronger phone scanning`;
     } else if (state.style === 'trace') {
       scanBadge.classList.add('is-warn');
       valSummaryEl.classList.add('is-warn');
       scanText.textContent = `Draw over dark red boxes`;
       healBtn.classList.remove('hidden');
+      valHealBtn?.classList.remove('hidden');
       valSummaryEl.textContent = `Draw ink across the dark red boxes, or click Auto-Doodle.`;
     } else {
       scanBadge.classList.add('is-fail');
       valSummaryEl.classList.add('is-fail');
       scanText.textContent = `✕ Won't scan yet`;
       healBtn.classList.remove('hidden');
-      valSummaryEl.textContent = `✕ Won't scan yet — click Auto-Heal or adjust your design`;
+      valHealBtn?.classList.remove('hidden');
+      valSummaryEl.textContent = `✕ Won't scan yet — click Auto-Heal to repair scan anchors`;
     }
 
     for (const key of ['full', 'reduced', 'jpeg', 'camera']) {
@@ -1815,11 +1883,19 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     const res = await runMultiPassValidation(exportCanvas, payload, state.qrInfo, { fullSuite });
     if (seq !== valSeq) return;
 
-    // Closed-loop auto-adjust if procedural/artistic render failed scan & autoGuard is ON
-    const allowHeal = !isArmanDoodleStyle() && (state.style !== 'trace' ? state.autoGuard || state.healLevel > 0 : state.healLevel > 0);
+    // Closed-loop auto-adjust if render failed scan (including Arman doodle drawing heal escalation!)
+    const allowHeal = isArmanDoodleStyle()
+      ? state.healLevel > 0 && state.healLevel < 2
+      : state.style !== 'trace'
+        ? state.autoGuard || state.healLevel > 0
+        : state.healLevel > 0;
     if (res.status !== 'valid' && allowHeal && state.healLevel < 2) {
       state.healLevel++;
-      renderQrArt({ skipScan: true });
+      if (isArmanDoodleStyle()) {
+        await renderCurrentDoodleArt({ animate: false, fullValidation: false, skipScan: true });
+      } else {
+        renderQrArt({ skipScan: true });
+      }
       return executeValidation(fullSuite);
     }
     paintValidationUi(res);
@@ -2348,16 +2424,34 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES).data.some((v, idx) => idx % 4 === 3 && v > 20);
 
     if (isArmanDoodleStyle() && state.doodleArt) {
-      const svg = renderDoodleArtSvg(state.doodleArt, state.doodleInk, fmt === 'png-trans' ? 'transparent' : state.bg);
-      const crisp = await rasterizeDoodleSvg(svg, resPx);
-      og.drawImage(crisp, 0, 0, resPx, resPx);
-      if (hasUserDraw) og.drawImage(doodleCanvas, 0, 0, resPx, resPx);
-      if (state.logoImg && state.qrInfo) {
-        const tmp = document.createElement('canvas');
-        tmp.width = CANVAS_RES;
-        tmp.height = CANVAS_RES;
-        drawCenterLogo(tmp.getContext('2d'), state.qrInfo, state.qrInfo.quiet ?? DOODLE_QUIET, state.bg);
-        og.drawImage(tmp, 0, 0, resPx, resPx);
+      if (hasUserDraw && state.healLevel > 0 && fmt !== 'png-trans') {
+        og.drawImage(exportCanvas, 0, 0, resPx, resPx);
+      } else {
+        const svg = renderDoodleArtSvg(state.doodleArt, state.doodleInk, fmt === 'png-trans' ? 'transparent' : state.bg);
+        const crisp = await rasterizeDoodleSvg(svg, resPx);
+        og.drawImage(crisp, 0, 0, resPx, resPx);
+        if (hasUserDraw) {
+          if (state.healLevel > 0) {
+            const tmpH = document.createElement('canvas');
+            tmpH.width = CANVAS_RES;
+            tmpH.height = CANVAS_RES;
+            const thg = tmpH.getContext('2d', { willReadFrequently: true });
+            thg.drawImage(crisp, 0, 0, CANVAS_RES, CANVAS_RES);
+            thg.drawImage(doodleCanvas, 0, 0);
+            applyArmanDrawHeal(thg, state.doodleArt, state.doodleInk, state.bg, state.healLevel);
+            og.clearRect(0, 0, resPx, resPx);
+            og.drawImage(tmpH, 0, 0, resPx, resPx);
+          } else {
+            og.drawImage(doodleCanvas, 0, 0, resPx, resPx);
+          }
+        }
+        if (state.logoImg && state.qrInfo) {
+          const tmp = document.createElement('canvas');
+          tmp.width = CANVAS_RES;
+          tmp.height = CANVAS_RES;
+          drawCenterLogo(tmp.getContext('2d'), state.qrInfo, state.qrInfo.quiet ?? DOODLE_QUIET, state.bg);
+          og.drawImage(tmp, 0, 0, resPx, resPx);
+        }
       }
     } else if (fmt === 'png-trans') {
       const src = document.createElement('canvas');
@@ -2946,9 +3040,17 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     renderQrArt({ fullValidation: true, recolorOnly: true });
   });
 
-  healBtn.addEventListener('click', () => {
+  function triggerAutoHeal() {
     if (isArmanDoodleStyle()) {
-      dctx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
+      const hasDraw =
+        state.showDrawLayer &&
+        dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES).data.some((v, idx) => idx % 4 === 3 && v > 20);
+      if (hasDraw && state.doodleArt) {
+        state.healLevel = state.healLevel >= 1 ? 2 : 1;
+        renderCurrentDoodleArt({ animate: false, fullValidation: true });
+        showToast('Auto-Healed your drawing while preserving every stroke!');
+        return;
+      }
       renderQrArt({ fullValidation: true, pushHistory: true });
       showToast('Generated a fresh verified Doodle QR layout!');
       return;
@@ -2962,7 +3064,10 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     }
     renderQrArt({ fullValidation: true });
     showToast('Auto-Healed contrast anchors & re-validated with ZXing!');
-  });
+  }
+
+  healBtn.addEventListener('click', triggerAutoHeal);
+  if (valHealBtn) valHealBtn.addEventListener('click', triggerAutoHeal);
 
   // Right Pane Tabs
   $$('[data-qra-rtab]').forEach((btn) => {

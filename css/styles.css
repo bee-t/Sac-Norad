@@ -12883,6 +12883,27 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 
 .qra-topbar-center .qra-heal-btn {
   white-space: nowrap;
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+  box-shadow: 0 3px 12px rgba(0, 113, 227, 0.36);
+  animation: qraHealPop 0.22s var(--ease-spring) both;
+}
+
+.qra-topbar-center .qra-heal-btn:hover {
+  filter: brightness(1.08);
+}
+
+.qra-val-heal-btn {
+  width: 100%;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(0, 113, 227, 0.28);
+  animation: qraHealPop 0.22s var(--ease-spring) both;
+}
+
+@keyframes qraHealPop {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 .qra-step-title {

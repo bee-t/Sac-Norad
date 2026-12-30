@@ -3,7 +3,7 @@
 // Watercolor, Abstract, Pixel Art, Organic Paint Splatter, and Prompt-Driven Procedural AI Art.
 // Every style strictly preserves Finder, Alignment, Timing, Format & Quiet Zone contrast for real phone cameras!
 
-import { ROLE } from './qrArtEngine.js?v=160';
+import { ROLE } from './qrArtEngine.js?v=161';
 
 function hash(a, b, seed = 1) {
   let n = Math.imul(a * 374761393 + b * 668265263 + seed * 1442695041, 1274126177);
