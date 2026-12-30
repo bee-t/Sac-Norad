@@ -35,7 +35,7 @@ const { fits, VERSIONS } = __mainRequire('qr.js');
 const { outline } = __mainRequire('common.js');
 const { PEN, QUIET, penOf, toSVG: doodleToSVG } = __mainRequire('doodle-svg.js');
 const { FILLS: ICON_FILLS, toSVG: iconToSVG, steps: iconSteps } = __mainRequire('icon-svg.js');
-const { versionFor: iconVersionFor } = __mainRequire('icon-page.js');
+const { versionFor: iconVersionFor, fitMessage: iconFitMessage } = __mainRequire('icon-page.js');
 
 export const DOODLE_INKS = [
   { id: 'black', label: 'Carbon Ink', hex: '#000000', fill: '#ffd65c' },
@@ -50,6 +50,37 @@ export const DOODLE_NEXT_MS = { doodle: 8500, icons: 4800 };
 export const DOODLE_RUSH_MS = { doodle: 2600, icons: 1400 };
 
 export { ICON_FILLS, QUIET, writable as writableDoodleMessage };
+
+/** Check whether a message fits cleanly or gets trimmed in 'doodle' or 'icons' mode. */
+export function describeDoodleFit(text, message = '', look = 'doodle') {
+  try {
+    const clean = writable(message || '');
+    if (!clean) return { trimmed: false, kept: '', hint: '' };
+    if (look === 'icons') {
+      const ver = iconVersionFor(text) ?? 10;
+      const { kept } = iconFitMessage(clean, ver);
+      if (kept.length < clean.length) {
+        const lastWord = kept.trim().split(/\s+/).pop() || kept.trim();
+        return {
+          trimmed: true,
+          kept,
+          hint: lastWord ? `Only fits up to "${lastWord}" in Doodle Icons` : 'Message is too long for Doodle Icons',
+        };
+      }
+      return { trimmed: false, kept, hint: '' };
+    }
+    if (sizesFor(text, clean).length === 0 && sizesFor(text, '').length > 0) {
+      return {
+        trimmed: true,
+        kept: '',
+        hint: 'Message is too long for this link — shorten it slightly to show text',
+      };
+    }
+    return { trimmed: false, kept: clean, hint: '' };
+  } catch {
+    return { trimmed: false, kept: message || '', hint: '' };
+  }
+}
 
 /** Check whether text fits in the requested look ('doodle' | 'icons'). */
 export function doodleSupportsPayload(text, message = '', look = 'doodle') {

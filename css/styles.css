@@ -12869,9 +12869,185 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
   color: var(--accent);
 }
 
-.qra-topbar-center .qra-scan-badge,
+.qra-topbar-center .qra-scan-badge {
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  font-family: inherit;
+  transition: filter 0.14s ease, transform 0.12s ease;
+}
+
+.qra-topbar-center .qra-scan-badge:hover {
+  filter: brightness(1.06);
+}
+
 .qra-topbar-center .qra-heal-btn {
   white-space: nowrap;
+}
+
+.qra-step-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.2px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+  white-space: nowrap;
+}
+
+.qra-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.8px;
+  font-weight: 800;
+  font-style: normal;
+  flex-shrink: 0;
+}
+
+.qra-hero-styles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.qra-hero-style {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 8px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.12s, box-shadow 0.15s;
+}
+
+.qra-hero-style:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.qra-hero-style.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.28);
+}
+
+.qra-hero-ico {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.qra-hero-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.qra-hero-txt b {
+  font-size: 11.6px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qra-hero-txt small {
+  font-size: 10.4px;
+  opacity: 0.72;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qra-fit-note {
+  font-size: 11px;
+  font-weight: 600;
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 8px;
+  padding: 5px 8px;
+  line-height: 1.3;
+}
+[data-theme="dark"] .qra-fit-note {
+  color: #fbbf24;
+}
+
+.qra-canvas-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qra-layer-chip.active,
+button.qra-layer-chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.qra-action-dock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-sm);
+}
+
+.qra-dock-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qra-dock-btn {
+  height: 34px;
+  padding: 0 11px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.qra-dock-primary {
+  padding: 0 15px;
+}
+
+.qra-dock-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-hairline);
+}
+
+.qra-studio-shell.has-draw-open .qra-canvas-stage {
+  width: min(100%, 368px);
+}
+
+.qra-studio-shell.has-draw-open .qra-viewport {
+  min-height: 374px;
+  padding: 12px;
 }
 
 .qra-grid-3pane {
@@ -13128,7 +13304,7 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 .qra-viewport {
   flex: 1;
   width: 100%;
-  min-height: 416px;
+  min-height: 430px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13142,7 +13318,7 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 
 .qra-canvas-stage {
   position: relative;
-  width: min(100%, 406px);
+  width: min(100%, 442px);
   aspect-ratio: 1 / 1;
   background: #ffffff;
   border-radius: 22px;
@@ -13150,7 +13326,7 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
   border: 1px solid var(--border-hairline);
   box-shadow: var(--shadow-lg);
   transform-origin: center center;
-  transition: transform 0.08s ease-out;
+  transition: transform 0.08s ease-out, width 0.16s ease;
 }
 
 .qra-sketch-overlay {

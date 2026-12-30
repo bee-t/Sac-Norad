@@ -4,14 +4,14 @@
 // multi-format high-res export (PNG/2048px/Transparent/JPEG/Pure Vector SVG), and local Project Manager.
 
 import { downloadBlob, ensureJsQr, showToast, trackEvent } from '../utils.js';
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=159';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=160';
 import {
   drawGhostLightboxStencil,
   drawRebaneTargetOverlay,
   renderDoodleAnimFrame,
   renderTraceDoodleQr,
   solveAndRenderDoodleQr,
-} from './qrDoodleRenderer.js?v=159';
+} from './qrDoodleRenderer.js?v=160';
 import {
   DOODLE_FIRST_MS,
   DOODLE_INKS,
@@ -19,6 +19,7 @@ import {
   DOODLE_RUSH_MS,
   QUIET as DOODLE_QUIET,
   cancelDoodleSearch,
+  describeDoodleFit,
   doodleSupportsPayload,
   exportDoodleVideo,
   hurryDoodleSearch,
@@ -26,8 +27,8 @@ import {
   rasterizeDoodleSvg,
   renderDoodleArtSvg,
   searchDoodlePages,
-} from './doodleQrEngine.js?v=159';
-import { AI_PROMPT_PRESETS, ART_STYLE_META, renderArtisticStyle, renderPromptArt } from './qrArtStyles.js?v=159';
+} from './doodleQrEngine.js?v=160';
+import { AI_PROMPT_PRESETS, ART_STYLE_META, renderArtisticStyle, renderPromptArt } from './qrArtStyles.js?v=160';
 import {
   EXAMPLE_PROJECTS,
   buildStructuralQrCanvas,
@@ -39,7 +40,7 @@ import {
   requestExternalAiArtwork,
   runMultiPassValidation,
   saveProjectRecord,
-} from './qrValidatorAi.js?v=159';
+} from './qrValidatorAi.js?v=160';
 
 const DEFAULT_DOODLE_NOTE = 'hi! visit sac-norad.net';
 
@@ -225,42 +226,45 @@ function escapeWifi(v) {
 export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExternalPayload, onSwitchMode } = {}) {
   if (!workspaceHost) return null;
 
+  const extraStyles = ART_STYLE_META.filter((s) => s.id !== 'doodle' && s.id !== 'icons');
+
   workspaceHost.innerHTML = `
 <div class="qra-studio-shell" id="qra-studio-shell">
-  <!-- Sleek Top Studio Bar -->
+  <!-- Calm Apple HIG Studio Top Bar -->
   <header class="qra-topbar">
     <div class="qra-topbar-left">
       <div class="segmented qra-mode-seg" role="tablist" aria-label="QR Studio Mode">
         <button type="button" data-qra-exit-mode="standard">QR Code</button>
         <button type="button" data-qra-exit-mode="wifi">Wi-Fi</button>
-        <button type="button" class="active">✦ QR Art Studio</button>
+        <button type="button" class="active">✦ QR Art</button>
       </div>
       <input id="qra-proj-name" class="qra-proj-input" type="text" value="Untitled QR Art" aria-label="Project name" title="Rename current project" />
     </div>
 
     <div class="qra-topbar-center">
-      <div id="qra-scan-badge" class="qra-scan-badge is-checking" role="status" aria-live="polite">
+      <button type="button" id="qra-scan-badge" class="qra-scan-badge is-checking" role="status" aria-live="polite" title="Click to inspect 4-pass ZXing + jsQR scan details">
         <span class="qra-scan-dot" aria-hidden="true"></span>
-        <span id="qra-scan-text">Validating with ZXing &amp; jsQR…</span>
-      </div>
-      <button type="button" id="qra-heal-btn" class="btn btn-secondary btn-sm qra-heal-btn" title="Auto-adjust minimal contrast anchors so every camera scans cleanly">✦ Auto-Heal</button>
+        <span id="qra-scan-text">Checking scan…</span>
+      </button>
+      <button type="button" id="qra-heal-btn" class="btn btn-secondary btn-sm qra-heal-btn hidden" title="Auto-adjust contrast anchors so every camera scans cleanly">✦ Auto-Heal</button>
     </div>
 
     <div class="qra-topbar-right">
-      <button type="button" id="qra-compare-btn" class="btn btn-ghost btn-sm" aria-pressed="false" title="Drag split divider to compare Original QR vs Artistic QR">⇄ Compare</button>
-      <button type="button" id="qra-orig-overlay-btn" class="btn btn-ghost btn-sm" aria-pressed="false" title="Toggle translucent original QR overlay">⊞ QR Overlay</button>
+      <button type="button" id="qra-draw-toggle-btn" class="btn btn-ghost btn-sm" aria-pressed="false" title="Toggle freehand drawing & shape tools on canvas">✏ Draw</button>
+      <button type="button" id="qra-compare-btn" class="btn btn-ghost btn-sm" aria-pressed="false" title="Compare Original QR vs Artistic QR">⇄ Compare</button>
       <button type="button" id="qra-quick-save" class="btn btn-secondary btn-sm" title="Save project locally">Save</button>
       <button type="button" id="qra-fullscreen-btn" class="btn btn-ghost btn-sm" aria-pressed="false" title="Toggle Fullscreen Studio (Esc to exit)">⛶ Fullscreen</button>
     </div>
   </header>
 
-  <!-- 3-Pane Figma-Style Workspace -->
+  <!-- 3-Pane Calm Creative Workspace -->
   <div class="qra-grid-3pane">
-    <!-- LEFT PANE: Content, 12 Styles & QR Config -->
-    <aside class="qra-pane qra-pane-left" aria-label="QR Customization">
+    <!-- LEFT PANE: Guided 1-2-3 Setup -->
+    <aside class="qra-pane qra-pane-left" aria-label="QR Setup">
+      <!-- STEP 1: Content -->
       <div class="qra-sec">
         <div class="qra-sec-head">
-          <span class="field-label" style="margin:0;white-space:nowrap;">Content</span>
+          <span class="qra-step-title"><i class="qra-step-num">1</i>Content</span>
           <div class="qra-ctype-pills" role="group" aria-label="Content type">
             <button type="button" class="qra-chip qra-chip-xs active" data-qra-ctype="url">URL</button>
             <button type="button" class="qra-chip qra-chip-xs" data-qra-ctype="text">Text</button>
@@ -290,49 +294,56 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
             </select>
           </div>
         </div>
-
-        <div class="qra-logo-row">
-          <label class="btn btn-secondary btn-sm" style="flex:1;justify-content:center;cursor:pointer;">
-            <span>⬆ Optional Center Logo</span>
-            <input id="qra-logo-file" type="file" accept="image/*" class="hidden" />
-          </label>
-          <button type="button" id="qra-logo-clear" class="btn btn-ghost btn-sm hidden" title="Remove logo">✕</button>
-        </div>
       </div>
 
+      <!-- STEP 2: Style (2 Hero Choices + Collapsible More Styles) -->
       <div class="qra-sec">
         <div class="qra-sec-head">
-          <span class="field-label" style="margin:0;">Artistic Style (12)</span>
-          <button type="button" id="qra-var-shuffle" class="btn btn-ghost btn-sm qra-shuffle-btn" title="Generate a fresh variation of the current style">🎲 Variation</button>
+          <span class="qra-step-title"><i class="qra-step-num">2</i>Style</span>
         </div>
-        <div class="qra-style-grid" role="group" aria-label="Artistic style">
-          ${ART_STYLE_META.map(
-            (s) =>
-              `<button type="button" class="qra-style-card${s.id === 'doodle' ? ' active' : ''}" data-qra-style="${s.id}" title="${s.desc}"><span class="qra-st-ico">${s.badge}</span><span class="qra-st-lbl">${s.label}</span></button>`,
-          ).join('')}
+
+        <div class="qra-hero-styles" role="group" aria-label="Featured Doodle styles">
+          <button type="button" class="qra-hero-style active" data-qra-style="doodle" title="Hand-drawn marker words &amp; illustrations (Arman Khan, MIT)">
+            <span class="qra-hero-ico">✍</span>
+            <span class="qra-hero-txt"><b>Text Doodle</b><small>Hand-drawn</small></span>
+          </button>
+          <button type="button" class="qra-hero-style" data-qra-style="icons" title="Risograph pastel icon grid with hidden QR anchors (MIT)">
+            <span class="qra-hero-ico">🧩</span>
+            <span class="qra-hero-txt"><b>Doodle Icons</b><small>Icon grid</small></span>
+          </button>
         </div>
+
+        <details class="qra-details qra-more-styles" id="qra-more-styles">
+          <summary><span id="qra-more-styles-lbl">More Artistic Styles (10)</span></summary>
+          <div class="qra-details-body" style="gap:8px;padding-top:6px;">
+            <div class="qra-style-grid" role="group" aria-label="More artistic styles">
+              ${extraStyles
+                .map(
+                  (s) =>
+                    `<button type="button" class="qra-style-card" data-qra-style="${s.id}" title="${s.desc}"><span class="qra-st-ico">${s.badge}</span><span class="qra-st-lbl">${s.label}</span></button>`,
+                )
+                .join('')}
+            </div>
+            <button type="button" id="qra-var-shuffle" class="btn btn-secondary btn-sm" style="width:100%;">🎲 New Style Variation</button>
+          </div>
+        </details>
       </div>
 
-      <!-- Contextual Panel: Doodle QR & Doodle Icons (Arman Khan MIT Engine) -->
+      <!-- STEP 3: Message & Ink (Doodle QR & Doodle Icons) -->
       <div id="qra-doodle-note-box" class="qra-sec qra-note-box">
-        <div class="qra-slider-head">
-          <label class="field-label" for="qra-note-text" style="margin:0;">Message on Code</label>
-          <button type="button" id="qra-replay-doodle" class="btn btn-ghost btn-sm qra-shuffle-btn" title="Watch the pen draw your QR code">▶ Replay</button>
+        <div class="qra-sec-head">
+          <label class="qra-step-title" for="qra-note-text"><i class="qra-step-num">3</i>Message &amp; Ink</label>
         </div>
-        <input id="qra-note-text" class="input" type="text" value="${DEFAULT_DOODLE_NOTE}" placeholder="hi! visit sac-norad.net (or leave blank)" />
+        <input id="qra-note-text" class="input" type="text" value="${DEFAULT_DOODLE_NOTE}" placeholder="Write a message on your QR (or leave blank)" />
+        <div id="qra-doodle-fit-note" class="qra-fit-note hidden" role="status"></div>
+        <div class="qra-note-presets">
+          ${DOODLE_NOTE_PRESETS.map((p) => `<button type="button" class="qra-chip qra-chip-xs" data-qra-note-preset="${p.id}">${p.label}</button>`).join('')}
+        </div>
         <div class="qra-doodle-ink-row" role="group" aria-label="Doodle ink colorway">
           ${DOODLE_INKS.map(
             (ink, i) =>
               `<button type="button" class="qra-ink-swatch${i === 0 ? ' active' : ''}" data-qra-dink="${ink.hex}" title="${ink.label}" aria-label="${ink.label}"><span class="qra-ink-ring" style="background:${ink.hex};box-shadow:inset 0 0 0 3px ${ink.fill};"></span></button>`,
           ).join('')}
-        </div>
-        <div class="qra-doodle-cta-row">
-          <button type="button" id="qra-doodle-back" class="btn btn-secondary btn-sm" title="Previous generated layout" disabled>←</button>
-          <button type="button" id="qra-shuffle-doodle" class="btn btn-primary btn-sm" style="flex:1;">🎲 Shuffle</button>
-          <button type="button" id="qra-doodle-mp4" class="btn btn-secondary btn-sm" title="Save 1200px MP4 video of your QR code drawing itself">🎬 MP4</button>
-        </div>
-        <div class="qra-note-presets">
-          ${DOODLE_NOTE_PRESETS.map((p) => `<button type="button" class="qra-chip qra-chip-xs" data-qra-note-preset="${p.id}">${p.label}</button>`).join('')}
         </div>
         <div class="qra-credit-line">Engine: <a href="https://github.com/iarmankhan/doodle-qr" target="_blank" rel="noopener noreferrer">Doodle QR by Arman Khan (MIT)</a></div>
       </div>
@@ -340,7 +351,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       <!-- Contextual Panel: Trace & Doodle -->
       <div id="qra-trace-box" class="qra-sec qra-note-box hidden">
         <div class="qra-slider-head">
-          <span class="field-label" style="margin:0;">Connect-the-Dots</span>
+          <span class="qra-step-title"><i class="qra-step-num">3</i>Connect-the-Dots</span>
           <span id="qra-trace-progress" class="qra-trace-pill tabular">0 / 0</span>
         </div>
         <div class="qra-trace-legend">
@@ -367,9 +378,9 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
         </div>
       </div>
 
-      <!-- Contextual Panel: Organic Splatter / Photo qart -->
+      <!-- Contextual Panel: Organic Ink / Photo qart -->
       <div id="qra-starter-field" class="qra-sec qra-note-box hidden">
-        <span class="field-label" style="margin:0;">Starter Artwork &amp; Photo qart</span>
+        <span class="qra-step-title"><i class="qra-step-num">3</i>Starter Art &amp; Photo</span>
         <div class="qra-chip-grid" role="group">
           <button type="button" class="qra-chip qra-chip-xs active" data-qra-tpl="none">Clean</button>
           <button type="button" class="qra-chip qra-chip-xs" data-qra-tpl="cyclops">Cyclops</button>
@@ -383,10 +394,18 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
         </label>
       </div>
 
-      <!-- QR Configuration -->
-      <details class="qra-details" open>
-        <summary>QR Configuration &amp; Colors</summary>
+      <!-- Advanced Options (Collapsed by default for visual calm!) -->
+      <details class="qra-details">
+        <summary>Logo, Colors &amp; Advanced QR</summary>
         <div class="qra-details-body">
+          <div class="qra-logo-row">
+            <label class="btn btn-secondary btn-sm" style="flex:1;justify-content:center;cursor:pointer;">
+              <span>⬆ Optional Center Logo</span>
+              <input id="qra-logo-file" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button type="button" id="qra-logo-clear" class="btn btn-ghost btn-sm hidden" title="Remove logo">✕</button>
+          </div>
+
           <div class="qra-row-2">
             <div>
               <label class="field-label" for="qra-ec-sel">Error Correction</label>
@@ -444,20 +463,23 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       </details>
     </aside>
 
-    <!-- CENTER PANE: Interactive Layered Canvas & Drawing Toolbar -->
+    <!-- CENTER PANE: Hero Canvas, Quick Action Dock & On-Demand Drawing Bar -->
     <section class="qra-pane-center" aria-label="Interactive QR Art Canvas">
       <div class="qra-canvas-topbar">
         <div class="qra-zoom-group" role="group" aria-label="Canvas Zoom">
           <button type="button" id="qra-zoom-out" class="qra-mini-btn" title="Zoom out">−</button>
           <span id="qra-zoom-label" class="qra-zoom-val tabular">100%</span>
           <button type="button" id="qra-zoom-in" class="qra-mini-btn" title="Zoom in">+</button>
-          <button type="button" id="qra-zoom-fit" class="qra-mini-btn" title="Reset zoom & pan">Fit</button>
+          <button type="button" id="qra-zoom-fit" class="qra-mini-btn" title="Reset zoom &amp; pan">Fit</button>
         </div>
 
-        <div class="qra-layer-pills" role="group" aria-label="Layers">
-          <label class="qra-layer-chip"><input id="qra-layer-art" type="checkbox" checked /><span>Art</span></label>
-          <label class="qra-layer-chip"><input id="qra-layer-draw" type="checkbox" checked /><span>Draw</span></label>
-          <label class="qra-layer-chip"><input id="qra-show-guides" type="checkbox" /><span>Dots</span></label>
+        <div class="qra-canvas-top-right">
+          <div id="qra-layer-pills" class="qra-layer-pills hidden" role="group" aria-label="Canvas Layers">
+            <label class="qra-layer-chip"><input id="qra-layer-art" type="checkbox" checked /><span>Art</span></label>
+            <label class="qra-layer-chip"><input id="qra-layer-draw" type="checkbox" checked /><span>Draw</span></label>
+            <label class="qra-layer-chip"><input id="qra-show-guides" type="checkbox" /><span>Dots</span></label>
+          </div>
+          <button type="button" id="qra-orig-overlay-btn" class="qra-layer-chip" aria-pressed="false" title="Toggle translucent original QR overlay">⊞ QR Overlay</button>
         </div>
       </div>
 
@@ -477,8 +499,23 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
         </div>
       </div>
 
-      <!-- Interactive Drawing Toolbar -->
-      <div class="qra-draw-toolbar">
+      <!-- Effortless Quick Action Dock (Create -> Shuffle -> Replay -> 1-Click Save) -->
+      <div class="qra-action-dock" id="qra-action-dock">
+        <div class="qra-dock-group">
+          <button type="button" id="qra-doodle-back" class="btn btn-secondary btn-sm qra-dock-btn" title="Previous generated layout" disabled>←</button>
+          <button type="button" id="qra-shuffle-doodle" class="btn btn-primary btn-sm qra-dock-btn qra-dock-primary" title="Generate a fresh scannable layout">🎲 Shuffle</button>
+          <button type="button" id="qra-replay-doodle" class="btn btn-secondary btn-sm qra-dock-btn" title="Watch the pen draw your QR code">▶ Replay</button>
+        </div>
+        <span class="qra-dock-sep" aria-hidden="true"></span>
+        <div class="qra-dock-group">
+          <button type="button" id="qra-dock-png" class="btn btn-secondary btn-sm qra-dock-btn" title="Download high-res PNG">⬇ PNG</button>
+          <button type="button" id="qra-dock-svg" class="btn btn-secondary btn-sm qra-dock-btn" title="Download crisp vector SVG">⬇ SVG</button>
+          <button type="button" id="qra-doodle-mp4" class="btn btn-secondary btn-sm qra-dock-btn" title="Export 1200×1200 MP4 pen-draw video">🎬 MP4</button>
+        </div>
+      </div>
+
+      <!-- On-Demand Drawing Toolbar (Hidden until user clicks ✏ Draw or Trace & Doodle) -->
+      <div class="qra-draw-toolbar hidden" id="qra-draw-toolbar">
         <div class="qra-tool-group" role="group" aria-label="Drawing Tools">
           <button type="button" class="qra-tool-btn active" data-qra-tool="pen" title="Freehand pressure-sensitive pen">Pen</button>
           <button type="button" class="qra-tool-btn" data-qra-tool="brush" title="Soft organic brush">Brush</button>
@@ -522,21 +559,71 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       </div>
 
       <div class="qra-meta-line tabular">
-        <span id="qra-meta-info">V3 (29×29) · Mask 0 · ECC 100%</span>
         <span id="qra-decoded-preview" class="qra-decoded-tag" title="Live decoded QR content"></span>
+        <span id="qra-meta-info">Doodle QR · V4</span>
       </div>
     </section>
 
-    <!-- RIGHT PANE: AI Generation, Multi-Pass Validation, Export & Projects -->
-    <aside class="qra-pane qra-pane-right" aria-label="AI Studio, Validation & Export">
+    <!-- RIGHT PANE: Defaults to Export & Live Scan Check (AI Art & Projects 1 click away) -->
+    <aside class="qra-pane qra-pane-right" aria-label="Export, AI Studio & Projects">
       <div class="segmented qra-rtabs" role="tablist">
-        <button type="button" class="active" data-qra-rtab="ai">✦ AI Art</button>
-        <button type="button" data-qra-rtab="export">✓ Export</button>
+        <button type="button" class="active" data-qra-rtab="export">⬇ Export</button>
+        <button type="button" data-qra-rtab="ai">✦ AI Art</button>
         <button type="button" data-qra-rtab="projects">📁 Projects</button>
       </div>
 
-      <!-- TAB 1: AI & Prompt Art Studio -->
-      <div id="qra-rtab-ai" class="qra-rtab-pane">
+      <!-- TAB 1 (DEFAULT): High-Res Export & Multi-Pass Scan Verification -->
+      <div id="qra-rtab-export" class="qra-rtab-pane">
+        <div class="qra-sec">
+          <span class="field-label">Download Artwork</span>
+          <div class="qra-row-2">
+            <div>
+              <label class="field-label" for="qra-exp-fmt">Format</label>
+              <select id="qra-exp-fmt" class="select">
+                <option value="png" selected>PNG</option>
+                <option value="png-trans">Clear PNG</option>
+                <option value="jpeg">JPEG</option>
+                <option value="svg">Vector SVG</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="qra-exp-res">Resolution</label>
+              <select id="qra-exp-res" class="select">
+                <option value="1024" selected>1024 px</option>
+                <option value="2048">2048 px HD</option>
+                <option value="3000">3000 px Print</option>
+                <option value="512">512 px</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="button" id="qra-dl-primary" class="btn btn-primary" style="width:100%;margin-top:6px;">⬇ Download Artwork</button>
+          <button type="button" id="qra-dl-video" class="btn btn-secondary btn-sm" style="width:100%;margin-top:4px;">🎬 Export Pen-Draw Video (MP4)</button>
+          <div class="qra-export-row2" style="margin-top:4px;">
+            <button type="button" id="qra-dl-png" class="btn btn-secondary btn-sm" style="flex:1;">PNG</button>
+            <button type="button" id="qra-dl-svg" class="btn btn-secondary btn-sm" style="flex:1;">SVG</button>
+            <button type="button" id="qra-copy-img" class="btn btn-secondary btn-sm" style="flex:1;">Copy</button>
+          </div>
+        </div>
+
+        <div class="qra-sec qra-val-card">
+          <div class="qra-sec-head">
+            <span class="field-label" style="margin:0;">Phone Scan Check</span>
+            <button type="button" id="qra-run-val" class="btn btn-ghost btn-sm qra-shuffle-btn">↻ Re-test</button>
+          </div>
+          <div id="qra-val-summary" class="qra-val-summary is-checking">Checking with ZXing &amp; jsQR…</div>
+          <div class="qra-val-list" id="qra-val-list">
+            <div class="qra-val-row" data-val-k="full"><span>Full Resolution (1024px)</span><b class="qra-val-pill">…</b></div>
+            <div class="qra-val-row" data-val-k="reduced"><span>Small Print (320px)</span><b class="qra-val-pill">…</b></div>
+            <div class="qra-val-row" data-val-k="jpeg"><span>Compressed Photo (JPEG)</span><b class="qra-val-pill">…</b></div>
+            <div class="qra-val-row" data-val-k="camera"><span>Blurry / Tilted Camera</span><b class="qra-val-pill">…</b></div>
+          </div>
+          <div class="qra-val-dec"><span>Opens:</span> <code id="qra-val-decoded">—</code></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: AI & Prompt Art Studio -->
+      <div id="qra-rtab-ai" class="qra-rtab-pane hidden">
         <div class="qra-sec">
           <span class="field-label">Curated Prompt Presets</span>
           <div class="qra-chip-grid">
@@ -602,56 +689,6 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
         </details>
       </div>
 
-      <!-- TAB 2: Multi-Pass Validation & High-Res Export -->
-      <div id="qra-rtab-export" class="qra-rtab-pane hidden">
-        <div class="qra-sec qra-val-card">
-          <div class="qra-sec-head">
-            <span class="field-label" style="margin:0;">Multi-Pass QR Validation</span>
-            <button type="button" id="qra-run-val" class="btn btn-secondary btn-sm qra-shuffle-btn">Run Test Scan</button>
-          </div>
-          <div id="qra-val-summary" class="qra-val-summary is-checking">Running ZXing &amp; jsQR decoder checks…</div>
-          <div class="qra-val-list" id="qra-val-list">
-            <div class="qra-val-row" data-val-k="full"><span>Original Resolution (1024px)</span><b class="qra-val-pill">…</b></div>
-            <div class="qra-val-row" data-val-k="reduced"><span>Reduced Resolution (320px)</span><b class="qra-val-pill">…</b></div>
-            <div class="qra-val-row" data-val-k="jpeg"><span>JPEG Compressed (Q=55)</span><b class="qra-val-pill">…</b></div>
-            <div class="qra-val-row" data-val-k="camera"><span>Phone Blur + Tilt (240px)</span><b class="qra-val-pill">…</b></div>
-          </div>
-          <div class="qra-val-dec"><span>Decoded:</span> <code id="qra-val-decoded">—</code></div>
-        </div>
-
-        <div class="qra-sec">
-          <span class="field-label">Export Artwork</span>
-          <div class="qra-row-2">
-            <div>
-              <label class="field-label" for="qra-exp-fmt">Format</label>
-              <select id="qra-exp-fmt" class="select">
-                <option value="png" selected>PNG (Standard)</option>
-                <option value="png-trans">Transparent PNG</option>
-                <option value="jpeg">JPEG (High Quality)</option>
-                <option value="svg">Vector SVG</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="qra-exp-res">Resolution</label>
-              <select id="qra-exp-res" class="select">
-                <option value="1024" selected>1024 × 1024 px</option>
-                <option value="2048">2048 × 2048 px (HD)</option>
-                <option value="3000">3000 × 3000 px (Print)</option>
-                <option value="512">512 × 512 px</option>
-              </select>
-            </div>
-          </div>
-
-          <button type="button" id="qra-dl-primary" class="btn btn-primary" style="width:100%;margin-top:8px;">⬇ Download Artwork</button>
-          <button type="button" id="qra-dl-video" class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px;">🎬 Export Pen-Draw Video (MP4)</button>
-          <div class="qra-export-row2" style="margin-top:6px;">
-            <button type="button" id="qra-dl-png" class="btn btn-secondary btn-sm" style="flex:1;">Quick PNG</button>
-            <button type="button" id="qra-dl-svg" class="btn btn-secondary btn-sm" style="flex:1;">Quick SVG</button>
-            <button type="button" id="qra-copy-img" class="btn btn-secondary btn-sm" style="flex:1;">Copy</button>
-          </div>
-        </div>
-      </div>
-
       <!-- TAB 3: Local Project Manager -->
       <div id="qra-rtab-projects" class="qra-rtab-pane hidden">
         <div class="qra-sec">
@@ -693,6 +730,9 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   const scanBadge = $('#qra-scan-badge');
   const scanText = $('#qra-scan-text');
   const healBtn = $('#qra-heal-btn');
+  const drawToggleBtn = $('#qra-draw-toggle-btn');
+  const drawToolbarEl = $('#qra-draw-toolbar');
+  const layerPillsEl = $('#qra-layer-pills');
   const compareBtn = $('#qra-compare-btn');
   const compareBar = $('#qra-compare-bar');
   const compareSlider = $('#qra-compare-slider');
@@ -712,13 +752,18 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   const logoFileIn = $('#qra-logo-file');
   const logoClearBtn = $('#qra-logo-clear');
 
+  const moreStylesDetails = $('#qra-more-styles');
+  const moreStylesLbl = $('#qra-more-styles-lbl');
   const varShuffleBtn = $('#qra-var-shuffle');
   const doodleNoteBox = $('#qra-doodle-note-box');
   const noteTextarea = $('#qra-note-text');
+  const doodleFitNoteEl = $('#qra-doodle-fit-note');
   const shuffleDoodleBtn = $('#qra-shuffle-doodle');
   const doodleBackBtn = $('#qra-doodle-back');
   const doodleMp4Btn = $('#qra-doodle-mp4');
   const replayDoodleBtn = $('#qra-replay-doodle');
+  const dockPngBtn = $('#qra-dock-png');
+  const dockSvgBtn = $('#qra-dock-svg');
   const traceBox = $('#qra-trace-box');
   const traceProgressEl = $('#qra-trace-progress');
   const ghostTextarea = $('#qra-ghost-text');
@@ -858,6 +903,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     showDrawLayer: true,
     showGuides: false,
     showOrigOverlay: false,
+    drawMode: false,
     compareMode: false,
     compareSplit: 50,
     morphQart: true,
@@ -1247,6 +1293,9 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   function applyViewportTransform() {
     canvasStage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
     zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+    if (!state.drawMode) {
+      canvas.style.cursor = state.zoom > 1 ? 'grab' : 'default';
+    }
   }
 
   function blitFinalDisplay(qrInfo, insp) {
@@ -1483,10 +1532,9 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       traceProgressEl.classList.toggle('is-complete', left === 0 && lightClashes === 0);
     }
 
-    const freeInfo = state.morphQart ? ` · ${qrInfo.controlledBits} qart` : '';
-    const stInfo = isArmanDoodleStyle() && insp?.stickerCount ? ` · Long-payload fallback` : '';
-    const modeTag = qrInfo.mode === 'hybrid' ? ' · Hybrid' : '';
-    metaInfoEl.textContent = `V${qrInfo.version} (${qrInfo.size}×${qrInfo.size}) · EC ${qrInfo.ecLevel} · Mask ${qrInfo.maskId}${freeInfo}${stInfo}${modeTag} · ECC ${insp.eccHealthPct}%`;
+    const styleMeta = ART_STYLE_META.find((m) => m.id === state.style);
+    const stName = styleMeta ? styleMeta.label : state.style;
+    metaInfoEl.textContent = `${stName} · V${qrInfo.version} (${qrInfo.size}×${qrInfo.size}) · EC ${qrInfo.ecLevel}`;
     versionVal.textContent = `V${qrInfo.version} (${qrInfo.size}×${qrInfo.size})`;
 
     if (!skipScan) scheduleValidation(fullValidation);
@@ -1524,8 +1572,8 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     state.lastAnimPlan = null;
     state.lastVectorSvg = !hasUserDraw && !state.logoImg ? svg : null;
 
-    const styleLbl = art.style === 'icons' ? 'Doodle Icons (MIT)' : 'Doodle QR (MIT)';
-    metaInfoEl.textContent = `V${qrInfo.version} (${qrInfo.size}×${qrInfo.size}) · EC ${qrInfo.ecLevel} · ${styleLbl}`;
+    const styleLbl = art.style === 'icons' ? 'Doodle Icons' : 'Text Doodle';
+    metaInfoEl.textContent = `${styleLbl} · V${qrInfo.version} (${qrInfo.size}×${qrInfo.size})`;
     versionVal.textContent = `V${qrInfo.version} (${qrInfo.size}×${qrInfo.size})`;
     if (doodleBackBtn) doodleBackBtn.disabled = state.doodleHistory.length === 0;
 
@@ -1721,23 +1769,27 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     if (res.status === 'valid') {
       scanBadge.classList.add('is-ok');
       valSummaryEl.classList.add('is-ok');
-      scanText.textContent = `Valid · ${res.passedCount}/${res.totalChecks} checks`;
-      valSummaryEl.textContent = `✓ QR Code Valid — passed ${res.passedCount}/${res.totalChecks} real decoder passes (${res.hasZxing ? 'ZXing + jsQR' : 'jsQR'})`;
+      scanText.textContent = `✓ Ready to scan`;
+      healBtn.classList.add('hidden');
+      valSummaryEl.textContent = `✓ Ready to scan — passed ${res.passedCount}/${res.totalChecks} decoder tests (${res.hasZxing ? 'ZXing + jsQR' : 'jsQR'})`;
     } else if (res.status === 'needs_adjustment') {
       scanBadge.classList.add('is-warn');
       valSummaryEl.classList.add('is-warn');
-      scanText.textContent = `Adjust · ${res.passedCount}/${res.totalChecks} checks`;
-      valSummaryEl.textContent = `⚠ QR Code Needs Adjustment — click Auto-Heal for stronger phone scanning`;
+      scanText.textContent = `⚠ Needs adjustment`;
+      healBtn.classList.remove('hidden');
+      valSummaryEl.textContent = `⚠ Needs adjustment — click Auto-Heal for stronger phone scanning`;
     } else if (state.style === 'trace') {
       scanBadge.classList.add('is-warn');
       valSummaryEl.classList.add('is-warn');
       scanText.textContent = `Draw over dark red boxes`;
-      valSummaryEl.textContent = `Draw ink across the dark red boxes, then test scan.`;
+      healBtn.classList.remove('hidden');
+      valSummaryEl.textContent = `Draw ink across the dark red boxes, or click Auto-Doodle.`;
     } else {
       scanBadge.classList.add('is-fail');
       valSummaryEl.classList.add('is-fail');
-      scanText.textContent = `Scan Failed · Auto-Heal`;
-      valSummaryEl.textContent = `✕ Cannot be scanned yet — click Auto-Heal or lower Creativity`;
+      scanText.textContent = `✕ Won't scan yet`;
+      healBtn.classList.remove('hidden');
+      valSummaryEl.textContent = `✕ Won't scan yet — click Auto-Heal or adjust your design`;
     }
 
     for (const key of ['full', 'reduced', 'jpeg', 'camera']) {
@@ -1838,6 +1890,17 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   }
 
   canvas.addEventListener('pointerdown', (ev) => {
+    if (!state.drawMode && state.tool !== 'pan' && ev.button !== 1) {
+      // When Draw mode is OFF, allow dragging to pan if zoomed in — never accidentally scribble on the QR!
+      if (state.zoom > 1) {
+        ev.preventDefault();
+        canvas.setPointerCapture(ev.pointerId);
+        panning = true;
+        panOrigin = { x: ev.clientX - state.panX, y: ev.clientY - state.panY };
+        canvas.style.cursor = 'grabbing';
+      }
+      return;
+    }
     ev.preventDefault();
     clearTimeout(typingAnimTimer);
     stopSelfDoodleAnim();
@@ -1892,7 +1955,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     if (panning) {
       panning = false;
       panOrigin = null;
-      canvas.style.cursor = state.tool === 'pan' ? 'grab' : 'crosshair';
+      canvas.style.cursor = state.drawMode ? (state.tool === 'pan' ? 'grab' : 'crosshair') : state.zoom > 1 ? 'grab' : 'default';
       return;
     }
     if (!drawing) return;
@@ -2354,6 +2417,42 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   }
 
   // --- UI Sync Helpers ---
+  function setDrawMode(on) {
+    state.drawMode = Boolean(on);
+    drawToolbarEl?.classList.toggle('hidden', !state.drawMode);
+    layerPillsEl?.classList.toggle('hidden', !state.drawMode && state.style !== 'trace');
+    shell?.classList.toggle('has-draw-open', state.drawMode);
+    if (drawToggleBtn) {
+      drawToggleBtn.classList.toggle('active', state.drawMode);
+      drawToggleBtn.setAttribute('aria-pressed', String(state.drawMode));
+    }
+    canvas.style.cursor = state.drawMode ? (state.tool === 'pan' ? 'grab' : 'crosshair') : state.zoom > 1 ? 'grab' : 'default';
+  }
+
+  function switchRightTab(k) {
+    $$('[data-qra-rtab]').forEach((b) => b.classList.toggle('active', b.dataset.qraRtab === k));
+    $('#qra-rtab-ai').classList.toggle('hidden', k !== 'ai');
+    $('#qra-rtab-export').classList.toggle('hidden', k !== 'export');
+    $('#qra-rtab-projects').classList.toggle('hidden', k !== 'projects');
+    if (k === 'projects') renderProjectsList();
+    if (k === 'export') executeValidation(true);
+  }
+
+  function updateDoodleFitNotice() {
+    if (!doodleFitNoteEl) return;
+    if (!isArmanDoodleStyle()) {
+      doodleFitNoteEl.classList.add('hidden');
+      return;
+    }
+    const fit = describeDoodleFit(getActivePayload(), state.doodleNote, state.style);
+    if (fit.trimmed && fit.hint) {
+      doodleFitNoteEl.textContent = fit.hint;
+      doodleFitNoteEl.classList.remove('hidden');
+    } else {
+      doodleFitNoteEl.classList.add('hidden');
+    }
+  }
+
   function syncContentTypeUi() {
     $$('[data-qra-ctype]').forEach((b) => b.classList.toggle('active', b.dataset.qraCtype === state.contentType));
     $('#qra-cf-url').classList.toggle('hidden', state.contentType !== 'url');
@@ -2366,9 +2465,27 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     $$('[data-qra-style]').forEach((b) => b.classList.toggle('active', b.dataset.qraStyle === state.style));
     const arman = isArmanDoodleStyle();
     doodleNoteBox.classList.toggle('hidden', !arman);
+    if (doodleBackBtn) doodleBackBtn.classList.toggle('hidden', !arman);
+    if (replayDoodleBtn) replayDoodleBtn.classList.toggle('hidden', !arman);
+    if (doodleMp4Btn) doodleMp4Btn.classList.toggle('hidden', !arman);
     if (dlVideoBtn) dlVideoBtn.classList.toggle('hidden', !arman);
     traceBox.classList.toggle('hidden', state.style !== 'trace');
     starterField.classList.toggle('hidden', state.style !== 'splatter' && state.style !== 'pixel');
+
+    // Keep More Styles collapsed for calm UX when Doodle/Icons active, or show chosen style label when expanded
+    if (moreStylesLbl) {
+      if (arman) {
+        moreStylesLbl.textContent = `More Artistic Styles (${extraStyles.length})`;
+      } else {
+        const meta = ART_STYLE_META.find((m) => m.id === state.style);
+        moreStylesLbl.textContent = meta ? `More Styles · ${meta.badge} ${meta.label}` : `More Artistic Styles (${extraStyles.length})`;
+        if (moreStylesDetails) moreStylesDetails.open = true;
+      }
+    }
+    if (layerPillsEl) {
+      layerPillsEl.classList.toggle('hidden', !state.drawMode && state.style !== 'trace');
+    }
+    updateDoodleFitNotice();
   }
 
   // --- Event Listeners ---
@@ -2390,10 +2507,12 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   [urlInput, textValInput, emailToInput, emailSubInput, wifiSsidInput, wifiPassInput, wifiSecSel].forEach((el) => {
     el.addEventListener('input', () => {
       state.healLevel = 0;
+      updateDoodleFitNotice();
       renderQrArt({ debounceMs: isArmanDoodleStyle() ? 340 : 0 });
     });
     el.addEventListener('change', () => {
       state.healLevel = 0;
+      updateDoodleFitNotice();
       renderQrArt({ debounceMs: isArmanDoodleStyle() ? 180 : 0 });
     });
   });
@@ -2434,6 +2553,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       syncStyleSelectionUi();
 
       if (next === 'trace' && prev !== 'trace') {
+        setDrawMode(true);
         state.showGuides = true;
         showGuidesCb.checked = true;
         state.minVersion = state.traceVersion;
@@ -2455,6 +2575,10 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
           state.minVersion = 3;
           versionIn.value = '3';
         }
+      }
+
+      if (next === 'ai_art') {
+        switchRightTab('ai');
       }
 
       if (next === 'botanical' && (state.fg === '#141416' || state.fg === '#000000')) {
@@ -2491,14 +2615,20 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   noteTextarea.addEventListener('input', () => {
     state.doodleNote = noteTextarea.value;
     state.healLevel = 0;
+    updateDoodleFitNotice();
     renderQrArt({ debounceMs: 320, pushHistory: true });
   });
 
   shuffleDoodleBtn.addEventListener('click', () => {
     state.doodleSeed++;
     state.healLevel = 0;
-    renderQrArt({ animate: true, fullValidation: true, pushHistory: true });
+    renderQrArt({ animate: isArmanDoodleStyle(), fullValidation: true, pushHistory: true });
   });
+
+  if (dockPngBtn) dockPngBtn.addEventListener('click', () => exportArtwork('png', Number(expResSel.value) || 1024));
+  if (dockSvgBtn) dockSvgBtn.addEventListener('click', () => exportArtwork('svg', 1024));
+  if (drawToggleBtn) drawToggleBtn.addEventListener('click', () => setDrawMode(!state.drawMode));
+  if (scanBadge) scanBadge.addEventListener('click', () => switchRightTab('export'));
 
   if (doodleBackBtn) {
     doodleBackBtn.addEventListener('click', () => {
@@ -2539,6 +2669,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       state.doodleNote = p.text;
       noteTextarea.value = p.text;
       state.healLevel = 0;
+      updateDoodleFitNotice();
       renderQrArt({ animate: true, fullValidation: true, pushHistory: true });
     });
   });
@@ -2835,15 +2966,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
 
   // Right Pane Tabs
   $$('[data-qra-rtab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const k = btn.dataset.qraRtab;
-      $$('[data-qra-rtab]').forEach((b) => b.classList.toggle('active', b === btn));
-      $('#qra-rtab-ai').classList.toggle('hidden', k !== 'ai');
-      $('#qra-rtab-export').classList.toggle('hidden', k !== 'export');
-      $('#qra-rtab-projects').classList.toggle('hidden', k !== 'projects');
-      if (k === 'projects') renderProjectsList();
-      if (k === 'export') executeValidation(true);
-    });
+    btn.addEventListener('click', () => switchRightTab(btn.dataset.qraRtab));
   });
 
   // AI Panel wiring
@@ -2953,6 +3076,10 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       redoBtn.click();
     }
   });
+
+  // Initialize calm cursor & Draw mode OFF
+  setDrawMode(false);
+  updateDoodleFitNotice();
 
   let initialized = false;
   return {
