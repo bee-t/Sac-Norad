@@ -6,14 +6,14 @@
 // 3. Smooth Gaussian RBF (`exp(-d^2/sigma^2)`) stroke & sticker contour warping (zero jagged kinks, zero white holes!)
 // 4. 14 crisp mini vector silhouettes for leftover dark dots + true infinite-resolution <svg> export + 60fps animation!
 
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=156';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=157';
 import {
   MINI_DOODLE_PATHS,
   drawWorldStickerCanvas,
   gaussianRbfWarpStrokes,
   packDoodleStickers,
   worldStickerToSvgPaths,
-} from './qrDoodleStickers.js?v=156';
+} from './qrDoodleStickers.js?v=157';
 
 function hash(a, b, seed = 1) {
   let n = Math.imul(a * 374761393 + b * 668265263 + seed * 1442695041, 1274126177);

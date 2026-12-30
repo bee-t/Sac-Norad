@@ -1,5 +1,5 @@
 import { sanitizeFilename, downloadBlob, showToast, ensureQrCode, ensurePdfLib, trackEvent } from '../utils.js';
-import { mountQrArtStudio } from './qrArtStudio.js?v=156';
+import { mountQrArtStudio } from './qrArtStudio.js?v=157';
 import { initUtilitiesPro } from './utilitiesPro.js';
 
 function escapeWifiField(val) {
@@ -18,6 +18,8 @@ export function initQrStudio() {
   const modeQrBtn = document.getElementById('qr-mode-standard');
   const modeWifiBtn = document.getElementById('qr-mode-wifi');
   const modeArtBtn = document.getElementById('qr-mode-art');
+  const basicSplit = document.getElementById('qr-basic-split');
+  const artWorkspaceHost = document.getElementById('qr-art-workspace');
   const standardFields = document.getElementById('qr-standard-fields');
   const wifiFields = document.getElementById('qr-wifi-fields');
   const sharedStyleFields = document.getElementById('qr-shared-style-fields');
@@ -71,6 +73,9 @@ export function initQrStudio() {
     modeWifiBtn.classList.toggle('active', isWifi);
     modeArtBtn?.classList.toggle('active', isArt);
 
+    basicSplit?.classList.toggle('hidden', isArt);
+    artWorkspaceHost?.classList.toggle('hidden', !isArt);
+
     standardFields.classList.toggle('hidden', !isStd);
     wifiFields.classList.toggle('hidden', !isWifi);
     sharedStyleFields?.classList.toggle('hidden', isArt);
@@ -85,9 +90,10 @@ export function initQrStudio() {
     wifiActions.classList.toggle('hidden', !isWifi);
 
     if (isArt) {
-      if (!artStudio && previewArtHost && artControlsHost) {
-        artStudio = mountQrArtStudio(previewArtHost, artControlsHost, {
+      if (!artStudio && artWorkspaceHost) {
+        artStudio = mountQrArtStudio(artWorkspaceHost, null, {
           getExternalPayload: () => textInput?.value?.trim() || 'https://sac-norad.net',
+          onSwitchMode: (nextMode) => setMode(nextMode),
         });
       }
       artStudio?.activate();
