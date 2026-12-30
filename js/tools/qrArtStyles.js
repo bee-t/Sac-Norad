@@ -3,7 +3,7 @@
 // Watercolor, Abstract, Pixel Art, Organic Paint Splatter, and Prompt-Driven Procedural AI Art.
 // Every style strictly preserves Finder, Alignment, Timing, Format & Quiet Zone contrast for real phone cameras!
 
-import { ROLE } from './qrArtEngine.js?v=157';
+import { ROLE } from './qrArtEngine.js?v=158';
 
 function hash(a, b, seed = 1) {
   let n = Math.imul(a * 374761393 + b * 668265263 + seed * 1442695041, 1274126177);
@@ -31,7 +31,8 @@ function mixHex(hexA, hexB, t) {
 }
 
 export const ART_STYLE_META = [
-  { id: 'doodle', label: 'Text Doodle', badge: '✍', group: 'doodle', desc: 'Clean handwritten notes + vector doodle stickers + pure SVG' },
+  { id: 'doodle', label: 'Text Doodle', badge: '✍', group: 'doodle', desc: 'Hand-drawn marker words & illustrations (Arman Khan, MIT)' },
+  { id: 'icons', label: 'Doodle Icons', badge: '🧩', group: 'doodle', desc: 'Risograph pastel icon grid with hidden QR anchors (MIT)' },
   { id: 'trace', label: 'Trace & Doodle', badge: '✏', group: 'doodle', desc: 'Interactive connect-the-dots drawing with lightbox' },
   { id: 'botanical', label: 'Botanical', badge: '🌿', group: 'art', desc: 'Delicate vines, veined leaves & floral stems' },
   { id: 'topo', label: 'Topographic', badge: '🗻', group: 'art', desc: 'Swiss elevation contour lines, ridges & map frame' },
@@ -40,8 +41,7 @@ export const ART_STYLE_META = [
   { id: 'sketch', label: 'Pencil Sketch', badge: '✎', group: 'art', desc: 'Graphite strokes, crosshatching & sketchy double lines' },
   { id: 'watercolor', label: 'Watercolor', badge: '🎨', group: 'art', desc: 'Layered translucent pigment washes & organic blooms' },
   { id: 'abstract', label: 'Abstract', badge: '🌀', group: 'art', desc: 'Flowing organic metaballs, ribbons & soft gradients' },
-  { id: 'splatter', label: 'Organic Doodle', badge: '💧', group: 'art', desc: 'Hand-inked organic paint splatters & playful blobs' },
-  { id: 'pixel', label: 'Pixel Art', badge: '👾', group: 'art', desc: 'Crisp retro mosaic tiles with beveled highlights' },
+  { id: 'splatter', label: 'Organic Ink', badge: '💧', group: 'art', desc: 'Hand-inked organic paint splatters & playful blobs' },
   { id: 'ai_art', label: 'Custom AI Style', badge: '✦', group: 'ai', desc: 'Prompt-driven illustration or ComfyUI / ControlNet API' },
 ];
 

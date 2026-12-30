@@ -4,15 +4,26 @@
 // multi-format high-res export (PNG/2048px/Transparent/JPEG/Pure Vector SVG), and local Project Manager.
 
 import { downloadBlob, ensureJsQr, showToast, trackEvent } from '../utils.js';
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=157';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=158';
 import {
   drawGhostLightboxStencil,
   drawRebaneTargetOverlay,
   renderDoodleAnimFrame,
   renderTraceDoodleQr,
   solveAndRenderDoodleQr,
-} from './qrDoodleRenderer.js?v=157';
-import { AI_PROMPT_PRESETS, ART_STYLE_META, renderArtisticStyle, renderPromptArt } from './qrArtStyles.js?v=157';
+} from './qrDoodleRenderer.js?v=158';
+import {
+  DOODLE_INKS,
+  QUIET as DOODLE_QUIET,
+  doodleSupportsPayload,
+  exportDoodleVideo,
+  hurryDoodleSearch,
+  playDoodleReveal,
+  rasterizeDoodleSvg,
+  renderDoodleArtSvg,
+  searchDoodlePages,
+} from './doodleQrEngine.js?v=158';
+import { AI_PROMPT_PRESETS, ART_STYLE_META, renderArtisticStyle, renderPromptArt } from './qrArtStyles.js?v=158';
 import {
   EXAMPLE_PROJECTS,
   buildStructuralQrCanvas,
@@ -24,15 +35,15 @@ import {
   requestExternalAiArtwork,
   runMultiPassValidation,
   saveProjectRecord,
-} from './qrValidatorAi.js?v=157';
+} from './qrValidatorAi.js?v=158';
 
-const DEFAULT_DOODLE_NOTE = 'Hi!\nsac-norad.net';
+const DEFAULT_DOODLE_NOTE = 'hi! visit sac-norad.net';
 
 const DOODLE_NOTE_PRESETS = [
-  { id: 'website', label: 'Website', text: 'Hi!\nsac-norad.net', vibe: 'stickers' },
-  { id: 'epic', label: 'Full Note', text: 'Hi!\ncheck out my\nsac-norad.net', vibe: 'stickers' },
-  { id: 'wifi', label: 'Wi-Fi', text: 'Welcome!\nGuest Wi-Fi', vibe: 'clean' },
-  { id: 'gift', label: 'Mascot', text: 'Hi!\nsac-norad.net', vibe: 'mascot' },
+  { id: 'website', label: 'Website', text: 'hi! visit sac-norad.net' },
+  { id: 'greeting', label: 'Hi!', text: 'Hi!' },
+  { id: 'wifi', label: 'Wi-Fi', text: 'welcome! free wifi' },
+  { id: 'blank', label: 'Art Only', text: '' },
 ];
 
 const CANVAS_RES = 1024;
@@ -298,22 +309,28 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
         </div>
       </div>
 
-      <!-- Contextual Panel: Text Doodle -->
+      <!-- Contextual Panel: Doodle QR & Doodle Icons (Arman Khan MIT Engine) -->
       <div id="qra-doodle-note-box" class="qra-sec qra-note-box">
         <div class="qra-slider-head">
-          <label class="field-label" for="qra-note-text" style="margin:0;">Handwritten Note</label>
-          <button type="button" id="qra-replay-doodle" class="btn btn-ghost btn-sm qra-shuffle-btn" title="Replay pen animation">▶ Replay</button>
+          <label class="field-label" for="qra-note-text" style="margin:0;">Message on Code</label>
+          <button type="button" id="qra-replay-doodle" class="btn btn-ghost btn-sm qra-shuffle-btn" title="Watch the pen draw your QR code">▶ Replay</button>
         </div>
-        <div class="qra-chip-grid" role="group" aria-label="Doodle vibe">
-          <button type="button" class="qra-chip qra-chip-xs active" data-qra-vibe="stickers">✨ Cute Stickers</button>
-          <button type="button" class="qra-chip qra-chip-xs" data-qra-vibe="clean">✍ Clean Note</button>
-          <button type="button" class="qra-chip qra-chip-xs" data-qra-vibe="mascot">🐾 Mascot Art</button>
+        <input id="qra-note-text" class="input" type="text" value="${DEFAULT_DOODLE_NOTE}" placeholder="hi! visit sac-norad.net (or leave blank)" />
+        <div class="qra-doodle-ink-row" role="group" aria-label="Doodle ink colorway">
+          ${DOODLE_INKS.map(
+            (ink, i) =>
+              `<button type="button" class="qra-ink-swatch${i === 0 ? ' active' : ''}" data-qra-dink="${ink.hex}" title="${ink.label}" aria-label="${ink.label}"><span class="qra-ink-ring" style="background:${ink.hex};box-shadow:inset 0 0 0 3px ${ink.fill};"></span></button>`,
+          ).join('')}
         </div>
-        <textarea id="qra-note-text" class="input qra-note-textarea" rows="2" placeholder="Hi!&#10;sac-norad.net (or clear to draw solo)">${DEFAULT_DOODLE_NOTE}</textarea>
-        <button type="button" id="qra-shuffle-doodle" class="btn btn-primary btn-sm" style="width:100%;">🎲 Auto-Doodle (New Random)</button>
+        <div class="qra-doodle-cta-row">
+          <button type="button" id="qra-doodle-back" class="btn btn-secondary btn-sm" title="Previous generated layout" disabled>←</button>
+          <button type="button" id="qra-shuffle-doodle" class="btn btn-primary btn-sm" style="flex:1;">🎲 Shuffle</button>
+          <button type="button" id="qra-doodle-mp4" class="btn btn-secondary btn-sm" title="Save 1200px MP4 video of your QR code drawing itself">🎬 MP4</button>
+        </div>
         <div class="qra-note-presets">
           ${DOODLE_NOTE_PRESETS.map((p) => `<button type="button" class="qra-chip qra-chip-xs" data-qra-note-preset="${p.id}">${p.label}</button>`).join('')}
         </div>
+        <div class="qra-credit-line">Engine: <a href="https://github.com/iarmankhan/doodle-qr" target="_blank" rel="noopener noreferrer">Doodle QR by Arman Khan (MIT)</a></div>
       </div>
 
       <!-- Contextual Panel: Trace & Doodle -->
@@ -618,6 +635,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
           </div>
 
           <button type="button" id="qra-dl-primary" class="btn btn-primary" style="width:100%;margin-top:8px;">⬇ Download Artwork</button>
+          <button type="button" id="qra-dl-video" class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px;">🎬 Export Pen-Draw Video (MP4)</button>
           <div class="qra-export-row2" style="margin-top:6px;">
             <button type="button" id="qra-dl-png" class="btn btn-secondary btn-sm" style="flex:1;">Quick PNG</button>
             <button type="button" id="qra-dl-svg" class="btn btn-secondary btn-sm" style="flex:1;">Quick SVG</button>
@@ -688,6 +706,8 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   const doodleNoteBox = $('#qra-doodle-note-box');
   const noteTextarea = $('#qra-note-text');
   const shuffleDoodleBtn = $('#qra-shuffle-doodle');
+  const doodleBackBtn = $('#qra-doodle-back');
+  const doodleMp4Btn = $('#qra-doodle-mp4');
   const replayDoodleBtn = $('#qra-replay-doodle');
   const traceBox = $('#qra-trace-box');
   const traceProgressEl = $('#qra-trace-progress');
@@ -753,6 +773,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   const expFmtSel = $('#qra-exp-fmt');
   const expResSel = $('#qra-exp-res');
   const dlPrimaryBtn = $('#qra-dl-primary');
+  const dlVideoBtn = $('#qra-dl-video');
   const dlPngBtn = $('#qra-dl-png');
   const dlSvgBtn = $('#qra-dl-svg');
   const copyImgBtn = $('#qra-copy-img');
@@ -797,7 +818,11 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     template: 'none',
     doodleNote: DEFAULT_DOODLE_NOTE,
     doodleVibe: 'stickers',
+    doodleInk: '#000000',
     doodleSeed: 1,
+    doodleArt: null, // Active Arman Khan MIT doodle-qr art object
+    doodleHistory: [], // Back history stack of generated doodle/icons pages
+    doodleSearching: false,
     traceMask: -1,
     traceGhostText: '',
     traceGhostImg: null,
@@ -1164,8 +1189,31 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
 
   let animRaf = 0;
   let typingAnimTimer = 0;
+  let doodleSearchSeq = 0;
+  let doodleAnimRun = 0;
+  let doodleDebounceTimer = 0;
+  let videoExportBusy = false;
+
+  const isArmanDoodleStyle = () => state.style === 'doodle' || state.style === 'icons';
+
+  function buildArmanQrInfo(art, payload) {
+    const size = art.size;
+    const version = Math.max(1, Math.round((size - 17) / 4));
+    return {
+      version,
+      size,
+      matrix: art.matrix,
+      ecLevel: art.style === 'icons' ? 'M' : 'L',
+      maskId: 'Auto',
+      encodedText: payload,
+      controlledBits: 'qart',
+      quiet: art.quiet ?? DOODLE_QUIET,
+      mode: art.style === 'icons' ? 'icons' : 'doodle',
+    };
+  }
 
   function stopSelfDoodleAnim() {
+    doodleAnimRun++;
     if (animRaf) {
       cancelAnimationFrame(animRaf);
       animRaf = 0;
@@ -1181,7 +1229,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     if (!qrInfo) return;
     const isTrace = state.style === 'trace';
     const { size } = qrInfo;
-    const quiet = state.quiet;
+    const quiet = qrInfo.quiet ?? state.quiet;
     const cell = CANVAS_RES / (size + quiet * 2);
     const pal = getActivePalette();
 
@@ -1234,7 +1282,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       drawGhostLightboxStencil(ctx, state.traceGhostText, size, CANVAS_RES, quiet);
     }
 
-    if (state.showGuides) {
+    if (state.showGuides && qrInfo.roles && insp?.sampled) {
       drawRebaneTargetOverlay(ctx, qrInfo, insp, {
         canvasRes: CANVAS_RES,
         quiet,
@@ -1375,7 +1423,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     return { qrInfo, insp, vectorSvg };
   }
 
-  function renderQrArt({ skipScan = false, animate = false, fullValidation = false } = {}) {
+  function renderSyncFallback({ skipScan = false, animate = false, fullValidation = false } = {}) {
     stopSelfDoodleAnim();
     const { qrInfo, insp, vectorSvg } = renderToTarget(ectx, { transparentBg: false });
     state.qrInfo = qrInfo;
@@ -1412,12 +1460,162 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     }
 
     const freeInfo = state.morphQart ? ` · ${qrInfo.controlledBits} qart` : '';
-    const stInfo = state.style === 'doodle' && insp?.stickerCount ? ` · ${insp.stickerCount} stickers` : '';
+    const stInfo = isArmanDoodleStyle() && insp?.stickerCount ? ` · Long-payload fallback` : '';
     const modeTag = qrInfo.mode === 'hybrid' ? ' · Hybrid' : '';
     metaInfoEl.textContent = `V${qrInfo.version} (${qrInfo.size}×${qrInfo.size}) · EC ${qrInfo.ecLevel} · Mask ${qrInfo.maskId}${freeInfo}${stInfo}${modeTag} · ECC ${insp.eccHealthPct}%`;
     versionVal.textContent = `V${qrInfo.version} (${qrInfo.size}×${qrInfo.size})`;
 
     if (!skipScan) scheduleValidation(fullValidation);
+  }
+
+  /** Render Arman Khan's MIT Doodle QR / Doodle Icons art object onto canvas (instant re-ink & compositing). */
+  async function renderCurrentDoodleArt({ animate = false, fullValidation = true, skipScan = false } = {}) {
+    const art = state.doodleArt;
+    if (!art) return;
+    const seq = doodleSearchSeq;
+    stopSelfDoodleAnim();
+
+    const payload = getActivePayload();
+    const svg = renderDoodleArtSvg(art, state.doodleInk, state.bg);
+    const raster = await rasterizeDoodleSvg(svg, CANVAS_RES);
+    if (seq !== doodleSearchSeq || !isArmanDoodleStyle()) return;
+
+    ectx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
+    ectx.drawImage(raster, 0, 0, CANVAS_RES, CANVAS_RES);
+
+    const hasUserDraw =
+      state.showDrawLayer &&
+      dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES).data.some((v, idx) => idx % 4 === 3 && v > 20);
+    if (hasUserDraw) {
+      ectx.drawImage(doodleCanvas, 0, 0);
+    }
+
+    const qrInfo = buildArmanQrInfo(art, payload);
+    if (state.logoImg) {
+      drawCenterLogo(ectx, qrInfo, qrInfo.quiet, state.bg);
+    }
+
+    state.qrInfo = qrInfo;
+    state.lastInspection = { eccHealthPct: 100, clashes: [], sampled: art.matrix };
+    state.lastAnimPlan = null;
+    state.lastVectorSvg = !hasUserDraw && !state.logoImg ? svg : null;
+
+    const styleLbl = art.style === 'icons' ? 'Doodle Icons (MIT)' : 'Doodle QR (MIT)';
+    metaInfoEl.textContent = `V${qrInfo.version} (${qrInfo.size}×${qrInfo.size}) · EC ${qrInfo.ecLevel} · ${styleLbl}`;
+    versionVal.textContent = `V${qrInfo.version} (${qrInfo.size}×${qrInfo.size})`;
+    if (doodleBackBtn) doodleBackBtn.disabled = state.doodleHistory.length === 0;
+
+    if (!skipScan) scheduleValidation(fullValidation);
+
+    if (animate && !state.compareMode && !state.showOrigOverlay) {
+      const myAnim = ++doodleAnimRun;
+      await playDoodleReveal(art, exportCanvas, canvas, 2.2, () => doodleAnimRun === myAnim, state.bg);
+      if (doodleAnimRun === myAnim && isArmanDoodleStyle()) blitFinalDisplay(qrInfo, state.lastInspection);
+    } else {
+      blitFinalDisplay(qrInfo, state.lastInspection);
+    }
+  }
+
+  /** Search for the cleanest scannable Arman Khan Doodle QR or Doodle Icons layout across parallel Web Workers. */
+  async function runDoodleSearch({ pushHistory = true, animate = false } = {}) {
+    const look = state.style === 'icons' ? 'icons' : 'doodle';
+    const payload = getActivePayload();
+    const note = state.doodleNote || '';
+
+    // Graceful fallback if payload exceeds V5 (doodle) or V11 (icons)
+    if (!doodleSupportsPayload(payload, note, look)) {
+      if (note && doodleSupportsPayload(payload, '', look)) {
+        // Message was too long for remaining QR room — still search art-only if payload fits
+      } else {
+        doodleSearchSeq++;
+        state.doodleArt = null;
+        state.doodleSearching = false;
+        renderSyncFallback({ animate, fullValidation: true });
+        return;
+      }
+    }
+
+    const effectiveNote = doodleSupportsPayload(payload, note, look) ? note : '';
+    const seq = ++doodleSearchSeq;
+    state.doodleSearching = true;
+    if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = true;
+    scanBadge.classList.remove('is-ok', 'is-warn', 'is-fail');
+    scanBadge.classList.add('is-checking');
+    scanText.textContent = look === 'icons' ? 'Arranging Doodle Icons layout…' : 'Sketching hand-drawn QR layout…';
+
+    try {
+      const pages = await searchDoodlePages({
+        text: payload,
+        message: effectiveNote,
+        look,
+        ms: look === 'icons' ? 950 : 900,
+        rush: 240,
+      });
+      if (!pages || !pages.length || seq !== doodleSearchSeq || !isArmanDoodleStyle()) {
+        if (seq === doodleSearchSeq && (!pages || !pages.length)) {
+          state.doodleSearching = false;
+          if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = false;
+          renderSyncFallback({ animate, fullValidation: true });
+        }
+        return;
+      }
+
+      // Pick the highest-scoring candidate verified scannable by real ZXing + jsQR
+      let chosen = pages[0];
+      for (const cand of pages.slice(0, 6)) {
+        if (seq !== doodleSearchSeq || !isArmanDoodleStyle()) return;
+        const candSvg = renderDoodleArtSvg(cand, state.doodleInk, state.bg);
+        const candCanvas = await rasterizeDoodleSvg(candSvg, 512);
+        const check = await runMultiPassValidation(candCanvas, payload, buildArmanQrInfo(cand, payload), { fullSuite: false });
+        if (check.checks.full.ok && check.checks.reduced.ok) {
+          chosen = cand;
+          break;
+        }
+      }
+      if (seq !== doodleSearchSeq || !isArmanDoodleStyle()) return;
+
+      if (pushHistory && state.doodleArt) {
+        state.doodleHistory.push({
+          art: state.doodleArt,
+          style: state.doodleArt.style === 'icons' ? 'icons' : 'doodle',
+        });
+        if (state.doodleHistory.length > 15) state.doodleHistory.shift();
+      }
+
+      state.doodleArt = chosen;
+      state.doodleSearching = false;
+      if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = false;
+      await renderCurrentDoodleArt({ animate, fullValidation: true });
+    } catch {
+      if (seq === doodleSearchSeq) {
+        state.doodleSearching = false;
+        if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = false;
+        renderSyncFallback({ animate, fullValidation: true });
+      }
+    }
+  }
+
+  function renderQrArt({ skipScan = false, animate = false, fullValidation = false, recolorOnly = false, debounceMs = 0, pushHistory = false } = {}) {
+    clearTimeout(doodleDebounceTimer);
+    if (isArmanDoodleStyle()) {
+      if (recolorOnly && state.doodleArt && (state.doodleArt.style === 'icons') === (state.style === 'icons')) {
+        renderCurrentDoodleArt({ animate, fullValidation, skipScan });
+        return;
+      }
+      if (debounceMs > 0) {
+        hurryDoodleSearch();
+        doodleDebounceTimer = setTimeout(() => runDoodleSearch({ pushHistory, animate }), debounceMs);
+      } else {
+        runDoodleSearch({ pushHistory, animate });
+      }
+      return;
+    }
+
+    // Leaving Arman style cancels any in-flight worker search
+    doodleSearchSeq++;
+    state.doodleSearching = false;
+    if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = false;
+    renderSyncFallback({ skipScan, animate, fullValidation });
   }
 
   let valTimer = 0;
@@ -1482,8 +1680,8 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     const res = await runMultiPassValidation(exportCanvas, payload, state.qrInfo, { fullSuite });
     if (seq !== valSeq) return;
 
-    // Closed-loop auto-adjust if external/artistic render failed scan & autoGuard is ON
-    const allowHeal = state.style !== 'trace' ? state.autoGuard || state.healLevel > 0 : state.healLevel > 0;
+    // Closed-loop auto-adjust if procedural/artistic render failed scan & autoGuard is ON
+    const allowHeal = !isArmanDoodleStyle() && (state.style !== 'trace' ? state.autoGuard || state.healLevel > 0 : state.healLevel > 0);
     if (res.status !== 'valid' && allowHeal && state.healLevel < 2) {
       state.healLevel++;
       renderQrArt({ skipScan: true });
@@ -1579,7 +1777,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
 
     if (['pen', 'brush', 'white', 'erase'].includes(state.tool)) {
       drawFreehandSegment(startPt, null, [startPt[0] + 0.1, startPt[1] + 0.1], ev.pressure);
-      renderQrArt({ skipScan: true });
+      renderQrArt({ skipScan: true, recolorOnly: true });
     }
   });
 
@@ -1603,7 +1801,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       drawFreehandSegment(midPt, lastPt, nextMid, ev.pressure);
       lastPt = nextPt;
       midPt = nextMid;
-      renderQrArt({ skipScan: true });
+      renderQrArt({ skipScan: true, recolorOnly: true });
     }
   });
 
@@ -1624,7 +1822,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     startPt = null;
     lastPt = null;
     midPt = null;
-    renderQrArt({ skipScan: false, fullValidation: true });
+    renderQrArt({ skipScan: false, fullValidation: true, recolorOnly: true });
   };
   canvas.addEventListener('pointerup', finishPointer);
   canvas.addEventListener('pointercancel', finishPointer);
@@ -1788,6 +1986,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       quiet: state.quiet,
       minVersion: state.minVersion,
       doodleNote: state.doodleNote,
+      doodleInk: state.doodleInk,
       doodleVibe: state.doodleVibe,
       doodleSeed: state.doodleSeed,
       aiPrompt: state.aiPrompt,
@@ -1819,7 +2018,10 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       state.doodleNote = cfg.doodleNote;
       noteTextarea.value = cfg.doodleNote;
     }
+    if (cfg.doodleInk) state.doodleInk = cfg.doodleInk;
+    else if (cfg.fg) state.doodleInk = cfg.fg;
     if (cfg.doodleVibe) state.doodleVibe = cfg.doodleVibe;
+    state.doodleArt = null;
     state.doodleSeed = Number(cfg.doodleSeed) || 1;
     if (cfg.aiPrompt) {
       state.aiPrompt = cfg.aiPrompt;
@@ -1847,7 +2049,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     syncContentTypeUi();
     syncStyleSelectionUi();
     $$('[data-qra-pal]').forEach((b) => b.classList.toggle('active', b.dataset.qraPal === state.palette));
-    $$('[data-qra-vibe]').forEach((b) => b.classList.toggle('active', b.dataset.qraVibe === state.doodleVibe));
+    $$('[data-qra-dink]').forEach((b) => b.classList.toggle('active', b.dataset.qraDink.toLowerCase() === state.doodleInk.toLowerCase()));
 
     dctx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
     if (drawingDataUrl) {
@@ -1968,7 +2170,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   }
 
   // --- High-Res / Multi-Format Export ---
-  function exportArtwork(fmt, resPx) {
+  async function exportArtwork(fmt, resPx) {
     const safeName = (state.projectName || 'sac-norad-qr-art').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sac-norad-qr-art';
     if (fmt === 'svg') {
       if (state.lastVectorSvg) {
@@ -1984,16 +2186,6 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       return;
     }
 
-    const src = document.createElement('canvas');
-    src.width = CANVAS_RES;
-    src.height = CANVAS_RES;
-    const sg = src.getContext('2d', { willReadFrequently: true });
-    if (fmt === 'png-trans') {
-      renderToTarget(sg, { transparentBg: true });
-    } else {
-      sg.drawImage(exportCanvas, 0, 0);
-    }
-
     const out = document.createElement('canvas');
     out.width = resPx;
     out.height = resPx;
@@ -2004,7 +2196,32 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     }
     og.imageSmoothingEnabled = true;
     og.imageSmoothingQuality = 'high';
-    og.drawImage(src, 0, 0, resPx, resPx);
+
+    const hasUserDraw =
+      state.showDrawLayer &&
+      dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES).data.some((v, idx) => idx % 4 === 3 && v > 20);
+
+    if (isArmanDoodleStyle() && state.doodleArt) {
+      const svg = renderDoodleArtSvg(state.doodleArt, state.doodleInk, fmt === 'png-trans' ? 'transparent' : state.bg);
+      const crisp = await rasterizeDoodleSvg(svg, resPx);
+      og.drawImage(crisp, 0, 0, resPx, resPx);
+      if (hasUserDraw) og.drawImage(doodleCanvas, 0, 0, resPx, resPx);
+      if (state.logoImg && state.qrInfo) {
+        const tmp = document.createElement('canvas');
+        tmp.width = CANVAS_RES;
+        tmp.height = CANVAS_RES;
+        drawCenterLogo(tmp.getContext('2d'), state.qrInfo, state.qrInfo.quiet ?? DOODLE_QUIET, state.bg);
+        og.drawImage(tmp, 0, 0, resPx, resPx);
+      }
+    } else if (fmt === 'png-trans') {
+      const src = document.createElement('canvas');
+      src.width = CANVAS_RES;
+      src.height = CANVAS_RES;
+      renderToTarget(src.getContext('2d', { willReadFrequently: true }), { transparentBg: true });
+      og.drawImage(src, 0, 0, resPx, resPx);
+    } else {
+      og.drawImage(exportCanvas, 0, 0, resPx, resPx);
+    }
 
     const mime = fmt === 'jpeg' ? 'image/jpeg' : 'image/png';
     const ext = fmt === 'jpeg' ? 'jpg' : 'png';
@@ -2020,6 +2237,39 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     );
   }
 
+  async function handleExportDoodleVideo(triggerBtn) {
+    if (!isArmanDoodleStyle() || !state.doodleArt) {
+      showToast('Switch to Text Doodle or Doodle Icons to export a pen-draw video');
+      return;
+    }
+    if (videoExportBusy) return;
+    videoExportBusy = true;
+    const origText = triggerBtn?.textContent || '';
+    if (doodleMp4Btn) doodleMp4Btn.disabled = true;
+    if (dlVideoBtn) dlVideoBtn.disabled = true;
+    try {
+      const safeName = (state.projectName || 'sac-norad-doodle-qr').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sac-norad-doodle-qr';
+      const res = await exportDoodleVideo(state.doodleArt, exportCanvas, {
+        bg: state.bg,
+        onProgress: (p) => {
+          if (triggerBtn) triggerBtn.textContent = `Rendering ${Math.min(99, Math.round(p * 100))}%`;
+        },
+      });
+      if (res?.blob) {
+        downloadBlob(res.blob, `${safeName}.${res.ext}`);
+        trackEvent('export_qr_art', { format: res.ext, style: state.style });
+        showToast(`Saved 1200×1200 pen-draw video (${safeName}.${res.ext})!`);
+      }
+    } catch (err) {
+      showToast(`Video export unavailable: ${err?.message || 'Unsupported browser'}`);
+    } finally {
+      videoExportBusy = false;
+      if (triggerBtn) triggerBtn.textContent = origText;
+      if (doodleMp4Btn) doodleMp4Btn.disabled = false;
+      if (dlVideoBtn) dlVideoBtn.disabled = false;
+    }
+  }
+
   // --- UI Sync Helpers ---
   function syncContentTypeUi() {
     $$('[data-qra-ctype]').forEach((b) => b.classList.toggle('active', b.dataset.qraCtype === state.contentType));
@@ -2031,7 +2281,9 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
 
   function syncStyleSelectionUi() {
     $$('[data-qra-style]').forEach((b) => b.classList.toggle('active', b.dataset.qraStyle === state.style));
-    doodleNoteBox.classList.toggle('hidden', state.style !== 'doodle');
+    const arman = isArmanDoodleStyle();
+    doodleNoteBox.classList.toggle('hidden', !arman);
+    if (dlVideoBtn) dlVideoBtn.classList.toggle('hidden', !arman);
     traceBox.classList.toggle('hidden', state.style !== 'trace');
     starterField.classList.toggle('hidden', state.style !== 'splatter' && state.style !== 'pixel');
   }
@@ -2055,11 +2307,11 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   [urlInput, textValInput, emailToInput, emailSubInput, wifiSsidInput, wifiPassInput, wifiSecSel].forEach((el) => {
     el.addEventListener('input', () => {
       state.healLevel = 0;
-      renderQrArt();
+      renderQrArt({ debounceMs: isArmanDoodleStyle() ? 340 : 0 });
     });
     el.addEventListener('change', () => {
       state.healLevel = 0;
-      renderQrArt();
+      renderQrArt({ debounceMs: isArmanDoodleStyle() ? 180 : 0 });
     });
   });
 
@@ -2072,7 +2324,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       im.onload = () => {
         state.logoImg = im;
         logoClearBtn.classList.remove('hidden');
-        renderQrArt({ fullValidation: true });
+        renderQrArt({ fullValidation: true, recolorOnly: true });
         showToast('Added center logo with safe quiet backing (EC-H)');
       };
       im.src = reader.result;
@@ -2084,7 +2336,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   logoClearBtn.addEventListener('click', () => {
     state.logoImg = null;
     logoClearBtn.classList.add('hidden');
-    renderQrArt({ fullValidation: true });
+    renderQrArt({ fullValidation: true, recolorOnly: true });
   });
 
   $$('[data-qra-style]').forEach((btn) => {
@@ -2093,6 +2345,9 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       const prev = state.style;
       state.style = next;
       state.healLevel = 0;
+      if (next !== prev && (next === 'doodle' || next === 'icons')) {
+        state.doodleArt = null;
+      }
       syncStyleSelectionUi();
 
       if (next === 'trace' && prev !== 'trace') {
@@ -2103,7 +2358,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
         state.brushSize = 0.9;
         brushSizeIn.value = '0.9';
         brushSizeVal.textContent = '0.9';
-      } else if (next === 'doodle' && prev !== 'doodle') {
+      } else if ((next === 'doodle' || next === 'icons') && prev !== next) {
         if (prev === 'trace') {
           state.showGuides = false;
           showGuidesCb.checked = false;
@@ -2119,52 +2374,79 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
         }
       }
 
-      if (next === 'botanical' && state.fg === '#141416') {
+      if (next === 'botanical' && (state.fg === '#141416' || state.fg === '#000000')) {
         state.fg = '#1a3a2a';
         fgColIn.value = state.fg;
-      } else if (next === 'doodle' && state.fg === '#1a3a2a') {
-        state.fg = '#141416';
+      } else if ((next === 'doodle' || next === 'icons') && state.fg === '#1a3a2a') {
+        state.fg = state.doodleInk || '#000000';
         fgColIn.value = state.fg;
       }
 
-      renderQrArt({ animate: next === 'doodle' && prev !== 'doodle', fullValidation: true });
+      renderQrArt({ animate: (next === 'doodle' || next === 'icons') && prev !== next, fullValidation: true });
     });
   });
 
   varShuffleBtn.addEventListener('click', () => {
     state.doodleSeed++;
     state.healLevel = 0;
-    renderQrArt({ animate: state.style === 'doodle', fullValidation: true });
+    renderQrArt({ animate: isArmanDoodleStyle(), fullValidation: true, pushHistory: true });
   });
 
-  $$('[data-qra-vibe]').forEach((btn) => {
+  $$('[data-qra-dink]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.doodleVibe = btn.dataset.qraVibe;
-      state.healLevel = 0;
-      $$('[data-qra-vibe]').forEach((b) => b.classList.toggle('active', b === btn));
-      renderQrArt({ animate: true, fullValidation: true });
+      const hex = btn.dataset.qraDink;
+      state.doodleInk = hex;
+      state.fg = hex;
+      state.palette = 'mono';
+      fgColIn.value = hex;
+      $$('[data-qra-dink]').forEach((b) => b.classList.toggle('active', b === btn));
+      $$('[data-qra-pal]').forEach((b) => b.classList.toggle('active', b.dataset.qraPal === 'mono'));
+      renderQrArt({ recolorOnly: true, fullValidation: true });
     });
   });
 
   noteTextarea.addEventListener('input', () => {
     state.doodleNote = noteTextarea.value;
     state.healLevel = 0;
-    renderQrArt();
-    clearTimeout(typingAnimTimer);
-    typingAnimTimer = setTimeout(() => {
-      if (state.style === 'doodle' && state.lastAnimPlan) playSelfDoodleAnim(1150);
-    }, 550);
+    renderQrArt({ debounceMs: 320, pushHistory: true });
   });
 
   shuffleDoodleBtn.addEventListener('click', () => {
     state.doodleSeed++;
     state.healLevel = 0;
-    renderQrArt({ animate: true, fullValidation: true });
+    renderQrArt({ animate: true, fullValidation: true, pushHistory: true });
   });
 
+  if (doodleBackBtn) {
+    doodleBackBtn.addEventListener('click', () => {
+      if (!state.doodleHistory.length) return;
+      const prev = state.doodleHistory.pop();
+      if (!prev?.art) return;
+      if (prev.style && prev.style !== state.style) {
+        state.style = prev.style;
+        syncStyleSelectionUi();
+      }
+      state.doodleArt = prev.art;
+      doodleBackBtn.disabled = state.doodleHistory.length === 0;
+      renderCurrentDoodleArt({ animate: true, fullValidation: true });
+    });
+  }
+
+  if (doodleMp4Btn) {
+    doodleMp4Btn.addEventListener('click', () => handleExportDoodleVideo(doodleMp4Btn));
+  }
+  if (dlVideoBtn) {
+    dlVideoBtn.addEventListener('click', () => handleExportDoodleVideo(dlVideoBtn));
+  }
+
   replayDoodleBtn.addEventListener('click', () => {
-    if (state.lastAnimPlan) playSelfDoodleAnim(1450);
-    else renderQrArt({ animate: true });
+    if (isArmanDoodleStyle() && state.doodleArt) {
+      renderCurrentDoodleArt({ animate: true, fullValidation: false, skipScan: true });
+    } else if (state.lastAnimPlan) {
+      playSelfDoodleAnim(1450);
+    } else {
+      renderQrArt({ animate: true });
+    }
   });
 
   $$('[data-qra-note-preset]').forEach((btn) => {
@@ -2173,10 +2455,8 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       if (!p) return;
       state.doodleNote = p.text;
       noteTextarea.value = p.text;
-      state.doodleVibe = p.vibe;
-      $$('[data-qra-vibe]').forEach((b) => b.classList.toggle('active', b.dataset.qraVibe === p.vibe));
       state.healLevel = 0;
-      renderQrArt({ animate: true, fullValidation: true });
+      renderQrArt({ animate: true, fullValidation: true, pushHistory: true });
     });
   });
 
@@ -2289,14 +2569,16 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
 
   fgColIn.addEventListener('input', () => {
     state.fg = fgColIn.value;
+    state.doodleInk = fgColIn.value;
     state.palette = 'mono';
     $$('[data-qra-pal]').forEach((b) => b.classList.toggle('active', b.dataset.qraPal === 'mono'));
-    renderQrArt();
+    $$('[data-qra-dink]').forEach((b) => b.classList.toggle('active', b.dataset.qraDink.toLowerCase() === state.doodleInk.toLowerCase()));
+    renderQrArt({ recolorOnly: true });
   });
 
   bgColIn.addEventListener('input', () => {
     state.bg = bgColIn.value;
-    renderQrArt();
+    renderQrArt({ recolorOnly: true });
   });
 
   $$('[data-qra-pal]').forEach((btn) => {
@@ -2305,12 +2587,14 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       const p = PALETTES[state.palette];
       if (p) {
         state.fg = p.ink;
+        state.doodleInk = p.ink;
         state.bg = p.bg;
         fgColIn.value = p.ink;
         bgColIn.value = p.bg;
       }
       $$('[data-qra-pal]').forEach((b) => b.classList.toggle('active', b === btn));
-      renderQrArt();
+      $$('[data-qra-dink]').forEach((b) => b.classList.toggle('active', b.dataset.qraDink.toLowerCase() === state.doodleInk.toLowerCase()));
+      renderQrArt({ recolorOnly: true });
     });
   });
 
@@ -2347,7 +2631,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   });
   layerDrawCb.addEventListener('change', () => {
     state.showDrawLayer = layerDrawCb.checked;
-    renderQrArt();
+    renderQrArt({ recolorOnly: true });
   });
   showGuidesCb.addEventListener('change', () => {
     state.showGuides = showGuidesCb.checked;
@@ -2426,7 +2710,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     redoStack.push(dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES));
     dctx.putImageData(undoStack.pop(), 0, 0);
     syncHistoryButtons();
-    renderQrArt({ fullValidation: true });
+    renderQrArt({ fullValidation: true, recolorOnly: true });
   });
 
   redoBtn.addEventListener('click', () => {
@@ -2434,7 +2718,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     undoStack.push(dctx.getImageData(0, 0, CANVAS_RES, CANVAS_RES));
     dctx.putImageData(redoStack.pop(), 0, 0);
     syncHistoryButtons();
-    renderQrArt({ fullValidation: true });
+    renderQrArt({ fullValidation: true, recolorOnly: true });
   });
 
   clearBtn.addEventListener('click', () => {
@@ -2445,10 +2729,16 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     state.healLevel = 0;
     state.traceAutoFilled = false;
     dctx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
-    renderQrArt({ fullValidation: true });
+    renderQrArt({ fullValidation: true, recolorOnly: true });
   });
 
   healBtn.addEventListener('click', () => {
+    if (isArmanDoodleStyle()) {
+      dctx.clearRect(0, 0, CANVAS_RES, CANVAS_RES);
+      renderQrArt({ fullValidation: true, pushHistory: true });
+      showToast('Generated a fresh verified Doodle QR layout!');
+      return;
+    }
     state.healLevel = 1;
     state.autoGuard = true;
     guardCb.checked = true;
@@ -2596,6 +2886,10 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     },
     getScanStatus: () => ({
       ok: state.lastScanOk,
+      style: state.style,
+      doodleSearching: state.doodleSearching,
+      hasDoodleArt: Boolean(state.doodleArt),
+      doodleHistoryCount: state.doodleHistory.length,
       decoded: state.lastDecoded,
       eccHealthPct: state.lastInspection?.eccHealthPct ?? 0,
       version: state.qrInfo?.version ?? 0,
