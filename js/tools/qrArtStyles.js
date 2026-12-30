@@ -3,7 +3,7 @@
 // Watercolor, Abstract, Pixel Art, Organic Paint Splatter, and Prompt-Driven Procedural AI Art.
 // Every style strictly preserves Finder, Alignment, Timing, Format & Quiet Zone contrast for real phone cameras!
 
-import { ROLE } from './qrArtEngine.js?v=158';
+import { ROLE } from './qrArtEngine.js?v=159';
 
 function hash(a, b, seed = 1) {
   let n = Math.imul(a * 374761393 + b * 668265263 + seed * 1442695041, 1274126177);
@@ -42,7 +42,7 @@ export const ART_STYLE_META = [
   { id: 'watercolor', label: 'Watercolor', badge: '🎨', group: 'art', desc: 'Layered translucent pigment washes & organic blooms' },
   { id: 'abstract', label: 'Abstract', badge: '🌀', group: 'art', desc: 'Flowing organic metaballs, ribbons & soft gradients' },
   { id: 'splatter', label: 'Organic Ink', badge: '💧', group: 'art', desc: 'Hand-inked organic paint splatters & playful blobs' },
-  { id: 'ai_art', label: 'Custom AI Style', badge: '✦', group: 'ai', desc: 'Prompt-driven illustration or ComfyUI / ControlNet API' },
+  { id: 'ai_art', label: 'Custom AI', badge: '✦', group: 'ai', desc: 'Prompt-driven illustration or ComfyUI / ControlNet API' },
 ];
 
 export const AI_PROMPT_PRESETS = [

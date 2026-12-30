@@ -45,6 +45,10 @@ export const DOODLE_INKS = [
   { id: 'violet', label: 'Violet Ink', hex: '#5a2391', fill: '#ffc9dc' },
 ];
 
+export const DOODLE_FIRST_MS = { doodle: 4200, icons: 2200 };
+export const DOODLE_NEXT_MS = { doodle: 8500, icons: 4800 };
+export const DOODLE_RUSH_MS = { doodle: 2600, icons: 1400 };
+
 export { ICON_FILLS, QUIET, writable as writableDoodleMessage };
 
 /** Check whether text fits in the requested look ('doodle' | 'icons'). */
@@ -71,7 +75,7 @@ function hireCrew() {
         new Blob([ENGINE_CJS_SOURCE + "\nrequire('worker.js');"], { type: 'text/javascript' }),
       );
     }
-    const count = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+    const count = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
     return Array.from({ length: count }, () => new Worker(workerBlobUrl));
   } catch {
     return [];
@@ -83,6 +87,15 @@ export function hurryDoodleSearch() {
   if (crew) {
     crew.forEach((w) => {
       try { w.postMessage({ id: errand }); } catch {}
+    });
+  }
+}
+
+export function cancelDoodleSearch() {
+  errand++;
+  if (crew) {
+    crew.forEach((w) => {
+      try { w.postMessage({ id: errand, job: { text: '', message: '', look: 'doodle', ms: 0, rush: 0 } }); } catch {}
     });
   }
 }

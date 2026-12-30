@@ -12841,7 +12841,7 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 }
 
 .qra-proj-input {
-  width: 128px;
+  width: 118px;
   height: 30px;
   padding: 0 8px;
   border-radius: 8px;
@@ -12860,15 +12860,24 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
   outline: none;
 }
 
+.qra-topbar-right .btn {
+  white-space: nowrap;
+}
+
 .qra-topbar-right .btn.active {
   background: var(--accent-soft);
   color: var(--accent);
 }
 
+.qra-topbar-center .qra-scan-badge,
+.qra-topbar-center .qra-heal-btn {
+  white-space: nowrap;
+}
+
 .qra-grid-3pane {
   display: grid;
-  grid-template-columns: 296px minmax(0, 1fr) 312px;
-  min-height: 700px;
+  grid-template-columns: 292px minmax(0, 1fr) 308px;
+  min-height: 620px;
   align-items: stretch;
 }
 
@@ -12881,10 +12890,10 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 .qra-pane {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px;
+  gap: 13px;
+  padding: 13px;
   overflow-y: auto;
-  max-height: 820px;
+  max-height: min(736px, calc(100vh - 134px));
   background: var(--bg-elevated);
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -12931,6 +12940,11 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 .qra-ctype-pills {
   display: inline-flex;
   gap: 3px;
+  flex-shrink: 0;
+}
+
+.qra-ctype-pills .qra-chip {
+  white-space: nowrap;
 }
 
 .qra-mini-stack {
@@ -12962,13 +12976,13 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 .qra-style-card {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 9px;
+  gap: 6px;
+  padding: 6.5px 8px;
   border-radius: 11px;
   border: 1px solid var(--border-hairline);
   background: var(--bg-subtle);
   color: var(--text-secondary);
-  font-size: 11.8px;
+  font-size: 11.4px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -13114,20 +13128,21 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 .qra-viewport {
   flex: 1;
   width: 100%;
-  min-height: 410px;
+  min-height: 416px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   border-radius: 20px;
+  border: 1px solid var(--border-hairline);
   background-image: radial-gradient(rgba(128, 128, 128, 0.16) 1px, transparent 1px);
   background-size: 18px 18px;
-  padding: 16px;
+  padding: 18px;
 }
 
 .qra-canvas-stage {
   position: relative;
-  width: min(100%, 468px);
+  width: min(100%, 406px);
   aspect-ratio: 1 / 1;
   background: #ffffff;
   border-radius: 22px;
@@ -13136,6 +13151,42 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
   box-shadow: var(--shadow-lg);
   transform-origin: center center;
   transition: transform 0.08s ease-out;
+}
+
+.qra-sketch-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.84);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.qra-sketch-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: qraPulseDot 1s ease-in-out infinite;
+}
+
+@keyframes qraPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.75); }
 }
 
 .qra-compare-bar {
@@ -13204,12 +13255,12 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 
 .qra-draw-toolbar {
   width: 100%;
-  max-width: 660px;
+  max-width: 680px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
+  gap: 6px;
+  padding: 8px 10px;
   border-radius: 16px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
@@ -13221,8 +13272,21 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
+}
+
+.qra-draw-subrow .qra-mini-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.qra-draw-subrow .qra-mini-acts .btn {
+  padding: 3px 7px;
+  font-size: 11.2px;
+  min-height: 0;
+  height: 26px;
 }
 
 .qra-ink-picker {
@@ -13238,13 +13302,13 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 .qra-inline-slider {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 5px;
+  font-size: 11.2px;
   color: var(--text-secondary);
 }
 
 .qra-inline-slider .range {
-  width: 68px;
+  width: 56px;
 }
 
 .qra-decoded-tag {
@@ -13259,7 +13323,8 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
 /* Right Pane Tabs & AI Studio */
 .qra-rtabs button {
   font-size: 11.5px;
-  padding: 6px 6px;
+  padding: 6px 8px;
+  white-space: nowrap;
 }
 
 .qra-rtab-pane {
@@ -13268,12 +13333,18 @@ html[data-surface^="liquid-"][data-theme="dark"] #view-overview .hero::before {
   gap: 12px;
 }
 
+.qra-slider-head strong {
+  color: var(--text-primary);
+  transition: none;
+}
+
 .qra-ai-textarea {
   height: auto;
-  min-height: 92px;
-  padding: 9px 10px;
+  min-height: 104px;
+  max-height: 156px;
+  padding: 9px 11px;
   font-size: 12.2px;
-  line-height: 1.45;
+  line-height: 1.48;
   resize: vertical;
 }
 

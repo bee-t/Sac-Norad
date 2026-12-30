@@ -4,17 +4,21 @@
 // multi-format high-res export (PNG/2048px/Transparent/JPEG/Pure Vector SVG), and local Project Manager.
 
 import { downloadBlob, ensureJsQr, showToast, trackEvent } from '../utils.js';
-import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=158';
+import { ROLE, inspectRenderedQr, solveQartMatrix } from './qrArtEngine.js?v=159';
 import {
   drawGhostLightboxStencil,
   drawRebaneTargetOverlay,
   renderDoodleAnimFrame,
   renderTraceDoodleQr,
   solveAndRenderDoodleQr,
-} from './qrDoodleRenderer.js?v=158';
+} from './qrDoodleRenderer.js?v=159';
 import {
+  DOODLE_FIRST_MS,
   DOODLE_INKS,
+  DOODLE_NEXT_MS,
+  DOODLE_RUSH_MS,
   QUIET as DOODLE_QUIET,
+  cancelDoodleSearch,
   doodleSupportsPayload,
   exportDoodleVideo,
   hurryDoodleSearch,
@@ -22,8 +26,8 @@ import {
   rasterizeDoodleSvg,
   renderDoodleArtSvg,
   searchDoodlePages,
-} from './doodleQrEngine.js?v=158';
-import { AI_PROMPT_PRESETS, ART_STYLE_META, renderArtisticStyle, renderPromptArt } from './qrArtStyles.js?v=158';
+} from './doodleQrEngine.js?v=159';
+import { AI_PROMPT_PRESETS, ART_STYLE_META, renderArtisticStyle, renderPromptArt } from './qrArtStyles.js?v=159';
 import {
   EXAMPLE_PROJECTS,
   buildStructuralQrCanvas,
@@ -35,7 +39,7 @@ import {
   requestExternalAiArtwork,
   runMultiPassValidation,
   saveProjectRecord,
-} from './qrValidatorAi.js?v=158';
+} from './qrValidatorAi.js?v=159';
 
 const DEFAULT_DOODLE_NOTE = 'hi! visit sac-norad.net';
 
@@ -256,7 +260,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     <aside class="qra-pane qra-pane-left" aria-label="QR Customization">
       <div class="qra-sec">
         <div class="qra-sec-head">
-          <span class="field-label" style="margin:0;">QR Content</span>
+          <span class="field-label" style="margin:0;white-space:nowrap;">Content</span>
           <div class="qra-ctype-pills" role="group" aria-label="Content type">
             <button type="button" class="qra-chip qra-chip-xs active" data-qra-ctype="url">URL</button>
             <button type="button" class="qra-chip qra-chip-xs" data-qra-ctype="text">Text</button>
@@ -460,6 +464,10 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       <div class="qra-viewport" id="qra-viewport">
         <div class="qra-canvas-stage" id="qra-canvas-stage">
           <canvas id="qra-canvas" class="qra-canvas" width="${CANVAS_RES}" height="${CANVAS_RES}" aria-label="Interactive Artistic QR Canvas"></canvas>
+          <div id="qra-sketch-overlay" class="qra-sketch-overlay hidden" aria-live="polite">
+            <span class="qra-sketch-dot" aria-hidden="true"></span>
+            <span id="qra-sketch-label">Sketching hand-drawn QR…</span>
+          </div>
           <div id="qra-compare-bar" class="qra-compare-bar hidden">
             <span class="qra-cmp-tag qra-cmp-left">Original QR</span>
             <span class="qra-cmp-tag qra-cmp-right">Artistic QR</span>
@@ -523,7 +531,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     <aside class="qra-pane qra-pane-right" aria-label="AI Studio, Validation & Export">
       <div class="segmented qra-rtabs" role="tablist">
         <button type="button" class="active" data-qra-rtab="ai">✦ AI Art</button>
-        <button type="button" data-qra-rtab="export">✓ Scan &amp; Export</button>
+        <button type="button" data-qra-rtab="export">✓ Export</button>
         <button type="button" data-qra-rtab="projects">📁 Projects</button>
       </div>
 
@@ -680,6 +688,8 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const viewport = $('#qra-viewport');
   const canvasStage = $('#qra-canvas-stage');
+  const sketchOverlay = $('#qra-sketch-overlay');
+  const sketchLabel = $('#qra-sketch-label');
   const scanBadge = $('#qra-scan-badge');
   const scanText = $('#qra-scan-text');
   const healBtn = $('#qra-heal-btn');
@@ -1193,8 +1203,22 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
   let doodleAnimRun = 0;
   let doodleDebounceTimer = 0;
   let videoExportBusy = false;
+  let prebakedNext = null; // { key, live, promise } — silently pre-bakes next Shuffle like Arman's qr.arman.wtf!
 
   const isArmanDoodleStyle = () => state.style === 'doodle' || state.style === 'icons';
+
+  function cancelPrebake() {
+    if (prebakedNext) {
+      prebakedNext.live = false;
+      prebakedNext = null;
+    }
+  }
+
+  function setSketchOverlay(active, label = '') {
+    if (!sketchOverlay) return;
+    sketchOverlay.classList.toggle('hidden', !active);
+    if (label && sketchLabel) sketchLabel.textContent = label;
+  }
 
   function buildArmanQrInfo(art, payload) {
     const size = art.size;
@@ -1516,7 +1540,45 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     }
   }
 
-  /** Search for the cleanest scannable Arman Khan Doodle QR or Doodle Icons layout across parallel Web Workers. */
+  async function pickVerifiedDoodlePage(pages, payload, isCurrent) {
+    if (!pages || !pages.length) return null;
+    let chosen = pages[0];
+    for (const cand of pages.slice(0, 6)) {
+      if (!isCurrent()) return null;
+      const candSvg = renderDoodleArtSvg(cand, state.doodleInk, state.bg);
+      const candCanvas = await rasterizeDoodleSvg(candSvg, 512);
+      const check = await runMultiPassValidation(candCanvas, payload, buildArmanQrInfo(cand, payload), { fullSuite: false });
+      if (check.checks.full.ok && check.checks.reduced.ok) {
+        chosen = cand;
+        break;
+      }
+    }
+    return isCurrent() ? chosen : null;
+  }
+
+  /** Silently pre-bake the next Shuffle in background workers (8.5s annealing) so Shuffle is instant AND cleaner! */
+  function startPrebakeNext(key, payload, effectiveNote, look) {
+    cancelPrebake();
+    const ticket = { key, live: true, promise: null };
+    prebakedNext = ticket;
+    ticket.promise = (async () => {
+      try {
+        const pages = await searchDoodlePages({
+          text: payload,
+          message: effectiveNote,
+          look,
+          ms: DOODLE_NEXT_MS[look] || 8500,
+          rush: DOODLE_RUSH_MS[look] || 2600,
+        });
+        if (!ticket.live || !pages?.length) return null;
+        return await pickVerifiedDoodlePage(pages, payload, () => ticket.live);
+      } catch {
+        return null;
+      }
+    })();
+  }
+
+  /** Search for the cleanest scannable Arman Khan Doodle QR or Doodle Icons layout across 6 parallel Web Workers. */
   async function runDoodleSearch({ pushHistory = true, animate = false } = {}) {
     const look = state.style === 'icons' ? 'icons' : 'doodle';
     const payload = getActivePayload();
@@ -1525,54 +1587,64 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     // Graceful fallback if payload exceeds V5 (doodle) or V11 (icons)
     if (!doodleSupportsPayload(payload, note, look)) {
       if (note && doodleSupportsPayload(payload, '', look)) {
-        // Message was too long for remaining QR room — still search art-only if payload fits
+        // Message too long for remaining QR room — fall back to art-only search
       } else {
+        cancelPrebake();
         doodleSearchSeq++;
         state.doodleArt = null;
         state.doodleSearching = false;
+        setSketchOverlay(false);
         renderSyncFallback({ animate, fullValidation: true });
         return;
       }
     }
 
     const effectiveNote = doodleSupportsPayload(payload, note, look) ? note : '';
+    const key = JSON.stringify([payload, effectiveNote, look]);
     const seq = ++doodleSearchSeq;
+
+    // Check if our background pre-bake already has a polished layout ready for this exact (payload, message, look)!
+    const readyPrebake = prebakedNext && prebakedNext.key === key && prebakedNext.live ? prebakedNext : null;
+    if (readyPrebake) {
+      prebakedNext = null;
+      hurryDoodleSearch();
+    } else {
+      cancelPrebake();
+    }
+
     state.doodleSearching = true;
     if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = true;
     scanBadge.classList.remove('is-ok', 'is-warn', 'is-fail');
     scanBadge.classList.add('is-checking');
-    scanText.textContent = look === 'icons' ? 'Arranging Doodle Icons layout…' : 'Sketching hand-drawn QR layout…';
+    const busyText = look === 'icons' ? 'Arranging Doodle Icons layout…' : 'Sketching hand-drawn QR…';
+    scanText.textContent = busyText;
+    setSketchOverlay(true, busyText);
 
     try {
-      const pages = await searchDoodlePages({
-        text: payload,
-        message: effectiveNote,
-        look,
-        ms: look === 'icons' ? 950 : 900,
-        rush: 240,
-      });
-      if (!pages || !pages.length || seq !== doodleSearchSeq || !isArmanDoodleStyle()) {
-        if (seq === doodleSearchSeq && (!pages || !pages.length)) {
-          state.doodleSearching = false;
-          if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = false;
-          renderSyncFallback({ animate, fullValidation: true });
-        }
-        return;
+      let chosen = null;
+      if (readyPrebake) {
+        chosen = await readyPrebake.promise;
       }
-
-      // Pick the highest-scoring candidate verified scannable by real ZXing + jsQR
-      let chosen = pages[0];
-      for (const cand of pages.slice(0, 6)) {
-        if (seq !== doodleSearchSeq || !isArmanDoodleStyle()) return;
-        const candSvg = renderDoodleArtSvg(cand, state.doodleInk, state.bg);
-        const candCanvas = await rasterizeDoodleSvg(candSvg, 512);
-        const check = await runMultiPassValidation(candCanvas, payload, buildArmanQrInfo(cand, payload), { fullSuite: false });
-        if (check.checks.full.ok && check.checks.reduced.ok) {
-          chosen = cand;
-          break;
+      if (!chosen && seq === doodleSearchSeq && isArmanDoodleStyle()) {
+        const pages = await searchDoodlePages({
+          text: payload,
+          message: effectiveNote,
+          look,
+          ms: DOODLE_FIRST_MS[look] || 4200,
+          rush: DOODLE_RUSH_MS[look] || 2600,
+        });
+        if (!pages || !pages.length || seq !== doodleSearchSeq || !isArmanDoodleStyle()) {
+          if (seq === doodleSearchSeq && (!pages || !pages.length)) {
+            state.doodleSearching = false;
+            setSketchOverlay(false);
+            if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = false;
+            renderSyncFallback({ animate, fullValidation: true });
+          }
+          return;
         }
+        chosen = await pickVerifiedDoodlePage(pages, payload, () => seq === doodleSearchSeq && isArmanDoodleStyle());
       }
-      if (seq !== doodleSearchSeq || !isArmanDoodleStyle()) return;
+      if (!chosen || seq !== doodleSearchSeq || !isArmanDoodleStyle()) return;
 
       if (pushHistory && state.doodleArt) {
         state.doodleHistory.push({
@@ -1584,11 +1656,18 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
 
       state.doodleArt = chosen;
       state.doodleSearching = false;
+      setSketchOverlay(false);
       if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = false;
       await renderCurrentDoodleArt({ animate, fullValidation: true });
+
+      // Immediately pre-bake the NEXT ultra-polished Shuffle in the background while the user views this one!
+      if (seq === doodleSearchSeq && isArmanDoodleStyle()) {
+        startPrebakeNext(key, payload, effectiveNote, look);
+      }
     } catch {
       if (seq === doodleSearchSeq) {
         state.doodleSearching = false;
+        setSketchOverlay(false);
         if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = false;
         renderSyncFallback({ animate, fullValidation: true });
       }
@@ -1603,6 +1682,7 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
         return;
       }
       if (debounceMs > 0) {
+        cancelPrebake();
         hurryDoodleSearch();
         doodleDebounceTimer = setTimeout(() => runDoodleSearch({ pushHistory, animate }), debounceMs);
       } else {
@@ -1611,9 +1691,12 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
       return;
     }
 
-    // Leaving Arman style cancels any in-flight worker search
+    // Leaving Arman style cancels any in-flight worker search & prebake
+    cancelPrebake();
+    cancelDoodleSearch();
     doodleSearchSeq++;
     state.doodleSearching = false;
+    setSketchOverlay(false);
     if (shuffleDoodleBtn) shuffleDoodleBtn.disabled = false;
     renderSyncFallback({ skipScan, animate, fullValidation });
   }
@@ -1638,22 +1721,22 @@ export function mountQrArtStudio(workspaceHost, _legacyControlsHost, { getExtern
     if (res.status === 'valid') {
       scanBadge.classList.add('is-ok');
       valSummaryEl.classList.add('is-ok');
-      scanText.textContent = `QR Code Valid · ${res.passedCount}/${res.totalChecks} checks · ECC ${insp?.eccHealthPct ?? 100}%`;
+      scanText.textContent = `Valid · ${res.passedCount}/${res.totalChecks} checks`;
       valSummaryEl.textContent = `✓ QR Code Valid — passed ${res.passedCount}/${res.totalChecks} real decoder passes (${res.hasZxing ? 'ZXing + jsQR' : 'jsQR'})`;
     } else if (res.status === 'needs_adjustment') {
       scanBadge.classList.add('is-warn');
       valSummaryEl.classList.add('is-warn');
-      scanText.textContent = `Needs Adjustment · ${res.passedCount}/${res.totalChecks} checks`;
+      scanText.textContent = `Adjust · ${res.passedCount}/${res.totalChecks} checks`;
       valSummaryEl.textContent = `⚠ QR Code Needs Adjustment — click Auto-Heal for stronger phone scanning`;
     } else if (state.style === 'trace') {
       scanBadge.classList.add('is-warn');
       valSummaryEl.classList.add('is-warn');
-      scanText.textContent = `Draw over dark red boxes (or Auto-Doodle)`;
+      scanText.textContent = `Draw over dark red boxes`;
       valSummaryEl.textContent = `Draw ink across the dark red boxes, then test scan.`;
     } else {
       scanBadge.classList.add('is-fail');
       valSummaryEl.classList.add('is-fail');
-      scanText.textContent = `QR Cannot Be Scanned · Click Auto-Heal`;
+      scanText.textContent = `Scan Failed · Auto-Heal`;
       valSummaryEl.textContent = `✕ Cannot be scanned yet — click Auto-Heal or lower Creativity`;
     }
 
