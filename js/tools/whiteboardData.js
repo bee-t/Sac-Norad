@@ -200,8 +200,8 @@ export const BOARD_TEMPLATES = [
         mkArrow('e3', 'n_lb', 'n_app1', '', false, 'ink', 'elbow'),
         mkArrow('e4', 'n_lb', 'n_app2', '', false, 'ink', 'elbow'),
         mkArrow('e5', 'n_app1', 'n_cache', 'Read', false, 'ink', 'elbow'),
-        mkArrow('e6', 'n_app2', 'n_cache', 'Read', false, 'ink', 'elbow'),
-        mkArrow('e7', 'n_app1', 'n_db', 'Write', false, 'ink', 'elbow'),
+        mkArrow('e6', 'n_app2', 'n_cache', '', false, 'ink', 'elbow'),
+        mkArrow('e7', 'n_app1', 'n_db', '', false, 'ink', 'elbow'),
         mkArrow('e8', 'n_app2', 'n_db', 'Write', false, 'ink', 'elbow'),
       ];
     },

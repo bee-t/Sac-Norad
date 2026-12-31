@@ -17,7 +17,7 @@ import {
   WB_COLORS,
   exportBoardToDrawioXml,
   runTrafficSimulation,
-} from './whiteboardData.js';
+} from './whiteboardData.js?v=162';
 
 const STORAGE_KEY = 'sac-norad-whiteboard-v1';
 const FONT_UI = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif';

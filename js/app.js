@@ -12,7 +12,7 @@ import {
   resolveSubTabButton,
   getSavedSubTab,
   SUBTAB_MAPS,
-} from './uxEnhancements.js?v=119';
+} from './uxEnhancements.js?v=162';
 import { initImagesToPdf } from './tools/imagesToPdf.js';
 import { initPdfStudio } from './tools/pdfStudio.js';
 import { initPdfSign } from './tools/pdfSign.js';
@@ -21,7 +21,7 @@ import { initRedactStudio } from './tools/redactStudio.js';
 import { initFileVault } from './tools/fileVault.js';
 import { initDataStudio } from './tools/dataStudio.js';
 import { initDevStudio } from './tools/devStudio.js?v=125';
-import { initWhiteboardStudio } from './tools/whiteboardStudio.js?v=131';
+import { initWhiteboardStudio } from './tools/whiteboardStudio.js?v=162';
 import { initMap3dStudio } from './tools/map3dStudio.js?v=148';
 import { initPdfReader } from './tools/pdfReader.js';
 import { initImageOptimizer } from './tools/imageOptimizer.js';

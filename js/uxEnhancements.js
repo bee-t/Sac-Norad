@@ -342,13 +342,17 @@ function initPinnedAndCopyLink() {
     actions.appendChild(copyBtn);
     actions.appendChild(pinBtn);
 
-    // Shared Full-Width toggle on wide multi-pane studios (Data Studio, Dev Studio & PDF Reader)
+    // Shared Full-Width toggle on all wide multi-pane & canvas studios
     const WIDE_STUDIOS = {
       'data-studio': { id: 'data-width-toggle', key: 'sac-norad-latex-fullwidth-v1', cls: 'lx-fullwidth' },
       'dev-studio': { id: 'dev-width-toggle', key: 'sac-norad-dev-fullwidth-v1', cls: 'studio-fullwidth' },
       whiteboard: { id: 'wb-width-toggle', key: 'sac-norad-wb-fullwidth-v1', cls: 'studio-fullwidth' },
       'map-3d': { id: 'm3d-width-toggle', key: 'sac-norad-m3d-fullwidth-v1', cls: 'studio-fullwidth' },
+      'qr-studio': { id: 'qr-width-toggle', key: 'sac-norad-qr-fullwidth-v1', cls: 'studio-fullwidth' },
+      'pdf-studio': { id: 'pdf-width-toggle', key: 'sac-norad-pdf-fullwidth-v1', cls: 'studio-fullwidth' },
       'pdf-reader': { id: 'reader-width-toggle', key: 'sac-norad-reader-fullwidth-v1', cls: 'studio-fullwidth' },
+      'invoice-studio': { id: 'inv-width-toggle', key: 'sac-norad-inv-fullwidth-v1', cls: 'studio-fullwidth' },
+      'image-optimizer': { id: 'img-width-toggle', key: 'sac-norad-img-fullwidth-v1', cls: 'studio-fullwidth' },
     };
     const wideCfg = WIDE_STUDIOS[route];
     if (wideCfg) {
