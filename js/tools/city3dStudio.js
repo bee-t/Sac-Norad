@@ -45,7 +45,7 @@ const FILAMENT_SWATCHES = [
 let bundlePromise = null;
 export function loadCity3dEngine() {
   if (!bundlePromise) {
-    bundlePromise = import('./city3dBundle.js?v=148').catch((err) => {
+    bundlePromise = import('./city3dBundle.js?v=163').catch((err) => {
       bundlePromise = null;
       throw err;
     });
@@ -210,6 +210,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
       <div class="m3d-options-bar">
         <div class="m3d-chip-toggles">
           <label class="m3d-pill-toggle"><input id="c3d-opt-buildings" type="checkbox" checked /><span>3D Buildings</span></label>
+          <label class="m3d-pill-toggle" title="Fill unmapped towns &amp; villages using Google + Microsoft AI satellite building footprints &amp; Overture rural roads"><input id="c3d-opt-ai" type="checkbox" checked /><span>AI Buildings</span></label>
           <label class="m3d-pill-toggle"><input id="c3d-opt-trees" type="checkbox" checked /><span>Trees</span></label>
           <label class="m3d-pill-toggle"><input id="c3d-opt-water" type="checkbox" checked /><span>Water</span></label>
           <label class="m3d-pill-toggle"><input id="c3d-opt-props" type="checkbox" checked /><span>Bridges &amp; Cars</span></label>
@@ -321,6 +322,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   const heightScaleVal = container.querySelector('#c3d-height-scale-val');
 
   const optBuildings = container.querySelector('#c3d-opt-buildings');
+  const optAi = container.querySelector('#c3d-opt-ai');
   const optTrees = container.querySelector('#c3d-opt-trees');
   const optWater = container.querySelector('#c3d-opt-water');
   const optProps = container.querySelector('#c3d-opt-props');
@@ -418,10 +420,17 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
     statSize.textContent = `${st.widthMm} × ${st.depthMm} × ${st.heightMm} mm`;
     statTris.textContent = `${st.triangles.toLocaleString()} (${formatBytes(st.stlBytes)})`;
     statPla.textContent = st.estMinutes ? `~${st.estGramsPla} g · ${formatPrintTime(st.estMinutes)}` : `~${st.estGramsPla} g`;
-    const parts = [`${st.buildingCount} bldgs`];
+    const showAiTag = st.aiBuildingCount >= 10 && st.aiBuildingCount >= st.buildingCount * 0.15;
+    const parts = [`${st.buildingCount.toLocaleString()} bldgs${showAiTag ? ' (AI)' : ''}`];
     if (st.landmarkCount) parts.push(`${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}`);
     else if (st.treeCount) parts.push(`${st.treeCount} trees`);
     statFeat.textContent = parts.join(' · ');
+    if (st.aiBuildingCount > 0 || st.aiRoadCount > 0) {
+      const osmB = Math.max(0, st.buildingCount - st.aiBuildingCount);
+      statFeat.title = `${osmB.toLocaleString()} OSM + ${st.aiBuildingCount.toLocaleString()} AI satellite buildings${st.aiRoadCount > 0 ? ` · +${st.aiRoadCount} Overture rural roads` : ''}`;
+    } else {
+      statFeat.title = '';
+    }
     if (printTipEl && st.nozzleTip) {
       printTipEl.textContent = `${st.nozzleTip.ok ? '✓' : '💡'} ${st.nozzleTip.text}`;
       printTipEl.classList.toggle('warn', !st.nozzleTip.ok);
@@ -503,7 +512,7 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
   }
 
   async function loadArea(nextArea, { notifySync = true } = {}) {
-    area = { ...area, ...nextArea };
+    area = { ...area, ...nextArea, aiFill: optAi ? Boolean(optAi.checked) : true };
     syncActivePills();
     if (notifySync) onSyncCoords?.(area);
 
@@ -637,6 +646,9 @@ export function mountCity3dDiorama(container, { onPickOnMap, onSyncCoords, onSwi
 
   [optBuildings, optTrees, optWater, optProps, optBorder, optPlaque].forEach((el) => {
     el?.addEventListener('change', pushPrintOptions);
+  });
+  optAi?.addEventListener('change', () => {
+    if (modelReady || scene) loadArea({ ...area, aiFill: Boolean(optAi.checked) });
   });
 
   // 3D Embossed Custom Plaque live inputs

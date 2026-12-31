@@ -2,7 +2,7 @@
 // Zero external JS libraries (pure Canvas Slippy Map + WebGL 1.0 Phong Renderer + local Binary STL builder)
 
 import { downloadBlob, ensureJsZip, formatBytes, showToast, trackEvent } from '../utils.js';
-import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=148';
+import { loadCity3dEngine, mountCity3dDiorama } from './city3dStudio.js?v=163';
 import {
   MAP_PRESETS,
   boundsFromCenter,
@@ -19,7 +19,7 @@ import {
   heightmapFromImageFile,
   latLonToTileFloat,
   tileFloatToLatLon,
-} from './map3dEngine.js?v=128';
+} from './map3dEngine.js?v=163';
 
 const STUDIO_LOOKS = [
   {
@@ -335,6 +335,7 @@ function buildStudioHtml() {
       <div class="m3d-options-bar">
         <div class="m3d-chip-toggles">
           <label class="m3d-pill-toggle"><input id="m3d-opt-buildings" type="checkbox" checked /><span>3D Buildings</span></label>
+          <label class="m3d-pill-toggle" title="Fill unmapped towns &amp; villages using Google + Microsoft AI satellite building footprints &amp; Overture rural roads"><input id="m3d-opt-ai" type="checkbox" checked /><span>AI Buildings</span></label>
           <label class="m3d-pill-toggle"><input id="m3d-opt-trees" type="checkbox" checked /><span>Trees</span></label>
           <label class="m3d-pill-toggle"><input id="m3d-opt-water" type="checkbox" checked /><span>Carve Water</span></label>
           <label id="m3d-opt-props-wrap" class="m3d-pill-toggle hidden"><input id="m3d-opt-props" type="checkbox" checked /><span>Bridges &amp; Cars</span></label>
@@ -1073,10 +1074,17 @@ export function initMap3dStudio() {
     statSize.textContent = `${st.widthMm} × ${st.depthMm} × ${st.heightMm} mm`;
     statTris.textContent = `${st.triangles.toLocaleString()} (${formatBytes(st.stlBytes)})`;
     statPla.textContent = st.estMinutes ? `~${st.estGramsPla} g · ${formatPrintTime(st.estMinutes)}` : `~${st.estGramsPla} g`;
-    const parts = [`${st.buildingCount} bldgs`];
+    const showAiTag = st.aiBuildingCount >= 10 && st.aiBuildingCount >= st.buildingCount * 0.15;
+    const parts = [`${st.buildingCount.toLocaleString()} bldgs${showAiTag ? ' (AI)' : ''}`];
     if (st.landmarkCount) parts.push(`${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}`);
     else if (st.treeCount) parts.push(`${st.treeCount} trees`);
     statFeat.textContent = parts.join(' · ');
+    if (st.aiBuildingCount > 0 || st.aiRoadCount > 0) {
+      const osmB = Math.max(0, st.buildingCount - st.aiBuildingCount);
+      statFeat.title = `${osmB.toLocaleString()} OSM + ${st.aiBuildingCount.toLocaleString()} AI satellite buildings${st.aiRoadCount > 0 ? ` · +${st.aiRoadCount} Overture rural roads` : ''}`;
+    } else {
+      statFeat.title = '';
+    }
     if (slicerPrintTip && st.nozzleTip) {
       slicerPrintTip.textContent = `${st.nozzleTip.ok ? '✓' : '💡'} ${st.nozzleTip.text}`;
       slicerPrintTip.classList.toggle('warn', !st.nozzleTip.ok);
@@ -1161,6 +1169,7 @@ export function initMap3dStudio() {
   const bldgScaleVal = document.getElementById('m3d-bldg-scale-val');
 
   const optBuildings = document.getElementById('m3d-opt-buildings');
+  const optAi = document.getElementById('m3d-opt-ai');
   const optTrees = document.getElementById('m3d-opt-trees');
   const optWater = document.getElementById('m3d-opt-water');
   const optPropsWrap = document.getElementById('m3d-opt-props-wrap');
@@ -1603,6 +1612,7 @@ export function initMap3dStudio() {
         includeBuildings: optBuildings.checked,
         includeRoads: roadModeSel.value !== 'off',
         includeWater: optWater.checked,
+        includeAiBuildings: optAi ? Boolean(optAi.checked) : true,
       });
 
       setLoading(true, 'Sculpting watertight 3D mesh…');
@@ -1673,6 +1683,7 @@ export function initMap3dStudio() {
         lon: state.lon,
         size: Math.max(200, Math.min(16000, Math.round(state.spanMeters))),
         look: slicerC3d.look || 'sunset',
+        aiFill: optAi ? Boolean(optAi.checked) : true,
       };
       applySlicerCity3dTheme(area.look);
       slicerC3d.scene.clear(area);
@@ -1720,7 +1731,7 @@ export function initMap3dStudio() {
       const areaTxt = formatSpan(area.size);
       statusBadge.textContent = st
         ? (st.buildingCount > 0
-          ? `City 3D ready · ${areaTxt} · ${st.buildingCount.toLocaleString()} buildings${st.landmarkCount ? ` · ${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}` : ''}`
+          ? `City 3D ready · ${areaTxt} · ${st.buildingCount.toLocaleString()} buildings${st.aiBuildingCount > 0 ? ` (${st.aiBuildingCount.toLocaleString()} AI)` : ''}${st.landmarkCount ? ` · ${st.landmarkCount} landmark${st.landmarkCount > 1 ? 's' : ''}` : ''}`
           : `City 3D ready · ${areaTxt}${reliefM > 2 ? ` · ${reliefM.toLocaleString()} m relief` : ''}`)
         : 'City 3D model ready';
       trackEvent('map3d_generate_city3d', { size: area.size, look: area.look });
@@ -1817,6 +1828,13 @@ export function initMap3dStudio() {
 
   [optBuildings, optTrees, optWater, optProps, optFrame, roadModeSel, slicerOptPlaque].forEach((el) => {
     el?.addEventListener('change', rebuildMeshFromCurrentData);
+  });
+  optAi?.addEventListener('change', () => {
+    if (state.useCity3d && slicerC3d.model && !state.busy) {
+      generateFromLiveMap();
+    } else if (!state.useCity3d && state.rawData && !state.busy) {
+      generateWatertightMesh();
+    }
   });
 
   // Slicer Mode Maker Add-ons (Plaque, Drop Pin, Click-to-Place, Hardware)

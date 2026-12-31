@@ -297,7 +297,7 @@ function classifyRoadWidthMeters(tags = {}, spanMeters = 1000) {
 // 1) For city/neighborhood areas (<= 2.2 km), uses OpenStreetMap's fast official core REST API (/api/0.6/map.json)
 //    which avoids Overpass rate limits and returns complete buildings + streets + water in ~1-2s.
 // 2) For larger regions (or dense megacities exceeding OSM's 50k node limit), falls back to Overpass mirrors.
-export async function fetchOsmFeatures(bounds, { includeBuildings = true, includeRoads = true, includeWater = true } = {}) {
+export async function fetchOsmFeatures(bounds, { includeBuildings = true, includeRoads = true, includeWater = true, includeAiBuildings = true } = {}) {
   const s = bounds.south.toFixed(6);
   const w = bounds.west.toFixed(6);
   const n = bounds.north.toFixed(6);
@@ -499,8 +499,23 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
     }
   }
 
+  const osmBuildings = buildings.slice(0, 1600);
+  let aiAdded = 0;
+  if (allowBuildings && includeAiBuildings) {
+    try {
+      const aiBuildings = await fetchVidaAiBuildingsForBounds(bounds, osmBuildings, Math.max(0, 2200 - osmBuildings.length));
+      if (aiBuildings.length) {
+        osmBuildings.push(...aiBuildings);
+        aiAdded = aiBuildings.length;
+      }
+    } catch {
+      // Graceful offline/timeout fallback — keep OSM buildings intact
+    }
+  }
+
   return {
-    buildings: buildings.slice(0, 1600),
+    buildings: osmBuildings,
+    aiBuildingCount: aiAdded,
     roads: roads.slice(0, 1400),
     waterPolys: waterPolys.slice(0, 300),
     waterLines: waterLines.slice(0, 300),
@@ -509,6 +524,155 @@ export async function fetchOsmFeatures(bounds, { includeBuildings = true, includ
     skippedBuildingsForScale: includeBuildings && !allowBuildings,
     warning: '',
   };
+}
+
+let vidaSlicerPm = null;
+const VIDA_SLICER_URL = 'https://data.source.coop/vida/google-microsoft-open-buildings/pmtiles/go_ms_building_footprints.pmtiles';
+
+function pointInRing2d(px, py, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1];
+    const xj = ring[j][0], yj = ring[j][1];
+    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+async function fetchVidaAiBuildingsForBounds(bounds, existingBuildings, maxAdd = 1600) {
+  if (!maxAdd || maxAdd <= 0) return [];
+  const [{ PMTiles }, { VectorTile, classifyRings }, { PbfReader }] = await Promise.all([
+    import('https://esm.sh/pmtiles@4.5.0'),
+    import('https://esm.sh/@mapbox/vector-tile@3.0.0'),
+    import('https://esm.sh/pbf@5.2.1'),
+  ]);
+  if (!vidaSlicerPm) vidaSlicerPm = new PMTiles(VIDA_SLICER_URL);
+
+  const z = bounds.spanMeters <= 1050 ? 15 : bounds.spanMeters <= 2400 ? 14 : 13;
+  const nw = latLonToTileFloat(bounds.north, bounds.west, z);
+  const se = latLonToTileFloat(bounds.south, bounds.east, z);
+  const tiles = [];
+  const maxTile = (1 << z) - 1;
+  for (let tx = Math.floor(nw.x); tx <= Math.floor(se.x); tx++) {
+    for (let ty = Math.max(0, Math.floor(nw.y)); ty <= Math.min(maxTile, Math.floor(se.y)); ty++) {
+      tiles.push({ x: tx, y: ty });
+    }
+  }
+  if (!tiles.length || tiles.length > 16) return [];
+
+  // Index existing OSM buildings in normalized [0..1] 24x24 grid for fast overlap skip
+  const grid = new Map();
+  const gCell = 24;
+  const addRec = (ring) => {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, sx = 0, sy = 0;
+    for (const p of ring) {
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+      sx += p[0]; sy += p[1];
+    }
+    const rec = { ring, minX, maxX, minY, maxY, cx: sx / ring.length, cy: sy / ring.length };
+    for (let gx = Math.max(0, Math.floor(minX * gCell)); gx <= Math.min(gCell, Math.floor(maxX * gCell)); gx++) {
+      for (let gy = Math.max(0, Math.floor(minY * gCell)); gy <= Math.min(gCell, Math.floor(maxY * gCell)); gy++) {
+        const k = gx * 64 + gy;
+        const arr = grid.get(k);
+        if (arr) arr.push(rec);
+        else grid.set(k, [rec]);
+      }
+    }
+  };
+  for (const b of existingBuildings) {
+    if (b?.ring?.length >= 3) addRec(b.ring);
+  }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5500);
+  const fetched = [];
+  try {
+    await Promise.all(tiles.map(async (t) => {
+      const wx = ((t.x % (1 << z)) + (1 << z)) % (1 << z);
+      const res = await vidaSlicerPm.getZxy(z, wx, t.y, ctrl.signal);
+      if (res?.data) fetched.push({ x: t.x, y: t.y, bytes: new Uint8Array(res.data) });
+    }));
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const lat = bounds.centerLat;
+  const lon = bounds.centerLon;
+  const flatRegion = (lat > 10 && lat < 37 && lon > -18 && lon < 88) || (lat > 14 && lat < 25.8 && lon > -115 && lon < -88);
+  const lonSpan = Math.max(1e-7, bounds.east - bounds.west);
+  const latSpan = Math.max(1e-7, bounds.north - bounds.south);
+  const added = [];
+
+  for (const tile of fetched) {
+    if (added.length >= maxAdd) break;
+    const vt = new VectorTile(new PbfReader(tile.bytes));
+    const layer = vt.layers.building_footprints || vt.layers.building;
+    if (!layer?.length) continue;
+    const ext = layer.extent || 4096;
+
+    for (let i = 0; i < layer.length && added.length < maxAdd; i++) {
+      const feat = layer.feature(i);
+      const pr = feat.properties || {};
+      if (pr.confidence != null && Number(pr.confidence) < 0.7) continue;
+      const areaM = Number(pr.area_in_meters) || 0;
+      if (areaM > 0 && areaM < 10) continue;
+
+      const polys = classifyRings(feat.loadGeometry());
+      for (const poly of polys) {
+        if (!poly.length || poly[0].length < 4) continue;
+        const outer = poly[0];
+        const ring = [];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, sx = 0, sy = 0;
+        for (let k = 0; k < outer.length - 1; k++) {
+          const ll = tileFloatToLatLon(tile.x + outer[k].x / ext, tile.y + outer[k].y / ext, z);
+          const u = (ll.lon - bounds.west) / lonSpan;
+          const v = (bounds.north - ll.lat) / latSpan;
+          if (u < minX) minX = u; if (u > maxX) maxX = u;
+          if (v < minY) minY = v; if (v > maxY) maxY = v;
+          sx += u; sy += v;
+          ring.push([u, v]);
+        }
+        if (ring.length < 3 || maxX <= 0.002 || minX >= 0.998 || maxY <= 0.002 || minY >= 0.998) continue;
+        const cx = sx / ring.length;
+        const cy = sy / ring.length;
+
+        let overlaps = false;
+        if (grid.size) {
+          for (let gx = Math.max(0, Math.floor(minX * gCell)); gx <= Math.min(gCell, Math.floor(maxX * gCell)) && !overlaps; gx++) {
+            for (let gy = Math.max(0, Math.floor(minY * gCell)); gy <= Math.min(gCell, Math.floor(maxY * gCell)) && !overlaps; gy++) {
+              const arr = grid.get(gx * 64 + gy);
+              if (!arr) continue;
+              for (const rec of arr) {
+                if (maxX < rec.minX || minX > rec.maxX || maxY < rec.minY || minY > rec.maxY) continue;
+                if (pointInRing2d(cx, cy, rec.ring) || pointInRing2d(rec.cx, rec.cy, ring)) {
+                  overlaps = true;
+                  break;
+                }
+              }
+            }
+          }
+        }
+        if (overlaps) continue;
+
+        const seed = Math.abs(Math.sin(cx * 129.898 + cy * 782.33) * 43758.5453) % 1;
+        const heightM = areaM > 0 && areaM < 45
+          ? 3.4 + seed * 1.4
+          : areaM > 220
+            ? 6.8 + seed * 6.5
+            : 4.8 + seed * 3.8;
+        const roofShape = flatRegion ? 'flat' : (heightM <= 12 && bounds.spanMeters <= 1800 ? 'gabled' : 'flat');
+        const roofHeightM = roofShape === 'gabled' ? clamp(heightM * 0.28, 1.8, 4.5) : 0;
+        added.push({ ring, heightM, roofShape, roofHeightM });
+        if (added.length >= maxAdd) break;
+      }
+    }
+  }
+  return added;
 }
 
 // Synthetic Demo Terrain + City Block (used for offline testing & CI deterministic verification)
